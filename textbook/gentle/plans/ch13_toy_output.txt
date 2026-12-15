@@ -1,0 +1,98 @@
+== 0. canonical check: Gaussian mean -0.0000 sd 1.0132 in-mug 0.4463
+   mean advantage 0.2833
+== 1. AWR shares (13.1)
+T=0.5: -1.2:exp(-1.8)=0.1653->0.0038  -1.0:exp(-0.4)=0.6703->0.0153  -0.8:exp(+0.2)=1.2214->0.0279  +0.8:exp(+1.2)=3.3201->0.0758  +1.0:exp(+3.6)=36.5982->0.8356  +1.2:exp(+0.6)=1.8221->0.0416
+   sum=43.7975 top=0.8356 worst=0.0038 two-not-good=0.0191 right=0.9530 left=0.0470
+T=1.0: -1.2:exp(-0.9)=0.4066->0.0352  -1.0:exp(-0.2)=0.8187->0.0709  -0.8:exp(+0.1)=1.1052->0.0957  +0.8:exp(+0.6)=1.8221->0.1577  +1.0:exp(+1.8)=6.0496->0.5237  +1.2:exp(+0.3)=1.3499->0.1168
+   sum=11.5521 top=0.5237 worst=0.0352 two-not-good=0.1061 right=0.7983 left=0.2017
+T=2.0: -1.2:exp(-0.5)=0.6376->0.0843  -1.0:exp(-0.1)=0.9048->0.1196  -0.8:exp(+0.1)=1.0513->0.1390  +0.8:exp(+0.3)=1.3499->0.1784  +1.0:exp(+0.9)=2.4596->0.3251  +1.2:exp(+0.1)=1.1618->0.1536
+   sum=7.5650 top=0.3251 worst=0.0843 two-not-good=0.2039 right=0.6571 left=0.3429
+   cap 20 (Peng) top share 0.7353
+== 2. tags at the 30th-percentile cut, and Bayes counting (13.2, 13.4)
+   sorted [-0.9 -0.2  0.1  0.3  0.6  1.8]  index 0.3*5 = 1.5  cut = -0.05
+   tags ['not good', 'not good', 'good', 'good', 'good', 'good']
+   P(good|right)=1.0000 P(good|left)=0.3333; right 1.0*0.5=0.5000 left 0.3333*0.5=0.1667; total 0.6667; P(right|good)=0.7500 P(left|good)=0.2500
+   single Gaussian fit to the good four: mean 0.5500 sd 0.7921 in-mug 0.4519
+   random-tag (collapse) toy: 2 of 3 good per side -> P(right|good) = 0.5000
+   median cut 0.2000: tags [0 0 0 1 1 1]; right share among good 1.0000
+   critic drifts +0.3: zero-cut tags [0 1 1 1 1 1]  30th-pct cut +0.2500 tags [0 0 1 1 1 1]
+   easy mug: success adv +0.1, failure adv -0.9
+   hard mug: success adv +0.8, failure adv -0.2
+== 3. flow policy with tags (13.3)
+   train a=+0.8: noisy=-0.3500+0.2400=-0.1100 target=+1.3000
+   train a=-1.2: noisy=-0.3500-0.3600=-0.7100 target=-0.7000
+   loss if network says 1.0: 0.0900
+   collision pair u=0.5: a=+0.8 z=-1.0 noisy=-0.1000 target=+1.8000
+   collision pair u=0.5: a=-1.2 z=+1.0 noisy=-0.1000 target=-2.2000
+   ideal at noisy -0.1, u=0.5 [none]: guess -0.1924 velocity -0.1849
+   ideal at noisy -0.1, u=0.5 [good]: guess +0.3273 velocity +0.8547
+   ideal at noisy -0.1, u=0.5 [not good]: guess -1.0910 velocity -1.9820
+   z=-0.4, K=3, no tag (g=0):
+      u=0.000 x=-0.4000 v_none=+0.4000 v_good=+0.9500 v=+0.4000 -> -0.2667
+      u=0.333 x=-0.2667 v_none=+0.0998 v_good=+0.9879 v=+0.0998 -> -0.2334
+      u=0.667 x=-0.2334 v_none=-1.7068 v_good=-1.0126 v=-1.7068 -> -0.8023
+   z=-0.4, K=3, good   (g=1):
+      u=0.000 x=-0.4000 v_none=+0.4000 v_good=+0.9500 v=+0.9500 -> -0.0833
+      u=0.333 x=-0.0833 v_none=+0.0301 v_good=+0.8571 v=+0.8571 -> +0.2024
+      u=0.667 x=+0.2024 v_none=+1.6432 v_good=+1.8303 v=+1.8303 -> +0.8125
+   z=-0.4 fine (K=400): none -0.8000  good +0.8000
+   noise slices: none splits at z=0.0000, good splits at z=-0.6745
+== 4. the dial (13.5)
+   g=0: counting left 0.5*(1/3)^0=0.5000 right share 0.5000 | flow right 0.5000 in-mug 0.0000 per-demo 0.166 0.168 0.167 0.167 0.168 0.166 | z=-0.4,K=3 -> -0.8023
+   g=1: counting left 0.5*(1/3)^1=0.1667 right share 0.7500 | flow right 0.7505 in-mug 0.0000 per-demo 0.000 0.000 0.249 0.251 0.251 0.249 | z=-0.4,K=3 -> +0.8125
+   g=2: counting left 0.5*(1/3)^2=0.0556 right share 0.9000 | flow right 0.9240 in-mug 0.0000 per-demo 0.000 0.000 0.076 0.233 0.332 0.359 | z=-0.4,K=3 -> +0.9861
+   g=3: counting left 0.5*(1/3)^3=0.0185 right share 0.9643 | flow right 0.9845 in-mug 0.0000 per-demo 0.000 0.000 0.015 0.127 0.364 0.494 | z=-0.4,K=3 -> +1.0370
+   g=5: counting left 0.5*(1/3)^5=0.0021 right share 0.9959 | flow right 0.9995 in-mug 0.0000 per-demo 0.000 0.000 0.001 0.008 0.211 0.780 | z=-0.4,K=3 -> +1.0963
+   g=7: counting left 0.5*(1/3)^7=0.0002 right share 0.9995 | flow right 1.0000 in-mug 0.0000 per-demo 0.000 0.000 0.000 0.000 0.043 0.957 | z=-0.4,K=3 -> +1.1200
+   step-1 mix at z=-0.4, g=2: 0.40 + 2*(0.95-0.40) = 1.5000
+== 5. rig: 641/911 = 0.7036
+== 6. hand table at printed precision (3 decimals), z=-0.4, K=3
+   no tag step 1: where -0.400 guess -0.000 gap +0.400 velocity = gap / 1 = +0.400  move = velocity / 3 = +0.133  next = -0.267
+   no tag step 2: where -0.267 guess -0.200 gap +0.067 velocity = gap / 2/3 = +0.100  move = velocity / 3 = +0.033  next = -0.234
+   no tag step 3: where -0.234 guess -0.803 gap -0.569 velocity = gap / 1/3 = -1.707  move = velocity / 3 = -0.569  next = -0.803
+   good   step 1: where -0.400 guess +0.550 gap +0.950 velocity = gap / 1 = +0.950  move = velocity / 3 = +0.317  next = -0.083
+   good   step 2: where -0.083 guess +0.488 gap +0.571 velocity = gap / 2/3 = +0.856  move = velocity / 3 = +0.285  next = +0.202
+   good   step 3: where +0.202 guess +0.812 gap +0.610 velocity = gap / 1/3 = +1.830  move = velocity / 3 = +0.610  next = +0.812
+== 7. hand table at 4 decimals; with K=3 each move is 1/3, 1/2, then all of the gap to the guess
+   no tag step 1: where -0.4000 guess -0.0000 gap +0.4000 (velocity +0.4000) move 1/3 of gap = +0.1333 next -0.2667  exact-at-4dp=True
+   no tag step 2: where -0.2667 guess -0.2001 gap +0.0666 (velocity +0.0999) move 1/2 of gap = +0.0333 next -0.2334  exact-at-4dp=True
+   no tag step 3: where -0.2334 guess -0.8023 gap -0.5689 (velocity -1.7067) move all of gap = -0.5689 next -0.8023  exact-at-4dp=True
+   good   step 1: where -0.4000 guess +0.5500 gap +0.9500 (velocity +0.9500) move 1/3 of gap = +0.3167 next -0.0833  exact-at-4dp=True
+   good   step 2: where -0.0833 guess +0.4881 gap +0.5714 (velocity +0.8571) move 1/2 of gap = +0.2857 next +0.2024  exact-at-4dp=True
+   good   step 3: where +0.2024 guess +0.8125 gap +0.6101 (velocity +1.8303) move all of gap = +0.6101 next +0.8125  exact-at-4dp=True
+== 8. ALIGNED WITH GENTLE CH10 (plans/ch10_numbers.py): its training line, its collision pair, four Euler steps
+   demo +1.0 (good), draw -0.5, flow time 0.5: point = 0.5 x (-0.5) + 0.5 x (+1.0) = -0.25 +0.50 = +0.25; target +1.0 - (-0.5) = +1.5
+   demo -1.0 (not good), draw +1.5, flow time 0.5: point = 0.5 x (+1.5) + 0.5 x (-1.0) = +0.75 -0.50 = +0.25; target -1.0 - (+1.5) = -2.5
+   output 1.1 on the first: loss (1.1 - 1.5)^2 = 0.16 ; no-tag best single answer for targets 1.5 and -2.5 = -0.5
+   perfect network at point 0.25, flow time 0.5 [none]: guess +0.4529 arrow +0.4057
+   perfect network at point 0.25, flow time 0.5 [good]: guess +0.7352 arrow +0.9704
+   perfect network at point 0.25, flow time 0.5 [not good]: guess -1.0841 arrow -2.6683
+   draw -0.5, 4 steps, no tag: s1: at -0.5000 guess -0.0000 gap +0.5000 move 1/4=+0.1250 -> -0.3750 | s2: at -0.3750 guess -0.1686 gap +0.2064 move 1/3=+0.0688 -> -0.3062 | s3: at -0.3062 guess -0.5363 gap -0.2301 move 1/2=-0.1150 -> -0.4212 | s4: at -0.4212 guess -0.9090 gap -0.4878 move all=-0.4878 -> -0.9090
+   draw -0.5, 4 steps, good: s1: at -0.5000 guess +0.5500 gap +1.0500 move 1/4=+0.2625 -> -0.2375 | s2: at -0.2375 guess +0.4711 gap +0.7086 move 1/3=+0.2362 -> -0.0013 | s3: at -0.0013 guess +0.4660 gap +0.4673 move 1/2=+0.2336 -> +0.2323 | s4: at +0.2323 guess +0.8583 gap +0.6260 move all=+0.6260 -> +0.8583
+   draw -0.5, 400 steps: none -1.0000  good +0.8000
+   draw -0.4, 4 steps, no tag: s1: at -0.4000 guess -0.0000 gap +0.4000 move 1/4=+0.1000 -> -0.3000 | s2: at -0.3000 guess -0.1353 gap +0.1647 move 1/3=+0.0549 -> -0.2451 | s3: at -0.2451 guess -0.4452 gap -0.2001 move 1/2=-0.1000 -> -0.3451 | s4: at -0.3451 guess -0.8911 gap -0.5460 move all=-0.5460 -> -0.8911
+   draw -0.4, 4 steps, good: s1: at -0.4000 guess +0.5500 gap +0.9500 move 1/4=+0.2375 -> -0.1625 | s2: at -0.1625 guess +0.4936 gap +0.6561 move 1/3=+0.2187 -> +0.0562 | s3: at +0.0562 guess +0.5389 gap +0.4827 move 1/2=+0.2414 -> +0.2976 | s4: at +0.2976 guess +0.8796 gap +0.5820 move all=+0.5820 -> +0.8796
+   draw -0.4, 400 steps: none -0.8000  good +0.8000
+   dial g=0: draw -0.5, 4 steps -> -0.9090
+   dial g=1: draw -0.5, 4 steps -> +0.8583
+   dial g=2: draw -0.5, 4 steps -> +0.9716
+   dial g=3: draw -0.5, 4 steps -> +1.0276
+   dial g=7: draw -0.5, 4 steps -> +1.1284
+   step-1 arrows at draw -0.5: none +0.5000 good +1.0500 ; g=2 mix +1.6000
+   dial g=0, 4 steps over 2000 draws: right share 0.5000, in mug 0.0760
+   dial g=1, 4 steps over 2000 draws: right share 0.8005, in mug 0.0705
+   dial g=2, 4 steps over 2000 draws: right share 0.9610, in mug 0.0230
+== 9. figure g13f4 coordinates for draw -0.5 (x = 80 + 520u, y = 150 - 90a)
+   no tag 4-step [(80, 195.0), (210.0, 183.8), (340.0, 177.6), (470.0, 187.9), (600, 231.8)]
+   good 4-step [(80, 195.0), (210.0, 171.4), (340.0, 150.1), (470.0, 129.1), (600, 72.8)]
+   no tag fine [(80, 195.0), (132.0, np.float64(190.8)), (184.0, np.float64(187.2)), (236.0, np.float64(184.5)), (288.0, np.float64(183.6)), (340.0, np.float64(185.8)), (392.0, np.float64(193.2)), (444.0, np.float64(204.2)), (496.0, np.float64(215.3)), (548.0, np.float64(225.2)), (600.0, np.float64(240.0))]
+   good fine [(80, 195.0), (132.0, np.float64(185.7)), (184.0, np.float64(176.7)), (236.0, np.float64(168.1)), (288.0, np.float64(159.9)), (340.0, np.float64(151.8)), (392.0, np.float64(142.6)), (444.0, np.float64(127.9)), (496.0, np.float64(108.7)), (548.0, np.float64(91.9)), (600.0, np.float64(78.0))]
+== 10. FINAL hand table: draw -0.5, four steps, Decimal ROUND_HALF_UP at 4 dp (same rule as ch10_numbers.py)
+   no tag step 1: at -0.5000 guess -0.0000 gap +0.5000 move 1/4 = +0.1250 next -0.3750
+   no tag step 2: at -0.3750 guess -0.1686 gap +0.2064 move 1/3 = +0.0688 next -0.3062
+   no tag step 3: at -0.3062 guess -0.5363 gap -0.2301 move 1/2 = -0.1151 (exact -0.11505 -> rounds to -0.1151) next -0.4213
+   no tag step 4: at -0.4213 guess -0.9090 gap -0.4877 move all = -0.4877 next -0.9090
+   good   step 1: at -0.5000 guess +0.5500 gap +1.0500 move 1/4 = +0.2625 next -0.2375
+   good   step 2: at -0.2375 guess +0.4711 gap +0.7086 move 1/3 = +0.2362 next -0.0013
+   good   step 3: at -0.0013 guess +0.4660 gap +0.4673 move 1/2 = +0.2337 (exact 0.23365 -> rounds to 0.2337) next +0.2324
+   good   step 4: at +0.2324 guess +0.8583 gap +0.6259 move all = +0.6259 next +0.8583

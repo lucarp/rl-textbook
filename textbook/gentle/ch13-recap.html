@@ -1,0 +1,869 @@
+<section class="chapter" id="gch13">
+<h1>Chapter 13 &mdash; Learning by conditioning: RECAP</h1>
+
+<h2>The chapter in one page</h2>
+
+<p>This is the shortest idea in Part III, and the easiest to underestimate. Chapter 12 replaced PPO&rsquo;s ratio with weighted imitation and pointed to a second road: hand the advantage over as an input instead of a weight.</p>
+
+<p>That road is RECAP, the recipe behind &pi;<sup>*</sup><sub>0.6</sub>, which you met in Sections 10.6 and 11.5. Tag every demonstration &ldquo;good&rdquo; or &ldquo;not good&rdquo; by its advantage. Give the policy the tag as one more input, and at deployment ask for &ldquo;good&rdquo;.</p>
+
+<p>Why that works is counting. On the mug, one of three left swings and all three right swings earned &ldquo;good&rdquo;. Asking for &ldquo;good&rdquo; therefore raises right swings from 50% to 75%.</p>
+
+<p>Training is Chapter 10&rsquo;s flow-matching regression with one extra input. There is no weight, no ratio and no log-probability, so the improvement happens when you ask, not in the loss.</p>
+
+<p>Train a third answer, &ldquo;no tag&rdquo;, and you get a dial that pushes further: at setting 2, about 92% of the swings go right. The price is that tagging only re-chooses among actions already in the data, and the tag must tell the network something the camera does not.</p>
+
+<figure>
+<svg viewBox="0 0 700 300" width="700" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="g13f1arr" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#666"/></marker></defs>
+<rect x="10" y="30" width="155" height="150" rx="6" fill="#eaf1f8" stroke="#4878a8"/>
+<rect x="185" y="30" width="155" height="150" rx="6" fill="#ffffff" stroke="#666"/>
+<rect x="360" y="30" width="155" height="150" rx="6" fill="#eaf1f8" stroke="#4878a8"/>
+<rect x="535" y="30" width="155" height="150" rx="6" fill="#ecf5ee" stroke="#4a8a5c"/>
+<line x1="165" y1="105" x2="183" y2="105" stroke="#666" stroke-width="1.3" marker-end="url(#g13f1arr)"/>
+<line x1="340" y1="105" x2="358" y2="105" stroke="#666" stroke-width="1.3" marker-end="url(#g13f1arr)"/>
+<line x1="515" y1="105" x2="533" y2="105" stroke="#666" stroke-width="1.3" marker-end="url(#g13f1arr)"/>
+<text x="87.5" y="52" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="700">1. Six mug demos</text>
+<text x="87.5" y="70" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="middle">a critic scores each</text>
+<text x="87.5" y="96" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">left swings:</text>
+<text x="87.5" y="112" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">−0.9, −0.2, +0.1</text>
+<text x="87.5" y="138" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">right swings:</text>
+<text x="87.5" y="154" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">+0.6, +1.8, +0.3</text>
+<text x="262.5" y="52" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="700">2. Tag each demo</text>
+<rect x="200" y="70" width="50" height="18" rx="6" fill="#ecf5ee" stroke="#4a8a5c"/>
+<text x="225" y="83" font-family="Noto Sans" font-size="11" fill="#4a8a5c" text-anchor="middle">good</text>
+<text x="258" y="83" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">4 demos</text>
+<rect x="200" y="98" width="62" height="18" rx="6" fill="#f8efe8" stroke="#b0703a"/>
+<text x="231" y="111" font-family="Noto Sans" font-size="11" fill="#b0703a" text-anchor="middle">not good</text>
+<text x="270" y="111" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">2 demos</text>
+<text x="262.5" y="142" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="middle">cut at the 30th</text>
+<text x="262.5" y="158" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="middle">percentile (13.4)</text>
+<text x="437.5" y="52" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="700">3. Train one flow</text>
+<text x="437.5" y="68" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="700">policy on all six</text>
+<text x="437.5" y="94" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">equal weight, 1/6 each</text>
+<text x="437.5" y="112" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">tag = one more input</text>
+<text x="437.5" y="130" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">loss: Chapter 10’s,</text>
+<text x="437.5" y="146" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">unchanged</text>
+<text x="437.5" y="168" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">plus a no-tag answer (13.5)</text>
+<text x="612.5" y="52" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="700">4. Deploy: ask</text>
+<text x="612.5" y="68" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="700">for good</text>
+<text x="612.5" y="98" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">right swings</text>
+<text x="612.5" y="124" font-family="Noto Sans" font-size="13" fill="#4a8a5c" text-anchor="middle" font-weight="700">50% → 75%</text>
+<text x="612.5" y="150" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">no new action</text>
+<text x="612.5" y="164" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">is invented</text>
+<line x1="612" y1="182" x2="612" y2="204" stroke="#666" stroke-width="1.3" marker-end="url(#g13f1arr)"/>
+<circle cx="566" cy="244" r="17" fill="none" stroke="#4a8a5c" stroke-width="1.5"/>
+<line x1="566" y1="244" x2="578" y2="232" stroke="#4a8a5c" stroke-width="2"/>
+<text x="592" y="230" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">dial g = 2:</text>
+<text x="592" y="246" font-family="Noto Sans" font-size="11" fill="#4a8a5c" text-anchor="start" font-weight="700">about 92% right</text>
+<text x="592" y="262" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="start">(13.5)</text>
+<rect x="10" y="200" width="505" height="72" rx="6" fill="none" stroke="#999" stroke-dasharray="4 3"/>
+<text x="22" y="222" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="start">The alternative, AWR (Chapter 4): weight each demo by exp(score ÷ 0.5).</text>
+<text x="22" y="240" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="start">The +1.0 swing takes 83.6% of the training; the two not-good ones, 1.9%.</text>
+<text x="22" y="258" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="start">After training, nothing in the model knows which swings were good.</text>
+</svg>
+<figcaption>Figure 13.1 &mdash; The chapter on one page, read left to right. The only new thing in training is the tag, an extra input: every demo still counts equally, and the loss is Chapter 10&rsquo;s. The improvement appears at step 4, when you choose which tag to ask for; the dashed box is Chapter 4&rsquo;s alternative. In this chapter color means the tag, not the side: green is tagged good, orange not good, blue no tag.</figcaption>
+</figure>
+
+<p class="symbols">Symbols in this chapter. New: \(c\) (the tag: good, not good or none); \(P(a \mid \text{good})\) (the share of action <em>a</em> among the good-tagged demos, with the bar read as &ldquo;among&rdquo;); \(\propto\) (&ldquo;is proportional to&rdquo;: equal after rescaling so the shares add up to 1); \(g\) (the dial); \(v_\text{good}\) and \(v_\text{none}\) (the arrow the network returns when asked with each tag). Reused: \(v\) (the network&rsquo;s arrow, Chapter 10&rsquo;s <em>v</em><sub>&theta;</sub>); \(u\) (flow time); \(a^u\) (the point at flow time <em>u</em>); \(z\) (the draw); \(o\) (the observation).</p>
+
+<p class="takeaway">Tag each demo by how well it went, train on all of them with the tag as an input, and ask for &ldquo;good&rdquo; at deployment.</p>
+
+<!-- ============================================================ 13.1 -->
+<h2>13.1 Weight the demos, or tag them?</h2>
+
+<p>Chapter 12 used the policy&rsquo;s own six attempts on the arm, and rewarded them only one way: 1 for clearing the mug, 0 for hitting it. This chapter goes back to the six demonstrations of Section 8.2. All six clear the mug. This time we ask a finer question: how well did each grasp go?</p>
+
+<p>Now add a detail Chapter 8 left out: the handle points to the right. Right swings close the fingers on the handle, and the +1.0 swing lands on it squarely. Left swings close on the smooth round body and sometimes slip, and the wider the left swing, the worse.</p>
+
+<p>A critic watched the outcomes and scored each swing. Call this set <em>the six demonstrations, scored by a critic</em>: toy numbers chosen for teaching, previewed in Section 10.6.</p>
+
+<table class="tbl">
+<tr><th>Swing</th><td>&minus;1.2</td><td>&minus;1.0</td><td>&minus;0.8</td><td>+0.8</td><td>+1.0</td><td>+1.2</td></tr>
+<tr><th>Critic&rsquo;s score</th><td>&minus;0.9</td><td>&minus;0.2</td><td>+0.1</td><td>+0.6</td><td>+1.8</td><td>+0.3</td></tr>
+</table>
+
+<p>Field Guide &sect;13.1 puts these six numbers on abstract action chunks; this edition pins them on the mug swings. Each score estimates the swing&rsquo;s advantage, and we want a policy that behaves like the better swings.</p>
+
+<div class="box reminder"><div class="box-title">Quick reminder: the advantage and AWR&rsquo;s weights</div>
+<p>An advantage says how much better an action turned out than what you usually get from the same situation; a learned critic estimates it, so it is noisy (Section 11.5). AWR below uses the scores&rsquo; sizes, while the tags of Section 13.4 will use only their <em>order</em>.</p>
+<p>AWR (Chapter 4) is the weighted imitation of Sections 10.6 and 12.3. On the arm&rsquo;s attempts, Section 12.3 gave the successes 88.1% of the training and each failure 4.0%.</p>
+</div>
+
+<p><strong>The obvious thing to try is AWR.</strong> Here it is at temperature 0.5, the setting Chapter 12 used: AWR&rsquo;s temperature, the weights&rsquo; sharpness, not Section 10.4&rsquo;s noise temperature. Read each row left to right: divide the score by the temperature, raise e to it, then take that weight&rsquo;s share of the total. The calculation after the table adds the weights into one sum; watch the +1.0 row and the right swings.</p>
+
+<table class="tbl">
+<tr><th>Swing</th><th>Score</th><th>Score &divide; 0.5</th><th>Weight, e to that power</th><th>Share of the training</th></tr>
+<tr><td>&minus;1.2</td><td>&minus;0.9</td><td>&minus;1.8</td><td>0.17</td><td>0.4%</td></tr>
+<tr><td>&minus;1.0</td><td>&minus;0.2</td><td>&minus;0.4</td><td>0.67</td><td>1.5%</td></tr>
+<tr><td>&minus;0.8</td><td>+0.1</td><td>+0.2</td><td>1.22</td><td>2.8%</td></tr>
+<tr><td>+0.8</td><td>+0.6</td><td>+1.2</td><td>3.32</td><td>7.6%</td></tr>
+<tr><td>+1.0</td><td>+1.8</td><td>+3.6</td><td>36.60</td><td>83.6%</td></tr>
+<tr><td>+1.2</td><td>+0.3</td><td>+0.6</td><td>1.82</td><td>4.2%</td></tr>
+</table>
+
+<pre class="calc">sum of the six weights = 43.80
++1.0 alone             = 36.60 &divide; 43.80 = 0.836  &rarr;  83.6%
+right swings           = 3.32 + 36.60 + 1.82 = 41.74
+                         41.74 &divide; 43.80 = 0.953  &rarr;  95.3%</pre>
+
+<p>At first sight this is a success: right swings get 95.3% of the training. Look closer and you find two costs.</p>
+
+<p><strong>Cost one: one swing takes almost everything.</strong> The +1.0 swing takes 83.6% of the training. The two lowest-scoring swings get 1.9% between them. You paid robot time to record them, then threw them away.</p>
+
+<p>This first cost is a setting you can turn. At temperature 1, the setting of Section 10.6 and of LeHome, the top share is 52.4%. At temperature 2 it is 32.5%. But flattening costs the preference itself: there the right swings get only 65.7% of the training, against 95.3% at temperature 0.5.</p>
+
+<p><strong>Cost two: the weight never enters the network.</strong> After training, nothing inside the model knows which swings were good. The quality information lived in the training loop, and it evaporated when training ended. No temperature fixes this, because the weight is never an input.</p>
+
+<p>Why does that matter? You cannot make the AWR policy greedier tomorrow without retraining; Section 13.5&rsquo;s dial does exactly that. Nor can you ask it for its not-good behavior, to check that the critic means something (Section 13.4). Both need the quality inside the model.</p>
+
+<p><strong>The fix: change what each demo says, not how loudly it speaks.</strong> Every swing trains at the same weight, one sixth each. Each swing carries a tag, &ldquo;good&rdquo; or &ldquo;not good&rdquo;, as one extra input. Section 13.4 says where the line between good and not good goes; for now, the two lowest-scoring swings are not good and the other four are good.</p>
+
+<figure>
+<svg viewBox="0 0 700 300" width="700" xmlns="http://www.w3.org/2000/svg">
+<rect x="10" y="8" width="335" height="284" rx="6" fill="none" stroke="#ccc"/>
+<rect x="165" y="60" width="35" height="180" fill="#b04a4a" fill-opacity="0.08"/>
+<text x="182.5" y="232" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="middle">mug</text>
+<line x1="25" y1="240" x2="330" y2="240" stroke="#666"/>
+<rect x="355" y="8" width="335" height="284" rx="6" fill="none" stroke="#ccc"/>
+<rect x="510" y="60" width="35" height="180" fill="#b04a4a" fill-opacity="0.08"/>
+<text x="527.5" y="232" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="middle">mug</text>
+<line x1="370" y1="240" x2="675" y2="240" stroke="#666"/>
+<rect x="40" y="238.0" width="30" height="2.0" fill="#f8efe8" stroke="#b0703a"/>
+<text x="55" y="233" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="middle">0.4%</text>
+<text x="55" y="255" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">−1.2</text>
+<text x="55" y="269" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">(−0.9)</text>
+<rect x="85" y="237.2" width="30" height="2.8" fill="#f8efe8" stroke="#b0703a"/>
+<text x="100" y="232.245" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="middle">1.5%</text>
+<text x="100" y="255" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">−1.0</text>
+<text x="100" y="269" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">(−0.2)</text>
+<rect x="130" y="235.0" width="30" height="5.0" fill="#ecf5ee" stroke="#4a8a5c"/>
+<text x="145" y="229.98" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">2.8%</text>
+<text x="145" y="255" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">−0.8</text>
+<text x="145" y="269" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">(+0.1)</text>
+<rect x="205" y="226.4" width="30" height="13.6" fill="#ecf5ee" stroke="#4a8a5c"/>
+<text x="220" y="221.355" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">7.6%</text>
+<text x="220" y="255" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">+0.8</text>
+<text x="220" y="269" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">(+0.6)</text>
+<rect x="250" y="89.6" width="30" height="150.4" fill="#ecf5ee" stroke="#4a8a5c"/>
+<text x="265" y="84.5877" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">83.6%</text>
+<text x="265" y="255" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">+1.0</text>
+<text x="265" y="269" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">(+1.8)</text>
+<rect x="295" y="232.5" width="30" height="7.5" fill="#ecf5ee" stroke="#4a8a5c"/>
+<text x="310" y="227.511" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">4.2%</text>
+<text x="310" y="255" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">+1.2</text>
+<text x="310" y="269" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">(+0.3)</text>
+<rect x="385" y="210.0" width="30" height="30.0" fill="#f8efe8" stroke="#b0703a"/>
+<text x="400" y="190" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="middle">not</text>
+<text x="400" y="202" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="middle">good</text>
+<text x="400" y="255" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">−1.2</text>
+<text x="400" y="269" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">(−0.9)</text>
+<rect x="430" y="210.0" width="30" height="30.0" fill="#f8efe8" stroke="#b0703a"/>
+<text x="445" y="190" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="middle">not</text>
+<text x="445" y="202" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="middle">good</text>
+<text x="445" y="255" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">−1.0</text>
+<text x="445" y="269" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">(−0.2)</text>
+<rect x="475" y="210.0" width="30" height="30.0" fill="#ecf5ee" stroke="#4a8a5c"/>
+<text x="490" y="202" font-family="Noto Sans" font-size="10" fill="#4a8a5c" text-anchor="middle">good</text>
+<text x="490" y="255" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">−0.8</text>
+<text x="490" y="269" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">(+0.1)</text>
+<rect x="550" y="210.0" width="30" height="30.0" fill="#ecf5ee" stroke="#4a8a5c"/>
+<text x="565" y="202" font-family="Noto Sans" font-size="10" fill="#4a8a5c" text-anchor="middle">good</text>
+<text x="565" y="255" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">+0.8</text>
+<text x="565" y="269" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">(+0.6)</text>
+<rect x="595" y="210.0" width="30" height="30.0" fill="#ecf5ee" stroke="#4a8a5c"/>
+<text x="610" y="202" font-family="Noto Sans" font-size="10" fill="#4a8a5c" text-anchor="middle">good</text>
+<text x="610" y="255" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">+1.0</text>
+<text x="610" y="269" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">(+1.8)</text>
+<rect x="640" y="210.0" width="30" height="30.0" fill="#ecf5ee" stroke="#4a8a5c"/>
+<text x="655" y="202" font-family="Noto Sans" font-size="10" fill="#4a8a5c" text-anchor="middle">good</text>
+<text x="655" y="255" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">+1.2</text>
+<text x="655" y="269" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">(+0.3)</text>
+<text x="177" y="30" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="700">AWR: weight each demo</text>
+<text x="177" y="48" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="middle">share of training, temperature 0.5</text>
+<text x="177" y="286" font-family="Noto Sans" font-size="11" fill="#b04a4a" text-anchor="middle">two not-good swings: 1.9% together</text>
+<text x="522" y="30" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="700">Tagging: tag each demo</text>
+<text x="522" y="48" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="middle">same scale: every swing 1/6 = 16.7%</text>
+<text x="522" y="286" font-family="Noto Sans" font-size="11" fill="#4a8a5c" text-anchor="middle">each swing 16.7%; the tag is an input</text>
+</svg>
+<figcaption>Figure 13.2 &mdash; The same six swings, two ways to use the critic&rsquo;s scores, drawn to the same scale. On the left, AWR&rsquo;s weights pour 83.6% of the training into the +1.0 swing, and the two not-good swings get 1.9% between them. On the right, every swing gets 16.7%, and the score has moved out of the bar height into a tag the network reads. Under each bar: the swing and, in parentheses, its score.</figcaption>
+</figure>
+
+<p>Why should this help? The network now learns what good swings look like and what not-good swings look like, and you choose which kind you want when you deploy. Section 13.2 shows why choosing &ldquo;good&rdquo; works.</p>
+
+<p><em>An analogy:</em> you train a model to suggest code patches from 10,000 pull requests, each marked approved or rejected by a reviewer. Strategy A deletes the rejected ones; AWR at a sharp temperature is close to this. Strategy B keeps them all, feeds the verdict in as an input, and asks for an approved-style patch. Strategy B also learns from the near-misses and off-by-ones that Strategy A never sees.</p>
+
+<p><em>Where the analogy breaks.</em> Reviewer verdicts come from people who read the code. Your tags come from a learned critic that can be wrong and drifts as it trains. That is why Section 13.4 cuts by rank.</p>
+
+<p class="takeaway">AWR changes how loudly each demo speaks; tagging changes what each demo says, and keeps every demo in the training.</p>
+
+<!-- ============================================================ 13.2 -->
+<h2>13.2 Why asking for &ldquo;good&rdquo; works: counting</h2>
+
+<p>Suppose a network has been trained on all six swings, each with its tag. You ask it for &ldquo;good&rdquo;. What comes out, and why would it be any better?</p>
+
+<p><strong>The obvious worry.</strong> &ldquo;It was trained to copy all six swings, so asking cannot change what it copies.&rdquo; That is half right. It was trained to copy all six swings <em>together with their tags</em>. Whenever the input said &ldquo;good&rdquo;, it only ever saw four swings.</p>
+
+<p>So its answer to &ldquo;good&rdquo; is the mix of those four. Figure 13.3 lays out the count.</p>
+
+<figure>
+<svg viewBox="0 0 700 320" width="700" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="g13f3arr" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#666"/></marker></defs>
+<rect x="310" y="30" width="240" height="255" fill="#b04a4a" fill-opacity="0.08"/>
+<text x="430" y="304" font-family="Noto Sans" font-size="11" fill="#b04a4a" text-anchor="middle">mug band</text>
+<text x="190" y="40" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">−1.2</text>
+<text x="230" y="40" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">−1.0</text>
+<text x="270" y="40" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">−0.8</text>
+<text x="590" y="40" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">+0.8</text>
+<text x="630" y="40" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">+1.0</text>
+<text x="670" y="40" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">+1.2</text>
+<text x="12" y="56" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="start" font-weight="700">1. All six demos</text>
+<text x="12" y="72" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="start">what no tag gives</text>
+<text x="12" y="146" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="start" font-weight="700">2. The tags</text>
+<text x="12" y="162" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="start">good if above the cut</text>
+<text x="12" y="236" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="start" font-weight="700">3. Ask for good</text>
+<text x="12" y="252" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="start">keep the good-tagged</text>
+<circle cx="190" cy="60" r="7" fill="#4878a8"/>
+<circle cx="230" cy="60" r="7" fill="#4878a8"/>
+<circle cx="270" cy="60" r="7" fill="#4878a8"/>
+<circle cx="590" cy="60" r="7" fill="#4878a8"/>
+<circle cx="630" cy="60" r="7" fill="#4878a8"/>
+<circle cx="670" cy="60" r="7" fill="#4878a8"/>
+<circle cx="190" cy="150" r="7" fill="#b0703a"/>
+<circle cx="190" cy="240" r="7" fill="#b0703a" fill-opacity="0.3"/>
+<circle cx="230" cy="150" r="7" fill="#b0703a"/>
+<circle cx="230" cy="240" r="7" fill="#b0703a" fill-opacity="0.3"/>
+<circle cx="270" cy="150" r="7" fill="#4a8a5c"/>
+<circle cx="270" cy="240" r="7" fill="#4a8a5c"/>
+<circle cx="590" cy="150" r="7" fill="#4a8a5c"/>
+<circle cx="590" cy="240" r="7" fill="#4a8a5c"/>
+<circle cx="630" cy="150" r="7" fill="#4a8a5c"/>
+<circle cx="630" cy="240" r="7" fill="#4a8a5c"/>
+<circle cx="670" cy="150" r="7" fill="#4a8a5c"/>
+<circle cx="670" cy="240" r="7" fill="#4a8a5c"/>
+<text x="230" y="88" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">3 of 6 = 50%</text>
+<text x="630" y="88" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">3 of 6 = 50%</text>
+<text x="230" y="178" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">1 of 3 earned good</text>
+<text x="630" y="178" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">3 of 3 earned good</text>
+<text x="230" y="268" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">1 of 4 = 25%</text>
+<text x="630" y="268" font-family="Noto Sans" font-size="11" fill="#4a8a5c" text-anchor="middle" font-weight="700">3 of 4 = 75%</text>
+<line x1="430" y1="96" x2="430" y2="124" stroke="#666" stroke-width="1.3" marker-end="url(#g13f3arr)"/>
+<line x1="430" y1="186" x2="430" y2="214" stroke="#666" stroke-width="1.3" marker-end="url(#g13f3arr)"/>
+</svg>
+<figcaption>Figure 13.3 &mdash; Asking for good is counting. Row 1: the six demos split evenly between left and right. Row 2: only one left swing earned good, and all three right swings did. Row 3: asking for good keeps the four good-tagged swings, and three of the four swing right, without computing the probability of a single action.</figcaption>
+</figure>
+
+<p>Three of the four good swings go right. So asking for &ldquo;good&rdquo; gives right swings 75%, up from 50% with no tag. Nothing computed how likely any action is. You only counted.</p>
+
+<p>The same count can be read as a rule: each action&rsquo;s ordinary popularity, multiplied by how often that action earned the tag. Written as an equation, with its parts labeled:</p>
+
+<div class="key-eq">
+\[ \underbrace{P(a \mid \text{good})}_{\text{ask for good}} \;\propto\; \underbrace{P(\text{good} \mid a)}_{\text{how often } a \text{ earned good}} \;\times\; \underbrace{P(a)}_{\text{how often } a \text{ was shown}} \]
+</div>
+
+<div class="box plain"><div class="box-title">Reading it aloud</div>
+<p>The left side is what the trained policy gives you when you ask for good: the share of each action among the good-tagged demos. Read the bar as &ldquo;among&rdquo;. On the right, \(P(\text{good} \mid a)\) is how often that action earned the tag when it was shown, and \(P(a)\) is how often it was shown at all.</p>
+<p>The sign \(\propto\) means equal after rescaling, so that the shares add up to 1. On the mug, group the swings by side. A right swing earned good every time, and a left swing one time in three. Each side was shown half the time; the calculation below multiplies, adds and rescales.</p>
+</div>
+
+<pre class="calc">right swings:  earned good 3 of 3 = 1        shown 3 of 6 = 0.5    1 &times; 0.5     = 0.5
+left swings:   earned good 1 of 3 = 0.333    shown 3 of 6 = 0.5    0.333 &times; 0.5 = 0.167
+add them:      0.5 + 0.167 = 0.667
+rescale:       right 0.5 &divide; 0.667 = 0.75      left 0.167 &divide; 0.667 = 0.25</pre>
+
+<p>Rescaling only makes the shares add to 1. The rule gives the same 75% as the direct count.</p>
+
+<p><strong>A deliberately wrong alternative: tags that ignore the side.</strong> Suppose the critic only liked swings close to the mug, and did not care which side they went. Say &ldquo;good&rdquo; went to the two inner swings on each side, the ones nearest the mug. Then a left swing earns good two times in three, and so does a right swing.</p>
+
+<pre class="calc">right swings:  0.5 &times; 2/3 = 0.333        left swings:  0.5 &times; 2/3 = 0.333
+add them:      0.333 + 0.333 = 0.667
+rescale:       right 0.333 &divide; 0.667 = 0.5   &rarr;  50%, no change</pre>
+
+<p>Asking for good now drops the two widest swings, but left versus right stays 50/50. The lesson: <strong>a tag can only shift what it changes with.</strong> This one changes with distance from the mug, not with side, so it cannot move the split. Section 13.4 meets this again, as a failure called conditioning collapse.</p>
+
+<p><strong>&ldquo;Then why not just delete the not-good swings?&rdquo;</strong> Honestly, on this toy, deleting the two not-good swings and cloning the other four gives exactly the same 75/25 split. Tagging still keeps two things that deleting loses.</p>
+
+<ul>
+<li>The not-good demos keep training everything the swings share. In a real network that is most of the skill: where the mug is, how to approach it. A one-number toy cannot show this.</li>
+<li>The model keeps a second answer to compare against. The dial of Section 13.5 needs it.</li>
+</ul>
+
+<p>One more worry: 75% may look weak next to AWR&rsquo;s 95%. Section 13.5 reaches 92% without pouring most of the training into one swing.</p>
+
+
+
+<p class="takeaway">Asking for good returns the good-tagged demos&rsquo; mix: each action&rsquo;s popularity, times how often it earned the tag. On the mug, 50% becomes 75%.</p>
+
+<!-- ============================================================ 13.3 -->
+<h2>13.3 Tags inside a flow policy</h2>
+
+<p>Counting worked on a list of six swings. Does asking for good survive the machinery of a flow policy, and what has to change in training? First, a short recap.</p>
+
+<p>A flow policy turns a random draw into an action in a few steps. At each step the network returns an arrow (velocity): which way to move the point, and how fast. It is trained on straight lines: mix a draw and a demo into a point, and ask for the line&rsquo;s arrow, demo minus draw. The best possible guess of the finished action from a point is a weighted average of the demos, and from pure noise it is the plain average (Sections 10.2&ndash;10.4).</p>
+
+<h3>13.3.1 Training: one more input</h3>
+
+<p><strong>The obvious thing to try</strong> is to push the policy away from the not-good swings, the way PPO pushes down bad actions. It fails twice. A flow policy cannot cheaply say how likely an action is, so there is no probability to push down (Section 10.5). And pushing samples away shoves them off the narrow set of sensible motions, as LeHome&rsquo;s author found (Section 12.2).</p>
+
+<p><strong>The fix: the tag becomes one more input, and nothing else changes.</strong> Take Chapter 10&rsquo;s own training line: the demo +1.0, the draw &minus;0.5, at flow time 0.5. Now the demo carries the tag &ldquo;good&rdquo;. Section 10.3 met a second line through the same point, from the demo &minus;1.0 and the draw +1.5, and that swing is tagged not good.</p>
+
+<pre class="calc">two training lines through the same point, at flow time 0.5
+demo +1.0 (good), draw &minus;0.5:      point  = 0.5 &times; (&minus;0.5) + 0.5 &times; 1.0
+                                          = &minus;0.25 + 0.50 = 0.25
+                                   target = 1.0 &minus; (&minus;0.5) = +1.5
+demo &minus;1.0 (not good), draw +1.5:  point  = 0.5 &times; 1.5 + 0.5 &times; (&minus;1.0)
+                                          = 0.75 &minus; 0.50 = 0.25
+                                   target = &minus;1.0 &minus; 1.5 = &minus;2.5</pre>
+
+<p>In Chapter 10 these were one question with two answers. The network saw the same point at the same flow time, so the best it could do was their average, &minus;0.5. With the tag they become two different questions, and the network can answer each one.</p>
+
+<p>With all six demos, more lines pass through this point than Chapter 10&rsquo;s pair. So each answer is a weighted average over all of them, not one target. With no tag the network says +0.41, a mild push right.</p>
+
+<p>Asked for good it says +0.97: to the right, but short of +1.5, because the good &minus;0.8 swing also has a line through here. Asked for not good it says &minus;2.67, close to the &minus;1.0 line&rsquo;s &minus;2.5. One point, three questions, three clearly different arrows.</p>
+
+<p>Written as a loss, the change is one extra slot in the network&rsquo;s inputs:</p>
+
+<div class="key-eq">
+\[ \text{loss} \;=\; \Big(\, v\big(\underbrace{a^u}_{\text{the point}},\; u,\; o,\; \underbrace{c}_{\text{the tag}}\big) \;-\; \underbrace{(a - z)}_{\text{the line's arrow}} \Big)^2 \]
+</div>
+
+<div class="box plain"><div class="box-title">Reading it aloud</div>
+<p>\(v(\dots)\) is the arrow the network returns. It sees four things: the point \(a^u\), the flow time \(u\), the observation \(o\), and now the tag \(c\). Then \((a - z)\) is the arrow of the straight line from the draw to the demo, Chapter 10&rsquo;s target, and the square is ordinary squared error.</p>
+<p>Nothing multiplies the loss by a score. No term divides one probability by another. The tag simply sits in the input slot, next to the observation. Below, the loss runs on the good line, and it gives exactly Chapter 10&rsquo;s number.</p>
+</div>
+
+<pre class="calc">good line: point 0.25, flow time 0.5, tag good, target 1.5; the network says 1.1
+loss = (1.1 &minus; 1.5)&sup2;
+     = (&minus;0.4)&sup2;
+     = 0.16</pre>
+
+<p>So the advantage never weights the loss; it enters only as the yes-or-no tag. The training step is plain regression, the same as in Chapter 10.</p>
+
+<h3>13.3.2 Sampling: same draw, different question</h3>
+
+<p><strong>The same for-loop, with the tag held at good on every step.</strong> Take Chapter 10&rsquo;s draw, &minus;0.5, and run it twice through the same trained network: once with no tag, and once asking for good. Section 10.3 found that this draw, untagged, lands on &minus;1.0. Figure 13.4 shows both runs.</p>
+
+<figure>
+<svg viewBox="0 0 700 310" width="700" xmlns="http://www.w3.org/2000/svg">
+<rect x="80" y="96" width="520" height="108" fill="#b04a4a" fill-opacity="0.08"/>
+<text x="592" y="112" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="end">mug band</text>
+<line x1="80" y1="272" x2="600" y2="272" stroke="#666"/>
+<line x1="80" y1="272" x2="80" y2="277" stroke="#666"/>
+<text x="80" y="289" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="middle">0</text>
+<line x1="210" y1="272" x2="210" y2="277" stroke="#666"/>
+<text x="210" y="289" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="middle">1/4</text>
+<line x1="340" y1="272" x2="340" y2="277" stroke="#666"/>
+<text x="340" y="289" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="middle">1/2</text>
+<line x1="470" y1="272" x2="470" y2="277" stroke="#666"/>
+<text x="470" y="289" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="middle">3/4</text>
+<line x1="600" y1="272" x2="600" y2="277" stroke="#666"/>
+<text x="600" y="289" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="middle">1</text>
+<text x="340" y="304" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="middle">flow time</text>
+<line x1="70" y1="30" x2="70" y2="270" stroke="#666"/>
+<line x1="66" y1="42" x2="70" y2="42" stroke="#666"/>
+<text x="62" y="46" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">+1.2</text>
+<line x1="66" y1="96" x2="70" y2="96" stroke="#666"/>
+<text x="62" y="100" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">+0.6</text>
+<line x1="66" y1="150" x2="70" y2="150" stroke="#666"/>
+<text x="62" y="154" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">0</text>
+<line x1="66" y1="204" x2="70" y2="204" stroke="#666"/>
+<text x="62" y="208" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">−0.6</text>
+<line x1="66" y1="258" x2="70" y2="258" stroke="#666"/>
+<text x="62" y="262" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">−1.2</text>
+<text x="24" y="150" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="middle" transform="rotate(-90 24 150)">the point</text>
+<line x1="600" y1="258" x2="612" y2="258" stroke="#b0703a" stroke-width="2"/>
+<text x="618" y="262" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="start">−1.2</text>
+<line x1="600" y1="240" x2="612" y2="240" stroke="#b0703a" stroke-width="2"/>
+<text x="618" y="244" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="start">−1.0</text>
+<line x1="600" y1="222" x2="612" y2="222" stroke="#4a8a5c" stroke-width="2"/>
+<text x="618" y="226" font-family="Noto Sans" font-size="10" fill="#4a8a5c" text-anchor="start">−0.8</text>
+<line x1="600" y1="78" x2="612" y2="78" stroke="#4a8a5c" stroke-width="2"/>
+<text x="618" y="82" font-family="Noto Sans" font-size="10" fill="#4a8a5c" text-anchor="start">+0.8</text>
+<line x1="600" y1="60" x2="612" y2="60" stroke="#4a8a5c" stroke-width="2"/>
+<text x="618" y="64" font-family="Noto Sans" font-size="10" fill="#4a8a5c" text-anchor="start">+1.0</text>
+<line x1="600" y1="42" x2="612" y2="42" stroke="#4a8a5c" stroke-width="2"/>
+<text x="618" y="46" font-family="Noto Sans" font-size="10" fill="#4a8a5c" text-anchor="start">+1.2</text>
+<polyline points="80.0,195.0 132.0,190.8 184.0,187.2 236.0,184.5 288.0,183.6 340.0,185.8 392.0,193.2 444.0,204.2 496.0,215.3 548.0,225.2 600.0,240.0" fill="none" stroke="#4878a8" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.6"/>
+<polyline points="80.0,195.0 132.0,185.7 184.0,176.7 236.0,168.1 288.0,159.9 340.0,151.8 392.0,142.6 444.0,127.9 496.0,108.7 548.0,91.9 600.0,78.0" fill="none" stroke="#4a8a5c" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.6"/>
+<polyline points="80.0,195.0 210.0,183.8 340.0,177.5 470.0,187.9 600.0,231.8" fill="none" stroke="#4878a8" stroke-width="2"/>
+<circle cx="210.0" cy="183.8" r="4" fill="#4878a8"/>
+<circle cx="340.0" cy="177.5" r="4" fill="#4878a8"/>
+<circle cx="470.0" cy="187.9" r="4" fill="#4878a8"/>
+<circle cx="600.0" cy="231.8" r="4" fill="#4878a8"/>
+<polyline points="80.0,195.0 210.0,171.4 340.0,150.2 470.0,129.1 600.0,72.8" fill="none" stroke="#4a8a5c" stroke-width="2"/>
+<circle cx="210.0" cy="171.4" r="4" fill="#4a8a5c"/>
+<circle cx="340.0" cy="150.2" r="4" fill="#4a8a5c"/>
+<circle cx="470.0" cy="129.1" r="4" fill="#4a8a5c"/>
+<circle cx="600.0" cy="72.8" r="4" fill="#4a8a5c"/>
+<circle cx="80" cy="195" r="5" fill="#666"/>
+<text x="88" y="216" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="start">draw −0.5</text>
+<text x="452" y="258" font-family="Noto Sans" font-size="11" fill="#4878a8" text-anchor="end">no tag → −0.91</text>
+<text x="452" y="64" font-family="Noto Sans" font-size="11" fill="#4a8a5c" text-anchor="end">good → +0.86</text>
+<text x="90" y="20" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="start">solid: 4 steps · dashed: 400 small steps</text>
+</svg>
+<figcaption>Figure 13.4 &mdash; Chapter 10&rsquo;s draw, &minus;0.5, run twice through the same trained flow. With no tag (blue), four steps end at &minus;0.91, a left swing; with the tag held at good (green), they end at +0.86, a right swing. Only the question changed: not the network, not the draw. The dashed lines use many small steps and land exactly on the demos &minus;1.0 and +0.8; crossing the mug band on the way is harmless, because only the landing is executed.</figcaption>
+</figure>
+
+<p>Here are the four steps. Section 10.4 showed that each Euler step is Chapter 8&rsquo;s move, the gap divided by the steps left, which makes them easy to do by hand. The gap runs from the point to the network&rsquo;s current guess of the finished action. So the four moves take one quarter of it, then one third, one half, and finally all of what is left.</p>
+
+<p>You can check the first guess yourself. At flow time 0 the guess is the plain average of the demos that carry the tag: all six with no tag, the four good ones when asking for good.</p>
+
+<pre class="calc">first guess, no tag:  (&minus;1.2 &minus; 1.0 &minus; 0.8 + 0.8 + 1.0 + 1.2) &divide; 6 = 0 &divide; 6 = 0
+first guess, good:    (&minus;0.8 + 0.8 + 1.0 + 1.2) &divide; 4 = 2.2 &divide; 4 = 0.55</pre>
+
+<p>The later guesses are what a perfectly trained network returns, Section 9.2&rsquo;s weighted average, computed in Python. Everything else is arithmetic you can check: the gap is the guess minus where you are, and the next point is where you are plus the move.</p>
+
+<p>Watch the guess column: it is the only place the tag enters. At step 1 the good demos average +0.55, while all six average 0. That first pull carries the good run toward the middle, where three good right swings outweigh one good left swing, so its guess stays right. With no tag the point never leaves the left side, so the left demos keep winning and the guess slides left.</p>
+
+<pre class="calc">no tag    at       guess    gap      next = at + gap &divide; steps left
+step 1    &minus;0.500    0.000   +0.500   &minus;0.500 + 0.500 &divide; 4  =  &minus;0.375
+step 2    &minus;0.375   &minus;0.169   +0.206   &minus;0.375 + 0.206 &divide; 3  =  &minus;0.306
+step 3    &minus;0.306   &minus;0.536   &minus;0.230   &minus;0.306 &minus; 0.230 &divide; 2  =  &minus;0.421
+step 4    &minus;0.421   &minus;0.909   &minus;0.488   &minus;0.421 &minus; 0.488      =  &minus;0.909</pre>
+
+<pre class="calc">good      at       guess    gap      next = at + gap &divide; steps left
+step 1    &minus;0.500   +0.550   +1.050   &minus;0.500 + 1.050 &divide; 4  =  &minus;0.238
+step 2    &minus;0.238   +0.471   +0.709   &minus;0.238 + 0.709 &divide; 3  =  &minus;0.002
+step 3    &minus;0.002   +0.465   +0.467   &minus;0.002 + 0.467 &divide; 2  =  +0.232
+step 4    +0.232   +0.858   +0.626   +0.232 + 0.626      =  +0.858</pre>
+
+<p>Read the last column. With no tag the draw ends at &minus;0.91, a left swing. Asking for good, the same draw ends at +0.86, a right swing.</p>
+
+<p>These moves are Chapter 10&rsquo;s arrows in disguise: the arrow is the gap divided by (1 &minus; flow time), and each move is the arrow times one quarter. Step 2 of the no-tag run shows that the two descriptions agree:</p>
+
+<pre class="calc">step 2, no tag:  arrow = gap &divide; (1 &minus; flow time) = 0.206 &divide; 0.75 = 0.275
+                 move  = arrow &times; 1/4 = 0.275 &divide; 4 = 0.069, the same as 0.206 &divide; 3</pre>
+
+<p>Four coarse steps end near the demos but not on them: the no-tag run stops short of &minus;1.0, and the good run goes a little past +0.8. That is Chapter 10&rsquo;s step-count story, not a tagging effect; many small steps land exactly on the demos.</p>
+
+<p><strong>The improvement happens when you ask, not in the loss.</strong> The loss is plain regression, and it has no idea it is doing reinforcement learning. This trick has a name, <strong>upside-down RL</strong>: the reward information goes in as an input, instead of driving the gradient.</p>
+
+<h3>13.3.3 Why it needs a flow, and what it cannot do</h3>
+
+<p><strong>A deliberately wrong policy class: one Gaussian, asked for good.</strong> In a flow policy a tag picks a mode, the way words did in Section 11.4. Would a tag help a single Gaussian too? Fit one Gaussian to the four good swings:</p>
+
+<pre class="calc">mean            = (&minus;0.8 + 0.8 + 1.0 + 1.2) &divide; 4 = 2.2 &divide; 4 = 0.55
+mean of squares = (0.64 + 0.64 + 1.00 + 1.44) &divide; 4 = 3.72 &divide; 4 = 0.93
+variance        = 0.93 &minus; 0.55 &times; 0.55 = 0.93 &minus; 0.3025 = 0.6275
+spread          = &radic;0.6275 = 0.792
+share of samples inside the mug band (&minus;0.6 to +0.6) = 45.2%
+    (from the bell-curve table, or Python; no tag: 44.6%)</pre>
+
+<p>The mean, 0.55, sits inside the mug, and 45.2% of the samples collide. That is slightly worse than the untagged Gaussian&rsquo;s 44.6% from Section 8.2. A tag can only pick a bump if the policy can hold separate bumps, and that is why RECAP rides on flow policies.</p>
+
+<p><strong>The honest limit.</strong> Tagging selects; it does not explore. If no demo ever approached the mug from above, asking for good cannot invent that swing. To keep improving you must collect new rollouts, score them and retrain, which is the loop of Section 13.6.</p>
+
+<p><em>A second analogy: a flag versus a forked function.</em> AWR ships a different function: same signature, different training data, and changing its behavior means retraining. Tagging adds a parameter you pass at call time: good, none, or the dial of Section 13.5.</p>
+
+<p><em>Where the analogy breaks.</em> Code honors a flag exactly, by construction. A network honors a tag only if the tag helped predict the action in training; Section 13.4 shows the failure, conditioning collapse.</p>
+
+<p class="takeaway">The tag is one more input, and the advantage never weights the loss. Asking for good sends the same draw to a better swing.</p>
+
+<!-- ============================================================ 13.4 -->
+<h2>13.4 Where the tags come from</h2>
+
+<p>Now we make the tags. We want one that means &ldquo;this swing went better than usual from where it started&rdquo;.</p>
+
+<p><strong>Obvious try 1, tag by outcome:</strong> call a swing good if its episode succeeded. On our six demos it gives no contrast at all: all six cleared the mug, so all six would be good, and asking for good returns 50%.</p>
+
+<p>It also grades the wrong thing. Seeing that takes two starting situations, and our toy has only one, so imagine two. From an easy mug in the open, 90% of swings succeed. From a hard mug by a wall, only 20% do.</p>
+
+<pre class="calc">each entry: outcome (1 or 0) minus the usual outcome from that start
+                     success            failure
+easy mug (90%)       1 &minus; 0.9 = +0.1     0 &minus; 0.9 = &minus;0.9
+hard mug (20%)       1 &minus; 0.2 = +0.8     0 &minus; 0.2 = &minus;0.2</pre>
+
+<p>Each entry is an advantage, as in Section 11.5. Tagging by outcome ranks the two successes equally, and the two failures equally. The advantage says the hard-mug success was the skilled swing, and the easy-mug failure the clumsy one. Outcome grades the situation; the advantage grades the action.</p>
+
+<p><strong>Obvious try 2, cut at zero:</strong> call a swing good if its score is positive. On today&rsquo;s scores this picks the same four good swings. But it fails when the critic drifts, as a critic in training always does.</p>
+
+<p>Add 0.3 to every score: the &minus;1.0 swing now reads +0.1 and flips to good, though it never changed.</p>
+
+<p><strong>The fix: cut by rank, within each task.</strong> Call a swing good if its score beats the 30th percentile of its task&rsquo;s scores; the 30th percentile comes from &pi;<sup>*</sup><sub>0.6</sub>&rsquo;s recipe. Here is that cut on the six scores, one move per line, exactly as NumPy&rsquo;s percentile function does it.</p>
+
+<pre class="calc">sorted scores:   &minus;0.9   &minus;0.2   +0.1   +0.3   +0.6   +1.8
+position:          0      1      2      3      4      5
+30th percentile: position = 0.30 &times; (6 &minus; 1) = 1.5, halfway between &minus;0.2 and +0.1
+  gap = +0.1 &minus; (&minus;0.2) = 0.3
+  cut = &minus;0.2 + 0.5 &times; 0.3
+      = &minus;0.2 + 0.15
+      = &minus;0.05
+good if the score is above &minus;0.05:
+  swing &minus;1.2 no    &minus;1.0 no    &minus;0.8 yes    +0.8 yes    +1.0 yes    +1.2 yes</pre>
+
+<p>So the cut is &minus;0.05, and the four highest-scoring swings are good, including the &minus;0.8 swing at +0.1. Now let the critic drift by +0.3 again. Every score moves up by 0.3, so the 30th percentile moves with them, to +0.25, and not one tag changes.</p>
+
+<figure>
+<svg viewBox="0 0 700 230" width="700" xmlns="http://www.w3.org/2000/svg">
+<line x1="50" y1="150" x2="650" y2="150" stroke="#666"/>
+<line x1="96" y1="150" x2="96" y2="155" stroke="#666"/>
+<text x="96" y="168" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">−1</text>
+<line x1="186" y1="150" x2="186" y2="155" stroke="#666"/>
+<text x="186" y="168" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">−0.5</text>
+<line x1="276" y1="150" x2="276" y2="155" stroke="#666"/>
+<text x="276" y="168" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">0</text>
+<line x1="366" y1="150" x2="366" y2="155" stroke="#666"/>
+<text x="366" y="168" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">+0.5</text>
+<line x1="456" y1="150" x2="456" y2="155" stroke="#666"/>
+<text x="456" y="168" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">+1</text>
+<line x1="546" y1="150" x2="546" y2="155" stroke="#666"/>
+<text x="546" y="168" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">+1.5</text>
+<line x1="636" y1="150" x2="636" y2="155" stroke="#666"/>
+<text x="636" y="168" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">+2</text>
+<text x="350" y="188" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="middle">the critic’s score (advantage)</text>
+<line x1="267" y1="58" x2="267" y2="160" stroke="#4a8a5c" stroke-width="1.5" stroke-dasharray="5 3"/>
+<text x="261" y="52" font-family="Noto Sans" font-size="11" fill="#4a8a5c" text-anchor="end">30th percentile: −0.05</text>
+<line x1="312" y1="58" x2="312" y2="160" stroke="#b0703a" stroke-width="1.5" stroke-dasharray="5 3"/>
+<text x="318" y="52" font-family="Noto Sans" font-size="11" fill="#b0703a" text-anchor="start">median: +0.20</text>
+<text x="90" y="132" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end" font-style="italic">swing:</text>
+<text x="80" y="168" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end" font-style="italic">score:</text>
+<circle cx="114" cy="150" r="7" fill="#b0703a"/>
+<text x="114" y="132" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">−1.2</text>
+<circle cx="240" cy="150" r="7" fill="#b0703a"/>
+<text x="240" y="132" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">−1.0</text>
+<circle cx="294" cy="150" r="7" fill="#4a8a5c"/>
+<text x="294" y="132" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">−0.8</text>
+<circle cx="330" cy="150" r="7" fill="#4a8a5c"/>
+<text x="330" y="132" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">+1.2</text>
+<circle cx="384" cy="150" r="7" fill="#4a8a5c"/>
+<text x="384" y="132" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">+0.8</text>
+<circle cx="600" cy="150" r="7" fill="#4a8a5c"/>
+<text x="600" y="132" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">+1.0</text>
+<circle cx="294" cy="150" r="11" fill="none" stroke="#b0703a" stroke-dasharray="3 2"/>
+<text x="60" y="208" font-family="Noto Sans" font-size="11" fill="#4a8a5c" text-anchor="start">30th-percentile cut: 4 good → right swings 3 of 4 = 75%</text>
+<text x="60" y="224" font-family="Noto Sans" font-size="11" fill="#b0703a" text-anchor="start">median cut: the −0.8 swing (ringed) flips; 3 good → right swings 3 of 3 = 100%</text>
+</svg>
+<figcaption>Figure 13.5 &mdash; The six swings placed by their scores; a cut is a rank, not a fixed number. At the 30th percentile the four highest are good; at the median (+0.20) the &minus;0.8 swing flips to not good, though nothing about it changed. If the critic adds the same amount to every score, both cuts move with the scores.</figcaption>
+</figure>
+
+<p>A rank only asks the critic to put the swings in order. A critic that is off by a constant gives identical tags. Our six scores average +0.28, not zero, and it does not matter.</p>
+
+<p>The cut itself is a setting, and moving it moves the tags. Move the cut to the median and watch:</p>
+
+<pre class="calc">median: position = 0.50 &times; (6 &minus; 1) = 2.5, halfway between +0.1 and +0.3
+  cut = +0.1 + 0.5 &times; 0.2
+      = +0.1 + 0.1
+      = +0.20
+the &minus;0.8 swing (score +0.1) is now below the cut: not good</pre>
+
+<p>The &minus;0.8 swing flipped, though nothing about it changed. A tag is a property of the swing&rsquo;s rank among the others, not of the swing itself.</p>
+
+<p>Because a tag depends on who else is in the comparison, the comparison must be the same every time: all of this task&rsquo;s swings. Cut over a random minibatch of three instead, and the &minus;0.8 swing&rsquo;s tag would flicker from batch to batch:</p>
+
+<pre class="calc">30th percentile of three scores: position = 0.30 &times; (3 &minus; 1) = 0.6
+batch 1, the &minus;0.8 swing with &minus;1.2 and &minus;1.0:  scores &minus;0.9, &minus;0.2, +0.1
+  cut = &minus;0.9 + 0.6 &times; 0.7 = &minus;0.9 + 0.42 = &minus;0.48     +0.1 is above it: good
+batch 2, the &minus;0.8 swing with +0.8 and +1.0:  scores +0.1, +0.6, +1.8
+  cut = +0.1 + 0.6 &times; 0.5 = +0.1 + 0.30 = +0.40     +0.1 is below it: not good</pre>
+
+<p>Same swing, same score, opposite tags. Across tasks the same holds: one task&rsquo;s critic scores need not sit on the same scale as another&rsquo;s. So the cut is computed per task, over that task&rsquo;s whole pool.</p>
+
+<p>Where to put the cut is a trade-off. A higher cut gives a sharper contrast but fewer good examples: the median gave 100% right swings from only three good ones. The 30th percentile is the conservative side: most of the data teaches the answer you will deploy.</p>
+
+<div class="box jargon"><div class="box-title">Words you will hear</div>
+<ul>
+<li><strong>Conditioning:</strong> giving a generative model an extra input that describes the sample you want, then choosing that input at generation time.</li>
+<li><strong>Advantage-conditioned policy:</strong> a policy whose extra input is a yes-or-no advantage tag; the &ldquo;AP&rdquo; in RECAP.</li>
+<li><strong>Upside-down RL:</strong> methods that feed reward information in as an input instead of using it in the gradient.</li>
+<li><strong>Return-to-go, Decision Transformer:</strong> conditioning on the total future reward instead of the advantage; RECAP&rsquo;s predecessor.</li>
+<li><strong>Percentile threshold:</strong> a cut defined by rank, so it moves with the critic&rsquo;s scale.</li>
+<li><strong>Null token, condition dropout:</strong> the &ldquo;none&rdquo; tag of Section 13.5, and swapping it in on a fraction of training draws.</li>
+</ul>
+</div>
+
+<p><strong>One more way a tag can fail.</strong> Counting happens separately for each picture the camera can tell apart. Suppose the two not-good swings had been recorded on another day, with the mug in a different spot. Then in the first setup every demo is good, and in the second every demo is not good.</p>
+
+<p>Inside each picture the tag never varies, so the network can learn the picture and ignore the tag. Ask for good in the first setup, and you get its four demos back unchanged: Section 13.2&rsquo;s no-change count, done per picture. In the second setup there is no good swing to ask for.</p>
+
+<p>This is <strong>conditioning collapse</strong>, and it is silent: flipping the tag changes nothing, and the policy still works. The tag must vary inside every picture.</p>
+
+<div class="box pitfall"><div class="box-title">Pitfalls</div>
+<p><em>Collapse in practice:</em> check that both tags occur inside every visually distinct slice of your data, such as each camera setup or each garment type. Then run the honest test: ask for &ldquo;not good&rdquo;. If the policy does not get visibly worse, the network is ignoring the tag.</p>
+<p><em>Stale tags:</em> recompute the cut and the tags whenever the critic improves. Old tags keep teaching the old critic&rsquo;s opinion.</p>
+</div>
+
+<p class="takeaway">A tag means &ldquo;better than usual from here&rdquo;. Cut it by rank over the task&rsquo;s whole pool, so it survives a drifting critic, and make sure it varies inside every picture.</p>
+
+<!-- ============================================================ 13.5 -->
+<h2>13.5 The dial: asking for &ldquo;good&rdquo;, louder</h2>
+
+<p>Asking for good gave 75% right swings: better than 50%, but not 100%. We would like to push harder at deployment, without retraining.</p>
+
+<p><strong>The obvious try: raise the cut.</strong> The median cut gave 100% right swings. But it fails as a deployment knob. Tags are baked in at training time, so every change of cut means retraining, and each raise leaves fewer good demos to learn from.</p>
+
+<p><strong>The fix, a third answer:</strong> during training, the network also learns to answer with <strong>no tag</strong>. There are two ways to do this. You can swap the tag for a &ldquo;none&rdquo; value on some training draws, 30% of them in our toy. Or, like &pi;<sup>*</sup><sub>0.6</sub>, you can train an untagged answer on every sample alongside the tagged one.</p>
+
+<p>Either way, &ldquo;none&rdquo; is a real input value that the network sees thousands of times, not a missing input. At deployment you mix the two answers. Start from the no-tag arrow, then add the difference that asking for good makes, multiplied by a dial. Here is the very first step from the draw &minus;0.5, where the no-tag guess is the average of all six demos (0) and the good guess the average of the four good ones (0.55):</p>
+
+<pre class="calc">no-tag arrow    = 0 &minus; (&minus;0.5)     = 0.50
+good arrow      = 0.55 &minus; (&minus;0.5)  = 1.05
+what good adds  = 1.05 &minus; 0.50    = 0.55
+dial at 0:   0.50 + 0 &times; 0.55 = 0.50
+dial at 1:   0.50 + 1 &times; 0.55 = 1.05
+dial at 2:   0.50 + 2 &times; 0.55 = 0.50 + 1.10 = 1.60
+after four steps, the draw ends at &minus;0.909 (dial 0), +0.858 (dial 1), +0.972 (dial 2)</pre>
+
+<p>The dial at 1 reproduces plain asking, and the dial at 2 goes past it in the same direction. As a formula:</p>
+
+<div class="key-eq">
+\[ \text{arrow to follow} \;=\; \underbrace{v_{\text{none}}}_{\text{no tag}} \;+\; \underbrace{g}_{\text{the dial}} \times \big(\underbrace{v_{\text{good}} - v_{\text{none}}}_{\text{what good adds}}\big) \]
+</div>
+
+<div class="box plain"><div class="box-title">Reading it aloud</div>
+<p>Start from \(v_\text{none}\), the arrow the network returns with no tag. The bracket, \(v_\text{good} - v_\text{none}\), is what asking for good adds to it, and the dial \(g\) multiplies that difference.</p>
+<p>At 0 the tag is ignored. At 1 the two no-tag terms cancel, and you get the plain good arrow. At 2 you go twice as far in the direction that good pointed. The calculation above is this formula on the mug&rsquo;s first step, where the three settings give arrows of 0.50, 1.05 and 1.60.</p>
+</div>
+
+<p><strong>Why it works: counting, again.</strong> Section 13.2&rsquo;s rule said that asking for good multiplies each action&rsquo;s popularity by its <em>good-evidence</em>: how often it earned the tag. The no-tag answer is popularity alone. So &ldquo;what good adds&rdquo; is the good-evidence by itself.</p>
+
+<p>An arrow is a push toward where the shares are high, and pushes add the way those factors multiply. Adding &ldquo;what good adds&rdquo; once counts the good-evidence once; adding it twice counts it twice. A dial of <em>g</em> counts it <em>g</em> times.</p>
+
+<p>One question remains. Why count by side, when the &minus;0.8 swing earned good every time? Counted swing by swing, its good-evidence is 1, and multiplying by 1 any number of times changes nothing, so the rule would stop at 75%.</p>
+
+<p>The answer is that the dial acts on every step, and early in the flow the point is blurry. The network can tell a left-leaning point from a right-leaning one, but not &minus;0.8 from &minus;1.2. Section 10.3&rsquo;s plausibilities show it, for one left-side point halfway through the flow and one near the end:</p>
+
+<pre class="calc">needed draw  = (point &minus; flow time &times; demo) &divide; (1 &minus; flow time)
+plausibility = e<sup>&minus;draw&sup2;/2</sup>
+                               demo:   &minus;1.2    &minus;1.0    &minus;0.8
+flow time 0.5, point &minus;0.5    needed:   +0.2     0.0    &minus;0.2
+                             plaus.:   0.98    1.00    0.98
+  good share = 0.98 &divide; (0.98 + 1.00 + 0.98) = 0.98 &divide; 2.96 = 0.33
+flow time 0.9, point &minus;0.72   needed:   +3.6    +1.8     0.0
+                             plaus.:   0.00    0.20    1.00
+  good share = 1.00 &divide; (0.00 + 0.20 + 1.00) = 1.00 &divide; 1.20 = 0.83</pre>
+
+<p>Halfway through, the three left demos are almost equally plausible, so good was earned one time in three on that side. Each turn of the dial multiplies the left side by one third again. Near the end the point is clearly heading for &minus;0.8, good looks likely, and the push fades. That is why the counting rule is close but not exact.</p>
+
+<p>Here is the count by side, dial by dial, next to what the real flow does.</p>
+
+<table class="tbl">
+<tr><th>Dial <em>g</em></th><th>Left swings&rsquo; weight (counting)</th><th>Right share, counting<br>= 0.5 &divide; (left + 0.5)</th><th>Right share, the real flow</th><th>Draw &minus;0.5 after four steps</th></tr>
+<tr><td>0</td><td>0.5</td><td>0.5 &divide; (0.5 + 0.5) = 50%</td><td>50%</td><td>&minus;0.91</td></tr>
+<tr><td>1</td><td>0.5 &times; 1/3 = 0.1667</td><td>0.5 &divide; (0.1667 + 0.5) = 75%</td><td>75%</td><td>+0.86</td></tr>
+<tr><td>2</td><td>0.5 &times; 1/9 = 0.0556</td><td>0.5 &divide; (0.0556 + 0.5) = 90%</td><td>92.4%</td><td>+0.97</td></tr>
+<tr><td>3</td><td>0.5 &times; 1/27 = 0.0185</td><td>0.5 &divide; (0.0185 + 0.5) = 96.4%</td><td>about 98%</td><td>+1.03</td></tr>
+<tr><td>7</td><td>0.5 &times; 1/2187 = 0.00023</td><td>0.5 &divide; (0.00023 + 0.5) = 99.95%</td><td>100%</td><td>+1.13</td></tr>
+</table>
+
+<p>The counting rule is the intuition, and the real flow follows it closely, a little faster: 92.4% against 90% at a dial of 2. The flow column uses 400 small steps, so that Chapter 10&rsquo;s step-count error does not blur the comparison.</p>
+
+<p>One thing the counting rule does not predict. It treats the three right swings alike, so it would keep them at a third each. The real flow does not. &ldquo;What good adds&rdquo; never points left, because the no-tag guess is the good guess pulled left by the two not-good swings.</p>
+
+<p>So a strong dial keeps pushing right, past +0.8 and +1.0, toward the farthest-right swing. Figure 13.6 shows +1.2 swallowing the right side as the dial rises. That is the variety cost below.</p>
+
+<figure>
+<svg viewBox="0 0 700 300" width="700" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="g13f6arr" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#666"/></marker></defs>
+<line x1="80" y1="40" x2="80" y2="240" stroke="#666"/>
+<line x1="76" y1="240" x2="80" y2="240" stroke="#666"/>
+<text x="72" y="244" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">0%</text>
+<line x1="76" y1="140" x2="80" y2="140" stroke="#666"/>
+<text x="72" y="144" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">50%</text>
+<line x1="76" y1="40" x2="80" y2="40" stroke="#666"/>
+<text x="72" y="44" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">100%</text>
+<line x1="80" y1="240" x2="545" y2="240" stroke="#666"/>
+<rect x="87" y="206.7" width="46" height="33.3" fill="#f8efe8" stroke="#b0703a" stroke-width="1"/>
+<text x="110" y="227.333" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">−1.2</text>
+<rect x="87" y="173.3" width="46" height="33.3" fill="#f8efe8" stroke="#b0703a" stroke-width="1"/>
+<text x="110" y="194" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">−1.0</text>
+<rect x="87" y="140.0" width="46" height="33.3" fill="#ecf5ee" stroke="#4a8a5c" stroke-width="1"/>
+<text x="110" y="160.667" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">−0.8</text>
+<rect x="87" y="106.7" width="46" height="33.3" fill="#ecf5ee" stroke="#4a8a5c" stroke-width="1"/>
+<text x="110" y="127.333" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">+0.8</text>
+<rect x="87" y="73.3" width="46" height="33.3" fill="#ecf5ee" stroke="#4a8a5c" stroke-width="1"/>
+<text x="110" y="94" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">+1.0</text>
+<rect x="87" y="40.0" width="46" height="33.3" fill="#ecf5ee" stroke="#4a8a5c" stroke-width="1"/>
+<text x="110" y="60.6667" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">+1.2</text>
+<line x1="85" y1="140.0" x2="135" y2="140.0" stroke="#333" stroke-width="2"/>
+<polygon points="137,140.0 141,136.0 145,140.0 141,144.0" fill="#333"/>
+<text x="8" y="34" font-family="Noto Sans" font-size="10" fill="#4a8a5c" text-anchor="start">right swings:</text>
+<text x="110" y="34" font-family="Noto Sans" font-size="11" fill="#4a8a5c" text-anchor="middle" font-weight="700">50%</text>
+<text x="110" y="258" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">g = 0</text>
+<rect x="167" y="190.0" width="46" height="50.0" fill="#ecf5ee" stroke="#4a8a5c" stroke-width="1"/>
+<text x="190" y="219" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">−0.8</text>
+<rect x="167" y="140.0" width="46" height="50.0" fill="#ecf5ee" stroke="#4a8a5c" stroke-width="1"/>
+<text x="190" y="169" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">+0.8</text>
+<rect x="167" y="90.0" width="46" height="50.0" fill="#ecf5ee" stroke="#4a8a5c" stroke-width="1"/>
+<text x="190" y="119" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">+1.0</text>
+<rect x="167" y="40.0" width="46" height="50.0" fill="#ecf5ee" stroke="#4a8a5c" stroke-width="1"/>
+<text x="190" y="69" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">+1.2</text>
+<line x1="165" y1="190.0" x2="215" y2="190.0" stroke="#333" stroke-width="2"/>
+<polygon points="217,190.0 221,186.0 225,190.0 221,194.0" fill="#333"/>
+<text x="190" y="34" font-family="Noto Sans" font-size="11" fill="#4a8a5c" text-anchor="middle" font-weight="700">75%</text>
+<text x="190" y="258" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">g = 1</text>
+<rect x="247" y="224.8" width="46" height="15.2" fill="#ecf5ee" stroke="#4a8a5c" stroke-width="1"/>
+<rect x="247" y="178.2" width="46" height="46.7" fill="#ecf5ee" stroke="#4a8a5c" stroke-width="1"/>
+<text x="270" y="205.525" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">+0.8</text>
+<rect x="247" y="111.8" width="46" height="66.3" fill="#ecf5ee" stroke="#4a8a5c" stroke-width="1"/>
+<text x="270" y="149.025" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">+1.0</text>
+<rect x="247" y="40.0" width="46" height="71.9" fill="#ecf5ee" stroke="#4a8a5c" stroke-width="1"/>
+<text x="270" y="79.925" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">+1.2</text>
+<line x1="245" y1="224.8" x2="295" y2="224.8" stroke="#333" stroke-width="2"/>
+<polygon points="297,220.0 301,216.0 305,220.0 301,224.0" fill="#333"/>
+<text x="270" y="34" font-family="Noto Sans" font-size="11" fill="#4a8a5c" text-anchor="middle" font-weight="700">92%</text>
+<text x="270" y="258" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">g = 2</text>
+<rect x="327" y="236.8" width="46" height="3.1" fill="#ecf5ee" stroke="#4a8a5c" stroke-width="1"/>
+<rect x="327" y="211.5" width="46" height="25.3" fill="#ecf5ee" stroke="#4a8a5c" stroke-width="1"/>
+<text x="350" y="228.2" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">+0.8</text>
+<rect x="327" y="138.8" width="46" height="72.7" fill="#ecf5ee" stroke="#4a8a5c" stroke-width="1"/>
+<text x="350" y="179.2" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">+1.0</text>
+<rect x="327" y="40.0" width="46" height="98.9" fill="#ecf5ee" stroke="#4a8a5c" stroke-width="1"/>
+<text x="350" y="93.425" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">+1.2</text>
+<line x1="325" y1="236.8" x2="375" y2="236.8" stroke="#333" stroke-width="2"/>
+<polygon points="377,232.9 381,228.9 385,232.9 381,236.9" fill="#333"/>
+<text x="350" y="34" font-family="Noto Sans" font-size="11" fill="#4a8a5c" text-anchor="middle" font-weight="700">98%</text>
+<text x="350" y="258" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">g = 3</text>
+<rect x="407" y="238.3" width="46" height="1.7" fill="#ecf5ee" stroke="#4a8a5c" stroke-width="1"/>
+<rect x="407" y="196.2" width="46" height="42.1" fill="#ecf5ee" stroke="#4a8a5c" stroke-width="1"/>
+<text x="430" y="221.25" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">+1.0</text>
+<rect x="407" y="40.1" width="46" height="156.2" fill="#ecf5ee" stroke="#4a8a5c" stroke-width="1"/>
+<text x="430" y="122.125" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">+1.2</text>
+<line x1="405" y1="239.9" x2="455" y2="239.9" stroke="#333" stroke-width="2"/>
+<polygon points="457,239.2 461,235.2 465,239.2 461,243.2" fill="#333"/>
+<text x="430" y="34" font-family="Noto Sans" font-size="11" fill="#4a8a5c" text-anchor="middle" font-weight="700">99.98%</text>
+<text x="430" y="258" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">g = 5</text>
+<rect x="487" y="231.4" width="46" height="8.6" fill="#ecf5ee" stroke="#4a8a5c" stroke-width="1"/>
+<rect x="487" y="40.1" width="46" height="191.3" fill="#ecf5ee" stroke="#4a8a5c" stroke-width="1"/>
+<text x="510" y="139.725" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">+1.2</text>
+<line x1="485" y1="240.0" x2="535" y2="240.0" stroke="#333" stroke-width="2"/>
+<polygon points="537,239.9 541,235.9 545,239.9 541,243.9" fill="#333"/>
+<text x="510" y="34" font-family="Noto Sans" font-size="11" fill="#4a8a5c" text-anchor="middle" font-weight="700">100%</text>
+<text x="510" y="258" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">g = 7</text>
+<text x="110" y="274" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">no tag</text>
+<text x="190" y="274" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">ask for good</text>
+<text x="615" y="112" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">LeHome’s tuner</text>
+<text x="615" y="128" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">settled at 7 to 9</text>
+<line x1="580" y1="136" x2="540" y2="160" stroke="#666" stroke-width="1.3" marker-end="url(#g13f6arr)"/>
+<polygon points="96,13 100,9 104,13 100,17" fill="#333"/>
+<text x="110" y="17" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="start">counting rule’s split</text>
+<line x1="250" y1="13" x2="268" y2="13" stroke="#333" stroke-width="2"/>
+<text x="274" y="17" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="start">where the flow’s draws split, left below, right above</text>
+<text x="615" y="200" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">share of draws</text>
+<text x="615" y="214" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">landing on each swing</text>
+</svg>
+<figcaption>Figure 13.6 &mdash; Where 4,000 noise draws land at each dial setting (400 small steps). At <em>g</em> = 1, plain asking, the four good-tagged swings get a quarter each. Turning the dial up drains the last left swing roughly as the counting rule predicts (diamonds), a little faster. By <em>g</em> = 7 almost every draw lands on +1.2: the dial buys commitment and pays in variety.</figcaption>
+</figure>
+
+<p><strong>What it costs.</strong> First, two network passes per step, one for each answer. In LeHome only the small action expert runs twice, because both passes share the image-and-text work kept in one cache (Section 11.3).</p>
+
+<p>Second, variety. At a dial of 7, 95.7% of the draws land on +1.2. That is not even the best-scored swing: +1.0 scored higher, at +1.8. The tag is yes or no, so the dial amplifies &ldquo;rightward&rdquo;, the direction good pointed, not &ldquo;best&rdquo;.</p>
+
+<p><strong>Compare with AWR, honestly.</strong> AWR at temperature 0.5 reached 95% right swings by putting 84% of the training on one swing. The dial at 2 reaches 92% right swings spread over all three, with 7.6% still on the good left swing. LeHome uses both (Section 13.6).</p>
+
+<p><strong>The rule that cannot be fixed later: no second answer, no dial.</strong> If the network only ever learned good, with no none and no not-good answer, there is nothing to mix against. Adding one later means retraining.</p>
+
+<p>This chapter mixes against none. &pi;<sup>*</sup><sub>0.6</sub> mixes against not good, so above 1 its dial pushes away from &ldquo;Advantage: negative&rdquo;. This &ldquo;away&rdquo; is not Section 12.2&rsquo;s: it steers between two arrows the network learned from recorded data, at sampling time, instead of lowering a probability in training. Turned too far, it does crowd the draws toward the edge of the data, the variety cost above.</p>
+
+<div class="box deeper"><div class="box-title">If you want the why: the counting rule and the real dial<span class="opt-tag">&middot; optional, safe to skip</span></div>
+<p>The dial is classifier-free guidance. At every flow time, the mixed arrow is the arrow of a reshaped mix of points:</p>
+\[ P(\text{point}) \times P(\text{good} \mid \text{point})^{g} \]
+<p>The second factor is how likely good is, judged from the point. For a finished swing it is 1 or 0, which would stop at 75%; on half-noisy left points it is about one third: the count by side. The reshaping shifts as the point sharpens, so the flow lands close to that count.</p>
+<p>Papers say this with the score function, a different use of the word (Chapter 9&rsquo;s words box). At each flow time the arrow is a fixed mix of the point and the score function, so mixing arrows mixes score functions.</p>
+<p>Field Guide &sect;13.4.3 introduces the dial; Chapter 15 derives it.</p>
+</div>
+
+<p class="takeaway">The dial multiplies the good-evidence in <em>g</em> times, judged on blurry early points. It needs a second trained answer (none, here), and it trades variety for commitment.</p>
+
+<!-- ============================================================ 13.6 -->
+<h2>13.6 RECAP in the wild: &pi;<sup>*</sup><sub>0.6</sub> and LeHome</h2>
+
+<p>Here is the same idea in the two real systems this book follows, and then on your rig.</p>
+
+<p><strong>The name:</strong> RECAP stands for &ldquo;RL with Experience and Corrections via Advantage-conditioned Policies&rdquo;. Experience means the robot&rsquo;s own rollouts. Corrections means human takeovers. Advantage-conditioned policies means this chapter.</p>
+
+<p><strong>The policy.</strong> It is the &pi;<sub>0.5</sub> design of Section 11.3, scaled up: a larger vision-language model with a flow-matching action expert. The tag is literal text in the input, &ldquo;Advantage: positive&rdquo; or &ldquo;Advantage: negative&rdquo;. A vision-language model already reads text, so the tag cost almost nothing to add.</p>
+
+<p><strong>The critic:</strong> a separate, smaller vision-language model. It is trained against the actual sum of rewards to the end of each episode, with no bootstrapping.</p>
+
+<p>Each frame&rsquo;s advantage comes from this critic: roughly, what happened minus what the critic expected (Section 11.5). Tags use a per-task cut at the 30th percentile, the rank idea of Section 13.4. The paper takes that percentile over its critic&rsquo;s value predictions; the end box says why that matters.</p>
+
+<p><strong>Three streams, one dataset per task:</strong> demonstrations are tagged good when fine-tuning on a task. The robot&rsquo;s own rollouts are tagged by the critic, and this is where the failures, and so the not-good tags, come from. Expert corrections are forced to good. Figure 13.7 draws the loop.</p>
+
+<figure>
+<svg viewBox="0 0 700 300" width="700" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="g13f7arr" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#666"/></marker></defs>
+<rect x="32" y="20" width="196" height="52" rx="6" fill="#ecf5ee" stroke="#4a8a5c"/>
+<text x="130" y="41" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="700">Demonstrations</text>
+<text x="130" y="59" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">tagged good when fine-tuning</text>
+<rect x="32" y="92" width="196" height="52" rx="6" fill="#ffffff" stroke="#666"/>
+<text x="130" y="113" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="700">The robot’s own rollouts</text>
+<text x="130" y="131" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">tagged by the critic</text>
+<rect x="32" y="164" width="196" height="52" rx="6" fill="#ecf5ee" stroke="#4a8a5c"/>
+<text x="130" y="185" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="700">Expert corrections</text>
+<text x="130" y="203" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">human takes over; tagged good</text>
+<text x="130" y="158" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="middle">the failures enter here</text>
+<rect x="270" y="84" width="170" height="72" rx="6" fill="#ffffff" stroke="#666"/>
+<text x="355" y="108" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="700">One dataset</text>
+<text x="355" y="124" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="700">per task</text>
+<text x="355" y="145" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">every chunk + its tag</text>
+<rect x="270" y="10" width="170" height="52" rx="6" fill="#ffffff" stroke="#666"/>
+<text x="355" y="31" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="700">Critic: a smaller VLM</text>
+<text x="355" y="49" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">trained on actual returns</text>
+<line x1="355" y1="62" x2="355" y2="82" stroke="#666" stroke-width="1.3" marker-end="url(#g13f7arr)"/>
+<text x="362" y="77" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="start">scores the rollouts</text>
+<rect x="488" y="84" width="200" height="72" rx="6" fill="#ffffff" stroke="#666"/>
+<text x="588" y="104" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="700">Fine-tune the policy</text>
+<text x="588" y="121" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">tag as text:</text>
+<text x="588" y="136" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">‘Advantage: positive’</text>
+<text x="588" y="150" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">VLM + flow action expert</text>
+<rect x="380" y="214" width="308" height="50" rx="6" fill="#ffffff" stroke="#666"/>
+<text x="534" y="235" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="700">Deploy, ask for good</text>
+<text x="534" y="253" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">an expert watches and takes over</text>
+<line x1="228" y1="46" x2="268" y2="100" stroke="#666" stroke-width="1.3" marker-end="url(#g13f7arr)"/>
+<line x1="228" y1="118" x2="268" y2="120" stroke="#666" stroke-width="1.3" marker-end="url(#g13f7arr)"/>
+<line x1="228" y1="190" x2="268" y2="140" stroke="#666" stroke-width="1.3" marker-end="url(#g13f7arr)"/>
+<line x1="440" y1="120" x2="486" y2="120" stroke="#666" stroke-width="1.3" marker-end="url(#g13f7arr)"/>
+<line x1="588" y1="156" x2="588" y2="212" stroke="#666" stroke-width="1.3" marker-end="url(#g13f7arr)"/>
+<polyline points="380,250 16,250 16,118 30,118" fill="none" stroke="#666" stroke-width="1.3" marker-end="url(#g13f7arr)"/>
+<line x1="16" y1="190" x2="30" y2="190" stroke="#666" stroke-width="1.3" marker-end="url(#g13f7arr)"/>
+<text x="200" y="268" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">new rollouts and corrections fold back in</text>
+<text x="534" y="288" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="middle">repeat: DAgger’s loop with a critic added</text>
+</svg>
+<figcaption>Figure 13.7 &mdash; &pi;<sup>*</sup><sub>0.6</sub>&rsquo;s recipe, RECAP, as one loop. Three streams pour into one dataset per task, and each gets its tag a different way: demonstrations and human corrections are tagged good by fiat, while the robot&rsquo;s own rollouts are tagged by the critic.</figcaption>
+</figure>
+
+<p>The loop is DAgger&rsquo;s with a critic added: fine-tune the critic, fine-tune the policy, deploy with an expert watching, fold the new data back in, repeat. It is Section 12.4&rsquo;s collect, re-score and retrain cycle, but run in turn, not asynchronously.</p>
+
+<p><strong>Does it work?</strong> On the hardest tasks, diverse laundry folding and espresso on a professional machine, RECAP more than doubles the throughput: successful completions per hour. It roughly halves the failure rate there, and most tasks end above 90% success.</p>
+
+<div class="box lehome"><div class="box-title">In the LeHome solution</div>
+<p>Larchenko, LeHome&rsquo;s author, uses both tools at once: AWR through the data sampler (Section 12.3), and RECAP-style tagging on top, with one learned token.</p>
+<p>There is no &ldquo;not good&rdquo; token, only good and neutral. Negative-advantage frames always get neutral. Positive ones usually get good, more often the better they are: just above zero they lose the tag half the time, at +2 or more one time in ten. Those dropped tags double as the no-tag training the dial needs.</p>
+<p>He cuts at zero, safe because his advantages sit on a fixed scale. A small automatic tuner (a &ldquo;bandit&rdquo;, which tries settings and keeps what works best) set the dial per garment type, at 7 to 9.</p>
+</div>
+
+<p>Both systems share one shape: a critic outside the policy ranks the data, and the policy only reads the tag. &pi;<sup>*</sup><sub>0.6</sub> reads it as text. LeHome reads a learned token in its own attention group, plus a vector added to the expert&rsquo;s normalization input (adaRMS, <span class="mono">adarms_cond</span> in LeRobot&rsquo;s pi05), where the flow time also enters. Your rig can copy that shape at small scale.</p>
+
+<div class="box rig"><div class="box-title">On your rig</div>
+<p>Your HIL-SERL runs already produce RECAP&rsquo;s raw material: a yes-or-no reward from your Y button, and takeovers stored as the executed human actions. On the lift run, 641 of 911 episodes succeeded, about 70%, but that count includes episodes you rescued. So tag your takeover frames good, and the policy&rsquo;s frames just before each takeover not good.</p>
+<p>A minimal experiment: give a separate behavior-cloning policy one tag input, drop it on 30% of draws, and ask for good. (Your SAC actor outputs one Gaussian action, and Section 13.3 showed that a single Gaussian gains little from a tag.) Then the honest test: ask for &ldquo;not good&rdquo;. If the arm does not get visibly worse, you have collapse.</p>
+</div>
+
+<p class="takeaway">RECAP is this chapter run as a loop: three data streams, one critic, tags as text, and &ldquo;Advantage: positive&rdquo; at deployment.</p>
+
+<div class="box checkpoint"><div class="box-title">Checkpoint</div>
+<ul>
+<li>Explain why AWR at temperature 0.5 gives the +1.0 swing 83.6% of the training, and which of its two costs no temperature fixes. (Section 13.1)</li>
+<li>Count your way from 50% to 75% right swings, and say why side-blind tags leave it at 50%. (Section 13.2)</li>
+<li>Point to where the tag enters the loss, and say why the draw &minus;0.5 ends at &minus;0.91 untagged but +0.86 asking for good. (Section 13.3)</li>
+<li>Compute the 30th-percentile cut, say why it survives a drifting critic, and describe collapse on the mug. (Section 13.4)</li>
+<li>Say what the dial does at 0, 1 and 2, why it counts by side, and what it needs and costs. (Section 13.5)</li>
+<li>Name RECAP&rsquo;s three data streams and how each one gets its tag. (Section 13.6)</li>
+</ul>
+</div>
+
+<div class="box jargon"><div class="box-title">When you open the papers and the code</div>
+<ul>
+<li>&pi;<sup>*</sup><sub>0.6</sub> writes the tag as an indicator (1 if the advantage beats the task&rsquo;s cut, else 0) and its objective as an untagged log-likelihood plus &alpha; times a tagged one. For a flow policy, read each &ldquo;&minus;log &pi;&rdquo; as the flow-matching loss.</li>
+<li>Its 30th percentile is taken over the critic&rsquo;s value predictions, then compared with advantages; this book cuts the advantages themselves. Check which array a codebase uses.</li>
+<li>Sizes: a Gemma 3 4B backbone with an 860M action expert. The critic is a 670M Gemma 3 over 201 value bins (a <em>distributional critic</em>), trained with cross-entropy.</li>
+<li>Demos are forced good only in fine-tuning; in pre-training the critic scores them too, so &ldquo;not good&rdquo; gets trained.</li>
+<li>The dial is &beta; in &pi;<sup>*</sup><sub>0.6</sub> and &alpha; in LeHome, never AWR&rsquo;s temperature &beta;. Ho and Salimans write (1 + <em>w</em>) in its place, so their <em>w</em> = 0 is plain asking (<em>w</em> = <em>g</em> &minus; 1).</li>
+<li>Image-guidance papers drop the condition on 10&ndash;20% of draws.</li>
+</ul>
+</div>
+
+<p><strong>Go deeper.</strong> Field Guide &sect;13.1&ndash;13.5 is the full RECAP chapter, with the joint objective, the tag-dropout code and the four-step recipe. Papers: &pi;<sup>*</sup><sub>0.6</sub> (Physical Intelligence, 2025b), especially its sections on the critic, the thresholds and the three data streams, and Ho and Salimans (2022) for classifier-free guidance.</p>
+
+<p><strong>Next.</strong> This closes Part III, and you can now read RECAP-style code: find the tag in the input, the no-tag dropout in training, and the guidance mix at sampling. Field Guide Part IV picks up from here: its Chapter 14 builds the advantages this chapter took as given. The appendix &ldquo;Bridge back to the full edition&rdquo; maps this edition onto the full one.</p>
+</section>

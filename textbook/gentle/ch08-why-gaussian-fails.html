@@ -1,0 +1,881 @@
+<section class="chapter" id="gch08">
+<h1>Chapter 8 &mdash; Why one Gaussian is not a policy</h1>
+
+<div class="gentle-intro">
+<h2>The chapter in one page</h2>
+
+<p>You will find the second half of this chapter strange for about ten minutes, and then obvious. Everyone does. Here is the whole argument in six sentences.</p>
+
+<ol>
+<li>Every policy you have trained so far is a best guess plus a wobble: a network picks one center, and the action is a random draw near it.</li>
+<li>Teach that policy from people who swing left or right around a mug, and its best center is the average of their swings: straight into the mug, where 44.6% of its draws crash.</li>
+<li>Action chunks, the one-second plans that modern robot policies output, make it worse: every two-way choice inside a chunk doubles the good answers, and the average stays in the middle of them all.</li>
+<li>The fix is a generative model that starts from random noise and refines it in many small steps, each asking the network an easy question, so the noise decides which swing you get.</li>
+<li>Even with a network that always gives the best possible guess, jumping from noise to an action in one step puts every sample in the mug; ten small steps put 0.04% there.</li>
+<li>The price is ten network calls per action and no cheap log-probability, the number PPO’s ratio is built from; Chapters 12 and 13 show what replaces it.</li>
+</ol>
+
+<figure><svg viewBox="0 0 700 240" width="700" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The chapter in five panels">
+<defs><marker id="g08f1arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#666"/></marker></defs>
+<rect x="11" y="30" width="126" height="150" rx="6" fill="#ffffff" stroke="#ccc"/>
+<text x="74.0" y="48.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle" font-weight="700">Two good swings</text>
+<text x="74.0" y="158.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">both swings work;</text>
+<text x="74.0" y="171.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">the middle crashes</text>
+<text x="74.0" y="196.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">8.1–8.2</text>
+<line x1="138" y1="105.0" x2="148" y2="105.0" stroke="#666" stroke-width="1.2" marker-end="url(#g08f1arr)"/>
+<rect x="149" y="30" width="126" height="150" rx="6" fill="#ffffff" stroke="#ccc"/>
+<text x="212.0" y="48.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle" font-weight="700">One bell averages</text>
+<text x="212.0" y="158.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">center 0.0, the mug:</text>
+<text x="212.0" y="171.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">44.6% of draws crash</text>
+<text x="212.0" y="196.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">8.2</text>
+<line x1="276" y1="105.0" x2="286" y2="105.0" stroke="#666" stroke-width="1.2" marker-end="url(#g08f1arr)"/>
+<rect x="287" y="30" width="126" height="150" rx="6" fill="#ffffff" stroke="#ccc"/>
+<text x="350.0" y="48.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle" font-weight="700">Chunks multiply</text>
+<text x="350.0" y="158.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">4 good chunks,</text>
+<text x="350.0" y="171.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">1 bad center</text>
+<text x="350.0" y="196.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">8.3</text>
+<line x1="414" y1="105.0" x2="424" y2="105.0" stroke="#666" stroke-width="1.2" marker-end="url(#g08f1arr)"/>
+<rect x="425" y="30" width="126" height="150" rx="6" fill="#ffffff" stroke="#ccc"/>
+<text x="488.0" y="48.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle" font-weight="700">Small steps</text>
+<text x="488.0" y="158.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">noise, small steps,</text>
+<text x="488.0" y="171.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">lands on a swing</text>
+<text x="488.0" y="196.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">8.4–8.5</text>
+<line x1="552" y1="105.0" x2="562" y2="105.0" stroke="#666" stroke-width="1.2" marker-end="url(#g08f1arr)"/>
+<rect x="563" y="30" width="126" height="150" rx="6" fill="#ffffff" stroke="#ccc"/>
+<text x="626.0" y="48.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle" font-weight="700">The price</text>
+<text x="626.0" y="158.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">PPO’s ratio breaks;</text>
+<text x="626.0" y="171.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">Chs 12–13 adapt</text>
+<text x="626.0" y="196.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">8.6</text>
+<rect x="52.4" y="66.0" width="43.2" height="52.0" fill="#b04a4a" fill-opacity="0.08"/>
+<text x="74.0" y="78.0" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="middle">mug</text>
+<line x1="16.4" y1="118" x2="131.6" y2="118" stroke="#666"/>
+<circle cx="30.8" cy="118" r="3.5" fill="#4878a8"/>
+<circle cx="38.0" cy="118" r="3.5" fill="#4878a8"/>
+<circle cx="45.2" cy="118" r="3.5" fill="#4878a8"/>
+<circle cx="102.8" cy="118" r="3.5" fill="#4a8a5c"/>
+<circle cx="110.0" cy="118" r="3.5" fill="#4a8a5c"/>
+<circle cx="117.2" cy="118" r="3.5" fill="#4a8a5c"/>
+<text x="38.0" y="132.0" font-family="Noto Sans" font-size="10" fill="#4878a8" text-anchor="middle">left</text>
+<text x="110.0" y="132.0" font-family="Noto Sans" font-size="10" fill="#4a8a5c" text-anchor="middle">right</text>
+<rect x="190.4" y="58.0" width="43.2" height="60.0" fill="#b04a4a" fill-opacity="0.08"/>
+<polygon points="190.4,118.0 190.4,85.0 192.2,84.0 194.0,83.1 195.8,82.3 197.6,81.6 199.4,80.9 201.2,80.3 203.0,79.8 204.8,79.4 206.6,79.1 208.4,78.8 210.2,78.7 212.0,78.6 213.8,78.7 215.6,78.8 217.4,79.1 219.2,79.4 221.0,79.8 222.8,80.3 224.6,80.9 226.4,81.6 228.2,82.3 230.0,83.1 231.8,84.0 233.6,85.0 233.6,118.0" fill="#b04a4a" fill-opacity="0.22"/>
+<polyline points="154.4,106.7 156.2,105.8 158.0,104.8 159.8,103.9 161.6,102.8 163.4,101.8 165.2,100.7 167.0,99.6 168.8,98.5 170.6,97.3 172.4,96.2 174.2,95.0 176.0,93.8 177.8,92.6 179.6,91.5 181.4,90.3 183.2,89.2 185.0,88.1 186.8,87.0 188.6,85.9 190.4,85.0 192.2,84.0 194.0,83.1 195.8,82.3 197.6,81.6 199.4,80.9 201.2,80.3 203.0,79.8 204.8,79.4 206.6,79.1 208.4,78.8 210.2,78.7 212.0,78.6 213.8,78.7 215.6,78.8 217.4,79.1 219.2,79.4 221.0,79.8 222.8,80.3 224.6,80.9 226.4,81.6 228.2,82.3 230.0,83.1 231.8,84.0 233.6,85.0 235.4,85.9 237.2,87.0 239.0,88.1 240.8,89.2 242.6,90.3 244.4,91.5 246.2,92.6 248.0,93.8 249.8,95.0 251.6,96.2 253.4,97.3 255.2,98.5 257.0,99.6 258.8,100.7 260.6,101.8 262.4,102.8 264.2,103.9 266.0,104.8 267.8,105.8 269.6,106.7" fill="none" stroke="#333" stroke-width="1.5"/>
+<line x1="154.4" y1="118" x2="269.6" y2="118" stroke="#666"/>
+<circle cx="168.8" cy="118" r="3" fill="#4878a8"/>
+<circle cx="176.0" cy="118" r="3" fill="#4878a8"/>
+<circle cx="183.2" cy="118" r="3" fill="#4878a8"/>
+<circle cx="240.8" cy="118" r="3" fill="#4a8a5c"/>
+<circle cx="248.0" cy="118" r="3" fill="#4a8a5c"/>
+<circle cx="255.2" cy="118" r="3" fill="#4a8a5c"/>
+<circle cx="212.0" cy="118" r="4" fill="#b04a4a"/>
+<rect x="320.0" y="64" width="60.0" height="52" fill="none" stroke="#666"/>
+<circle cx="320.0" cy="64" r="4" fill="#4878a8"/>
+<circle cx="320.0" cy="116" r="4" fill="#4878a8"/>
+<circle cx="380.0" cy="64" r="4" fill="#4a8a5c"/>
+<circle cx="380.0" cy="116" r="4" fill="#4a8a5c"/>
+<circle cx="350.0" cy="90.0" r="4" fill="#b04a4a"/>
+<rect x="438.0" y="78.8" width="100.0" height="26.4" fill="#b04a4a" fill-opacity="0.08"/>
+<polyline points="438.0,85.4 463.0,87.0 488.0,88.0 513.0,86.2 538.0,72.9" fill="none" stroke="#4a8a5c" stroke-width="1.8"/>
+<circle cx="438.0" cy="85.4" r="3" fill="#b0703a"/>
+<circle cx="538.0" cy="72.9" r="3" fill="#4a8a5c"/>
+<polyline points="438.0,100.8 463.0,98.6 488.0,97.4 513.0,99.6 538.0,111.6" fill="none" stroke="#4878a8" stroke-width="1.8"/>
+<circle cx="438.0" cy="100.8" r="3" fill="#b0703a"/>
+<circle cx="538.0" cy="111.6" r="3" fill="#4878a8"/>
+<line x1="438.0" y1="85.4" x2="538.0" y2="92.0" stroke="#b04a4a" stroke-width="1.4" stroke-dasharray="4 3"/>
+<circle cx="538.0" cy="92.0" r="3" fill="#b04a4a"/>
+<text x="573.0" y="66.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="start" font-weight="700">Gaussian:</text>
+<text x="573.0" y="79.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="start">1 call, cheap</text>
+<text x="573.0" y="92.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="start">probability</text>
+<text x="573.0" y="110.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="start" font-weight="700">Small steps:</text>
+<text x="573.0" y="123.0" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="start">10 calls, no</text>
+<text x="573.0" y="136.0" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="start">cheap probability</text>
+<text x="350.0" y="228.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">panels 1, 2 and 4: the mug (left swing −1, right swing +1, mug body −0.6 to +0.6); panel 3: two arms folding a shirt</text>
+</svg><figcaption>Figure 8.1 &mdash; The whole chapter on one page, read left to right: the problem, why one bell fails, chunks, the fix and its price. Colors keep one meaning in every figure: blue for left swings, green for right swings, orange for noise, black for the fitted bell, red for the average or a crash, and a pale red band for the mug.</figcaption></figure>
+
+<p class="symbols">Symbols in this chapter. New: \(a\), an action (for the mug, the approach angle); \(\mu\) (mu), the Gaussian’s best guess; \(\sigma\) (sigma), its wobble; \(z\), the draw, a random number from the standard bell curve; \(\hat a\) (a-hat), the guess of the finished action. Reused: none yet; the rest is in words.</p>
+
+<p class="takeaway">One bell curve averages two good swings into the mug; a machine that refines noise in small steps keeps them apart, and pays in network calls and a lost log-probability.</p>
+</div>
+
+<h2>8.1 A best guess plus a wobble</h2>
+
+<p>Start with a scene you can picture. A mug sits on the table, and the robot must swing around the mug’s body to grasp it. It chooses one number, the approach angle. That number is the action.</p>
+
+<p>An angle of &minus;1 swings around the left of the mug. An angle of +1 swings around the right, and 0 goes straight at it. The mug’s body covers the band from &minus;0.6 to +0.6, and any angle inside that band collides. This little mug is the toy for all of Part III.</p>
+
+<p>Now think about the policies you have already trained. Your rover’s PPO policy and the SAC actor on your SO-101 work the same way. A network looks at the observation and outputs a best guess, and the action is a random draw near that guess.</p>
+
+<p>LeRobot’s <code>gaussian_actor</code> on your SO-101 does exactly this for the arm’s x, y and z moves. It draws with <code>rsample</code>, PyTorch’s draw that lets gradients flow through it (the third free gift below). A tanh then bends the bell to fit the action box, but there is still one center. As a recipe, the whole policy is one line.</p>
+
+<div class="key-eq">\[ \underbrace{a}_{\text{action}} \;=\; \underbrace{\mu}_{\text{best guess}} \;+\; \underbrace{\sigma}_{\text{wobble}} \times \underbrace{z}_{\text{the draw}} \]</div>
+
+<div class="box plain"><div class="box-title">Reading it aloud</div>
+<p>The action \(a\) is the best guess \(\mu\), plus the wobble \(\sigma\) times the draw \(z\). The draw is a fresh random number from the standard bell curve, centered at 0 with wobble 1: what <code>randn</code> returns.</p>
+<p>Try it with the bell you are about to fit to three right swings, just below.</p>
+<pre class="calc">best guess 1.0, wobble 0.163
+  draw +1.0:   1.0 + 0.163 × (+1.0) = 1.163      right swing
+  draw −1.0:   1.0 + 0.163 × (−1.0) = 0.837      right swing</pre>
+<p>Even a big draw of &plusmn;2 gives an angle between 0.67 and 1.33: always a right swing.</p>
+</div>
+
+<p>Where do the best guess and the wobble come from? You have done this as behavior cloning: Chapter 4’s AWR with every weight set to 1. Push the network’s best guess toward each demonstrated action with squared error, and it lands on the average of the demonstrations. The wobble is then set to their spread: the typical distance of a demonstration from that average.</p>
+
+<p>Here is the fit when every demonstrator swings right; watch where the best guess lands.</p>
+
+<pre class="calc">right swings only:   +0.8   +1.0   +1.2
+best guess  = (0.8 + 1.0 + 1.2) / 3 = 3.0 / 3 = 1.0      itself a right swing
+squared distances from 1.0:   0.04   0.00   0.04
+variance    = (0.04 + 0.00 + 0.04) / 3 = 0.08 / 3 = 0.0267
+wobble      = square root of 0.0267 = 0.163
+mug edge    = (1.0 − 0.6) / 0.163 = 2.45 wobbles below the center
+bell-curve table: 0.7% of draws fall that far below</pre>
+
+<p>When every demonstrator agrees, the average of good answers is itself a good answer. The bell sits on the right swings and almost never reaches the mug.</p>
+
+<p>Notice the shape, though. A bell has exactly one peak and falls smoothly on both sides. So it cannot say “good here, good there, terrible in between.” A bell cannot express a hole.</p>
+
+<p>That was fine for your rover. At a given rover state there is one sensible wheel command; the wobble was exploration, not a claim that two very different commands were both right.</p>
+
+<p>The bell also gave you three things for free, and you used all of them:</p>
+<ul>
+<li><strong>Drawing an action:</strong> one network call and one random draw.</li>
+<li><strong>Checking how likely an action is:</strong> for any exact action, a few arithmetic moves answer it.</li>
+<li><strong>A gradient through the draw:</strong> the randomness sits in the draw, so SAC’s actor can push gradients through the action itself (Chapters 5–6).</li>
+</ul>
+<p>Hold on to the second one. Section 8.6 takes it away.</p>
+
+<div class="box reminder"><div class="box-title">Quick reminder: log-probability, and who used it</div>
+<p>A policy’s log-probability of an action is one number: how likely the policy was to pick exactly that action, on a log scale. For a Gaussian it takes a few arithmetic moves; Section 8.6 does one by hand. PPO used it for its ratio (Chapter 3), and SAC for its entropy bonus (Chapter 6).</p>
+<p>Your SO-101’s learner computes it three times per update: in the critic’s target, the actor’s loss and the loss for SAC’s entropy temperature.</p>
+</div>
+
+<p class="takeaway">A Gaussian policy is one best guess plus a wobble; fitted to demonstrations, its best guess is their average, which is perfect when they all agree.</p>
+
+<h2>8.2 Two good answers average to a bad one</h2>
+
+<p>Now copy a demonstrator who does not care which way they go. Three takes swing left and three swing right. Nothing in the camera image predicts the choice, because the choice does not depend on the image. These six numbers are the mug toy’s demonstrations, and every chapter of Part III reuses them.</p>
+
+<pre class="calc">left swings:    −1.2   −1.0   −0.8
+right swings:   +0.8   +1.0   +1.2</pre>
+
+<p>The obvious move is exactly what worked in Section 8.1: the same network, the same squared error, the same bell. The recipe has not changed. Only the data has.</p>
+
+<h3>8.2.1 Worked example: the best guess lands in the mug</h3>
+
+<p>Fit the bell to all six and count how many of its draws hit the mug, line by line. First the best guess, which is just the average.</p>
+
+<pre class="calc">1. the best guess (the average)
+   sum          = −1.2 − 1.0 − 0.8 + 0.8 + 1.0 + 1.2 = 0.0
+   best guess   = 0.0 / 6 = 0.0</pre>
+
+<p>The left and right swings cancel exactly, so the best guess is 0.0: the very center of the mug. Next comes the wobble, which measures how far the six swings sit from that guess.</p>
+
+<pre class="calc">2. the wobble (the spread)
+   each demo's distance from 0.0, squared:
+                  1.44   1.00   0.64   0.64   1.00   1.44
+   sum          = 6.16
+   variance     = 6.16 / 6 = 1.0267
+   wobble       = square root of 1.0267 = 1.0132</pre>
+
+<p>The wobble comes out at about 1.01, wide enough to reach both clusters of swings. Now the mug. Measure its edge in wobbles, then read the share of draws from a bell-curve table.</p>
+
+<pre class="calc">3. how many draws land in the mug (−0.6 to +0.6)?
+   mug edge in wobbles:     0.6 / 1.0132 = 0.5922
+   bell-curve table:        share below +0.5922 = 0.7231
+   so:                      share above +0.5922 = 1 − 0.7231 = 0.2769
+   mirror image:            share below −0.5922 = share above +0.5922 = 0.2769
+   share in between:        0.7231 − 0.2769 = 0.4462     → 44.6% land in the mug
+   share outside:           1 − 0.4462 = 0.5538          → 55.4% are safe</pre>
+
+<p>So 44.6% of the fitted bell’s draws crash into the mug. Run the recipe once with the new fit: a modest draw of +0.5 lands at 0.51, inside the mug. Figure 8.2 shows where the crashes come from: the bell’s tallest part sits right over the band.</p>
+
+<figure><svg viewBox="0 0 700 270" width="700" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Six demonstrations and the best single bell">
+<rect x="280.4" y="38.0" width="139.2" height="167.0" fill="#b04a4a" fill-opacity="0.08" stroke="#b04a4a" stroke-width="1" stroke-dasharray="4 3" stroke-opacity="0.6"/>
+<text x="350.0" y="30.0" font-family="Noto Sans" font-size="11" fill="#b04a4a" text-anchor="middle">mug body (−0.6 to +0.6)</text>
+<polygon points="280.4,205.0 280.4,87.7 285.0,85.0 289.7,82.5 294.3,80.1 299.0,77.8 303.6,75.7 308.2,73.8 312.9,72.0 317.5,70.5 322.2,69.1 326.8,67.9 331.4,67.0 336.1,66.2 340.7,65.7 345.4,65.3 350.0,65.2 354.6,65.3 359.3,65.7 363.9,66.2 368.6,67.0 373.2,67.9 377.8,69.1 382.5,70.5 387.1,72.0 391.8,73.8 396.4,75.7 401.0,77.8 405.7,80.1 410.3,82.5 415.0,85.0 419.6,87.7 419.6,205.0" fill="#b04a4a" fill-opacity="0.22"/>
+<polyline points="60.0,198.3 65.8,197.5 71.6,196.5 77.4,195.5 83.2,194.4 89.0,193.1 94.8,191.8 100.6,190.3 106.4,188.7 112.2,186.9 118.0,185.1 123.8,183.1 129.6,180.9 135.4,178.6 141.2,176.2 147.0,173.5 152.8,170.8 158.6,167.9 164.4,164.8 170.2,161.6 176.0,158.3 181.8,154.8 187.6,151.2 193.4,147.5 199.2,143.6 205.0,139.7 210.8,135.7 216.6,131.6 222.4,127.5 228.2,123.3 234.0,119.1 239.8,114.9 245.6,110.8 251.4,106.7 257.2,102.7 263.0,98.7 268.8,94.9 274.6,91.2 280.4,87.7 286.2,84.4 292.0,81.2 297.8,78.3 303.6,75.7 309.4,73.3 315.2,71.2 321.0,69.4 326.8,67.9 332.6,66.7 338.4,65.9 344.2,65.4 350.0,65.2 355.8,65.4 361.6,65.9 367.4,66.7 373.2,67.9 379.0,69.4 384.8,71.2 390.6,73.3 396.4,75.7 402.2,78.3 408.0,81.2 413.8,84.4 419.6,87.7 425.4,91.2 431.2,94.9 437.0,98.7 442.8,102.7 448.6,106.7 454.4,110.8 460.2,114.9 466.0,119.1 471.8,123.3 477.6,127.5 483.4,131.6 489.2,135.7 495.0,139.7 500.8,143.6 506.6,147.5 512.4,151.2 518.2,154.8 524.0,158.3 529.8,161.6 535.6,164.8 541.4,167.9 547.2,170.8 553.0,173.5 558.8,176.2 564.6,178.6 570.4,180.9 576.2,183.1 582.0,185.1 587.8,186.9 593.6,188.7 599.4,190.3 605.2,191.8 611.0,193.1 616.8,194.4 622.6,195.5 628.4,196.5 634.2,197.5 640.0,198.3" fill="none" stroke="#333" stroke-width="1.5"/>
+<line x1="60.0" y1="205" x2="640.0" y2="205" stroke="#666"/>
+<line x1="118.0" y1="205" x2="118.0" y2="210" stroke="#666"/>
+<text x="118.0" y="222.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">−2</text>
+<line x1="210.8" y1="205" x2="210.8" y2="210" stroke="#666"/>
+<text x="210.8" y="222.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">−1.2</text>
+<line x1="280.4" y1="205" x2="280.4" y2="210" stroke="#666"/>
+<text x="280.4" y="222.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">−0.6</text>
+<line x1="350.0" y1="205" x2="350.0" y2="210" stroke="#666"/>
+<text x="350.0" y="222.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">0</text>
+<line x1="419.6" y1="205" x2="419.6" y2="210" stroke="#666"/>
+<text x="419.6" y="222.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">+0.6</text>
+<line x1="489.2" y1="205" x2="489.2" y2="210" stroke="#666"/>
+<text x="489.2" y="222.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">+1.2</text>
+<line x1="582.0" y1="205" x2="582.0" y2="210" stroke="#666"/>
+<text x="582.0" y="222.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">+2</text>
+<circle cx="210.8" cy="205" r="5" fill="#4878a8"/>
+<circle cx="234.0" cy="205" r="5" fill="#4878a8"/>
+<circle cx="257.2" cy="205" r="5" fill="#4878a8"/>
+<circle cx="442.8" cy="205" r="5" fill="#4a8a5c"/>
+<circle cx="466.0" cy="205" r="5" fill="#4a8a5c"/>
+<circle cx="489.2" cy="205" r="5" fill="#4a8a5c"/>
+<circle cx="350" cy="205" r="5" fill="#b04a4a"/>
+<text x="234.0" y="241.0" font-family="Noto Sans" font-size="11" fill="#4878a8" text-anchor="middle">left swings</text>
+<text x="466.0" y="241.0" font-family="Noto Sans" font-size="11" fill="#4a8a5c" text-anchor="middle">right swings</text>
+<text x="350.0" y="241.0" font-family="Noto Sans" font-size="11" fill="#b04a4a" text-anchor="middle">average 0.0</text>
+<text x="350.0" y="148.0" font-family="Noto Sans" font-size="11" fill="#b04a4a" text-anchor="middle" font-weight="700">44.6% of draws</text>
+<text x="350.0" y="163.0" font-family="Noto Sans" font-size="11" fill="#b04a4a" text-anchor="middle">land in the mug</text>
+<text x="690.0" y="110.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="end">best single bell:</text>
+<text x="690.0" y="126.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="end">center 0.0, wobble 1.01</text>
+<text x="350.0" y="262.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">approach angle a  (−1 = swing left, +1 = swing right)</text>
+</svg><figcaption>Figure 8.2 &mdash; The best single bell for six good swings. The dots are the demonstrations, all outside the mug; the black curve is the Gaussian fitted to them, and its peak sits exactly where no one ever went. The red slice under the curve, inside the mug band, is 44.6% of all draws.</figcaption></figure>
+
+<p>Two more facts make it worse. At deployment you usually turn the noise off and act on the best guess itself. That is 0.0 every time, so 100% of actions hit the mug. And of all the angles between the two groups, 0.0 is the one furthest from its nearest demonstration: even the closest demo is 0.8 away.</p>
+
+<p>A fair question: why not just train the network to output 1.0, a real swing? Here is what the training loss thinks of three possible guesses. Each column is one demonstration, and each entry is its squared distance to the guess.</p>
+
+<pre class="calc">guess   −1.2   −1.0   −0.8   +0.8   +1.0   +1.2    average
+ 0.0    1.44   1.00   0.64   0.64   1.00   1.44     6.16 / 6 = 1.03   in the mug
+ 0.5    2.89   2.25   1.69   0.09   0.25   0.49     7.66 / 6 = 1.28
+ 1.0    4.84   4.00   3.24   0.04   0.00   0.04    12.16 / 6 = 2.03   a real swing</pre>
+
+<p>Read the bottom row slowly. At that guess, the three right swings are almost free: 0.04, 0.00 and 0.04. But the three left swings cost 4.84, 4.00 and 3.24. Squared error punishes far-away demonstrations hardest.</p>
+
+<p>Think of each demonstration pulling the guess toward itself, harder the further away it is. That pull is what gradient descent follows. Add up the pulls at two guesses (plus pulls right, minus pulls left):</p>
+
+<pre class="calc">pull of one demo = demo − guess
+            −1.2   −1.0   −0.8   +0.8   +1.0   +1.2    total
+guess 1.0:  −2.2   −2.0   −1.8   −0.2    0.0   +0.2    −6.0    slides left
+guess 0.0:  −1.2   −1.0   −0.8   +0.8   +1.0   +1.2     0.0    stops</pre>
+
+<p>At 1.0 the right swings’ pulls cancel, and the left swings drag the guess toward the middle. It stops only where both sides pull equally: at 0.0. Figure 8.3 draws the loss for every possible guess.</p>
+
+<figure><svg viewBox="0 0 700 270" width="700" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Average squared error as a function of the guess">
+<rect x="242.0" y="30.0" width="216.0" height="195.0" fill="#b04a4a" fill-opacity="0.08"/>
+<text x="350.0" y="44.0" font-family="Noto Sans" font-size="11" fill="#b04a4a" text-anchor="middle">mug</text>
+<line x1="80" y1="170" x2="620" y2="170" stroke="#e5e5e5"/>
+<text x="72.0" y="174.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">1</text>
+<line x1="80" y1="115" x2="620" y2="115" stroke="#e5e5e5"/>
+<text x="72.0" y="119.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">2</text>
+<line x1="80" y1="60" x2="620" y2="60" stroke="#e5e5e5"/>
+<text x="72.0" y="64.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">3</text>
+<line x1="80" y1="225" x2="620" y2="225" stroke="#666"/>
+<line x1="80" y1="30" x2="80" y2="225" stroke="#666"/>
+<polyline points="80.0,44.8 89.0,52.9 98.0,60.7 107.0,68.3 116.0,75.6 125.0,82.6 134.0,89.3 143.0,95.8 152.0,102.0 161.0,107.9 170.0,113.5 179.0,118.9 188.0,124.0 197.0,128.8 206.0,133.3 215.0,137.6 224.0,141.6 233.0,145.3 242.0,148.7 251.0,151.9 260.0,154.8 269.0,157.4 278.0,159.7 287.0,161.8 296.0,163.6 305.0,165.1 314.0,166.3 323.0,167.3 332.0,168.0 341.0,168.4 350.0,168.5 359.0,168.4 368.0,168.0 377.0,167.3 386.0,166.3 395.0,165.1 404.0,163.6 413.0,161.8 422.0,159.7 431.0,157.4 440.0,154.8 449.0,151.9 458.0,148.7 467.0,145.3 476.0,141.6 485.0,137.6 494.0,133.3 503.0,128.8 512.0,124.0 521.0,118.9 530.0,113.5 539.0,107.9 548.0,102.0 557.0,95.8 566.0,89.3 575.0,82.6 584.0,75.6 593.0,68.3 602.0,60.7 611.0,52.9 620.0,44.8" fill="none" stroke="#333" stroke-width="1.5"/>
+<line x1="134.0" y1="225" x2="134.0" y2="230" stroke="#666"/>
+<text x="134.0" y="242.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">−1.2</text>
+<line x1="242.0" y1="225" x2="242.0" y2="230" stroke="#666"/>
+<text x="242.0" y="242.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">−0.6</text>
+<line x1="350.0" y1="225" x2="350.0" y2="230" stroke="#666"/>
+<text x="350.0" y="242.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">0</text>
+<line x1="458.0" y1="225" x2="458.0" y2="230" stroke="#666"/>
+<text x="458.0" y="242.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">+0.6</text>
+<line x1="566.0" y1="225" x2="566.0" y2="230" stroke="#666"/>
+<text x="566.0" y="242.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">+1.2</text>
+<line x1="134.0" y1="221" x2="134.0" y2="229" stroke="#4878a8" stroke-width="3"/>
+<line x1="170.0" y1="221" x2="170.0" y2="229" stroke="#4878a8" stroke-width="3"/>
+<line x1="206.0" y1="221" x2="206.0" y2="229" stroke="#4878a8" stroke-width="3"/>
+<line x1="494.0" y1="221" x2="494.0" y2="229" stroke="#4a8a5c" stroke-width="3"/>
+<line x1="530.0" y1="221" x2="530.0" y2="229" stroke="#4a8a5c" stroke-width="3"/>
+<line x1="566.0" y1="221" x2="566.0" y2="229" stroke="#4a8a5c" stroke-width="3"/>
+<circle cx="350" cy="168.5" r="5" fill="#b04a4a"/>
+<text x="350.0" y="196.0" font-family="Noto Sans" font-size="11" fill="#b04a4a" text-anchor="middle">guess 0.0: 1.03 (the lowest)</text>
+<circle cx="440.0" cy="154.8" r="4" fill="#666"/>
+<text x="444.0" y="176.8" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="start">0.5: 1.28</text>
+<circle cx="530.0" cy="113.5" r="5" fill="#4a8a5c"/>
+<text x="542.0" y="131.5" font-family="Noto Sans" font-size="11" fill="#4a8a5c" text-anchor="start">a real swing, 1.0: 2.03</text>
+<text x="350.0" y="262.0" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="middle">the single guess the network outputs</text>
+<text x="30.0" y="128.0" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="middle" transform="rotate(-90 30 128)">average squared error</text>
+</svg><figcaption>Figure 8.3 &mdash; What the training loss thinks of each possible guess. The curve is the average squared distance from one guess to the six demonstrations (ticks on the axis), and its lowest point is 0.0, inside the mug. Guessing a real swing costs almost twice as much: 2.03 against 1.03.</figcaption></figure>
+
+<div class="box deeper"><div class="box-title">If you want the why: the shape of that curve<span class="opt-tag">&middot; optional, safe to skip</span></div>
+<p>Field Guide §8.2 has the full version. Here it is, one move per line.</p>
+<pre class="calc">loss of a guess = average over demos of (demo − guess)²
+each gap        = (demo − average) + (average − guess)
+squared gap     = (demo − average)²
+                  + 2 × (demo − average) × (average − guess)
+                  + (average − guess)²
+middle term, averaged = 2 × (average − guess) × [average of (demo − average)]
+                      = 2 × (average − guess) × 0 = 0
+loss of a guess = (spread of the demos) + (average − guess)²
+on the mug      = 1.0267 + guess²,  smallest at guess = 0.0</pre>
+<p>The spread does not depend on the guess, so the best guess is always the average. With the wobble fixed, making the demonstrations most likely is the same optimization: maximum likelihood.</p>
+</div>
+
+<p>Training is not failing here. It is succeeding at the wrong question. Put as one line, squared error’s best single guess is always the plain average of the demonstrations.</p>
+
+<div class="key-eq">\[ \underbrace{\mu}_{\text{best guess}} \;=\; \frac{\text{sum of the six demos}}{6} \]</div>
+
+<div class="box plain"><div class="box-title">Reading it aloud</div>
+<p>The best guess \(\mu\) is the one squared error picks: the guess with the lowest average squared distance to the demonstrations. The line says it is simply their average, whatever the demonstrations are.</p>
+<pre class="calc">all six:              (−1.2 − 1.0 − 0.8 + 0.8 + 1.0 + 1.2) / 6 = 0.0 / 6 = 0.0
+right swings alone:   (0.8 + 1.0 + 1.2) / 3 = 3.0 / 3 = 1.0</pre>
+<p>The rule did not change between Sections 8.1 and 8.2. The data did.</p>
+</div>
+
+<p>Think of asking two friends the way around a lake. One says go left, the other says go right, and both are correct. Average their directions and you walk straight into the water.</p>
+
+<p>The analogy has a limit, and the limit is the point. You would see the lake and refuse. The squared-error loss cannot see the mug at all: it only measures distances to the demonstrations, and from there the middle looks like the best compromise.</p>
+
+<p>This is also why more training cannot help. The average is the exact optimum of the loss, not a symptom of poor optimization. More demonstrations only pin the average down more precisely, and the average is the broken part. The loss curve looks textbook while the robot crashes.</p>
+
+<div class="box reminder"><div class="box-title">Quick reminder: SAC’s Gaussian picked one hump</div>
+<p>In Chapter 6, SAC’s Gaussian, offered two good approaches, settled on one of them, not on the middle. SAC moves its bell toward wherever the critic scores high, and it is content to sit on one hump. Imitation fits the bell to cover every demonstration, and one bell covers two swings only by sitting between them. Losing a hump degrades a policy; averaging two humps destroys it.</p>
+</div>
+
+<p>The mug is a toy, but two arms make this the normal case. When two arms fold a shirt, sometimes the left arm leads and sometimes the right. Both are fine, and both appear in the data. The average is “both arms half-lead”: both reach for the middle and collide over the shirt.</p>
+
+<p>A <em>mode</em> is one peak of the demonstrations: one distinct way of doing the task. So say the general form once. <strong>Averaging two good modes does not give a mediocre action. It gives an action no demonstrator ever took.</strong></p>
+
+<div class="box pitfall"><div class="box-title">Pitfalls</div>
+<ul>
+<li><em>Widening the wobble trades crashes for wild swings.</em> A wobble of 2.0 puts only 23.6% of draws in the mug. But it sends 48.4% beyond ±1.4, wider than any demonstrator went. The peak is still 0.0.</li>
+<li><em>Trusting a low, flat loss.</em> 1.03 is the best this bell can ever do on these demonstrations. It says nothing about whether the policy works.</li>
+</ul>
+</div>
+
+<p>The check that works is simple. Fix one observation, plot the demonstrated actions there, and count the clusters. One cluster: a bell is fine. Two or more: one bell will average them.</p>
+
+<div class="box rig"><div class="box-title">On your rig: count your own clusters</div>
+<p>Run that check before trusting a Gaussian. Take the first recorded action of each of the 92 episodes in <code>so101_cube_session2_clean</code>, or of the 30 lift demos. There the arm starts at home, so takes differ mainly in where the cube sits. Group the episodes by cube position, then scatter-plot the x and y moves within each group.</p>
+<p>Two clouds that simply follow the cube are not this chapter’s problem: the camera can tell them apart. Two clouds within one group are. LeRobot already ships the alternatives as policy classes: <code>act</code>, <code>diffusion</code> and <code>pi0</code>.</p>
+</div>
+
+<p class="takeaway">Squared error’s best single guess is the average, so two good swings become one crash, and no amount of data or training fixes it.</p>
+
+<h2>8.3 Action chunks multiply the problem</h2>
+
+<p>Modern imitation policies do not output one action at a time. They output an <strong>action chunk</strong>: the next 30 or so actions, produced together as one output. The robot plays some of them, then asks the policy again. The LeHome winner’s policy outputs 30 actions for the two arms’ 12 joints: one second of motion in its simulator.</p>
+
+<p>Chunks won for three reasons, and they cost one thing.</p>
+
+<p><strong>No dithering.</strong> Re-sampled 30 times a second, a two-mode policy can go left, left, right, left in the middle of one reach. On a real arm that looks like a seizure. A chunk commits to one coherent motion.</p>
+
+<p><strong>Latency.</strong> Say one decision, all its network calls together, takes 100 ms (for illustration). A 30 Hz loop gives each step only 33 ms, so deciding at every step would not fit. Replanning every 5 actions leaves 167 ms per decision, so it fits.</p>
+
+<p><strong>Fewer places for errors to grow.</strong> In behavior cloning, each small error moves the robot somewhere unfamiliar, where it errs more. Fewer decisions mean fewer chances for that to start.</p>
+
+<p><strong>The cost.</strong> While a chunk plays, the policy is not looking. If the grasp slips at action 4, the rest of the chunk still plays out. That is why real systems play only part of each chunk: LeHome’s policy plays 3 to 5 of its 30, then looks again.</p>
+
+<p>Your SO-101’s SAC learner sits at the other extreme: one action every 0.1 seconds, no chunks.</p>
+
+<p>Now the bad news for the average. One second of shirt folding can hide several two-way choices: which arm leads, which sleeve goes first, a pinch or a scoop.</p>
+
+<p>A policy that outputs one action at a time meets these choices one by one. By the time it faces the second, the camera already shows how the first went. A chunk has to contain all of them in a single output. So the good answers for one chunk multiply, and one bell must average all of them at once.</p>
+
+<p>Each choice doubles the number of good chunks, and Figure 8.4 counts them.</p>
+
+<figure><svg viewBox="0 0 700 246" width="700" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Chunks multiply the good answers">
+<text x="110.0" y="34.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="700">1 choice: 2 good chunks</text>
+<text x="340.0" y="34.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="700">2 choices: 4 good chunks</text>
+<text x="572.0" y="34.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="700">3 choices: 8 good chunks</text>
+<line x1="40" y1="120" x2="180" y2="120" stroke="#666"/>
+<circle cx="40" cy="120" r="6" fill="#4878a8"/><circle cx="180" cy="120" r="6" fill="#4a8a5c"/>
+<circle cx="110" cy="120" r="6" fill="#b04a4a"/>
+<text x="44.0" y="144.0" font-family="Noto Sans" font-size="10" fill="#4878a8" text-anchor="middle">left arm leads</text>
+<text x="176.0" y="144.0" font-family="Noto Sans" font-size="10" fill="#4a8a5c" text-anchor="middle">right arm leads</text>
+<text x="110.0" y="106.0" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="middle">average</text>
+<rect x="275" y="55" width="130" height="130" fill="none" stroke="#666"/>
+<circle cx="275" cy="55" r="6" fill="#4878a8"/>
+<circle cx="275" cy="185" r="6" fill="#4878a8"/>
+<circle cx="405" cy="55" r="6" fill="#4a8a5c"/>
+<circle cx="405" cy="185" r="6" fill="#4a8a5c"/>
+<circle cx="340" cy="120" r="6" fill="#b04a4a"/>
+<text x="340.0" y="205.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">which arm leads</text>
+<text x="258.0" y="120.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle" transform="rotate(-90 258 120)">which sleeve first</text>
+<polygon points="505.0,85.0 605.0,85.0 605.0,185.0 505.0,185.0" fill="none" stroke="#666"/>
+<line x1="540" y1="50" x2="640" y2="50" stroke="#666"/>
+<line x1="640" y1="50" x2="640" y2="150" stroke="#666"/>
+<line x1="540" y1="50" x2="540" y2="150" stroke="#999" stroke-dasharray="3 3"/>
+<line x1="540" y1="150" x2="640" y2="150" stroke="#999" stroke-dasharray="3 3"/>
+<line x1="505" y1="85" x2="540" y2="50" stroke="#666"/>
+<line x1="605" y1="85" x2="640" y2="50" stroke="#666"/>
+<line x1="605" y1="185" x2="640" y2="150" stroke="#666"/>
+<line x1="505" y1="185" x2="540" y2="150" stroke="#999" stroke-dasharray="3 3"/>
+<circle cx="505" cy="85" r="5" fill="#4878a8"/>
+<circle cx="605" cy="85" r="5" fill="#4a8a5c"/>
+<circle cx="605" cy="185" r="5" fill="#4a8a5c"/>
+<circle cx="505" cy="185" r="5" fill="#4878a8"/>
+<circle cx="540" cy="50" r="5" fill="#4878a8"/>
+<circle cx="640" cy="50" r="5" fill="#4a8a5c"/>
+<circle cx="640" cy="150" r="5" fill="#4a8a5c"/>
+<circle cx="540" cy="150" r="5" fill="#4878a8"/>
+<circle cx="572.5" cy="117.5" r="6" fill="#b04a4a"/>
+<text x="572.0" y="207.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">third choice: pinch or scoop</text>
+<text x="350.0" y="236.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">a real chunk: 30 actions × 12 joints = 360 numbers — too many directions to draw, same story</text>
+</svg><figcaption>Figure 8.4 &mdash; Chunks multiply the good answers. Each independent two-way choice inside one second of motion doubles the number of good chunks: 2, then 4, then 8. Blue and green mark which arm leads; the average (red) always sits at the center, equally far from every good chunk, and is never one of them.</figcaption></figure>
+
+<p>In the square, the red center is “both arms half-lead and both sleeves half-first”: a motion nobody made. A real chunk has 360 numbers and many more choices, but the center is still none of the good chunks.</p>
+
+<p>Here is a tempting repair. Instead of one bell, chop each step’s action into bins, left or right, and classify each step on its own, a problem you already know how to train. Each step is now two-humped, so nothing averages.</p>
+
+<p>Try it on a two-step mug chunk (Figure 8.5). Each demonstrator keeps one swing for both steps, so the demonstrations sit on the diagonal: left-left or right-right. The bins learn a 50/50 split at each step, and each step is chosen on its own.</p>
+
+<figure><svg viewBox="0 0 700 300" width="700" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two-step chunks of the mug toy">
+<rect x="62" y="22" width="256" height="256" fill="none" stroke="#ccc"/>
+<rect x="142.0" y="22.0" width="96.0" height="256.0" fill="#b04a4a" fill-opacity="0.08"/>
+<rect x="62.0" y="102.0" width="256.0" height="96.0" fill="#b04a4a" fill-opacity="0.08"/>
+<text x="190.0" y="272.0" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="middle">in the mug at step 1</text>
+<text x="314.0" y="194.0" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="end">in the mug at step 2</text>
+<line x1="62" y1="278" x2="318" y2="22" stroke="#999" stroke-dasharray="4 3"/>
+<circle cx="94.0" cy="246.0" r="5" fill="#4878a8"/>
+<circle cx="110.0" cy="230.0" r="5" fill="#4878a8"/>
+<circle cx="126.0" cy="214.0" r="5" fill="#4878a8"/>
+<circle cx="254.0" cy="86.0" r="5" fill="#4a8a5c"/>
+<circle cx="270.0" cy="70.0" r="5" fill="#4a8a5c"/>
+<circle cx="286.0" cy="54.0" r="5" fill="#4a8a5c"/>
+<text x="80.0" y="272.0" font-family="Noto Sans" font-size="10" fill="#4878a8" text-anchor="start">left, left</text>
+<text x="290.0" y="40.0" font-family="Noto Sans" font-size="10" fill="#4a8a5c" text-anchor="end">right, right</text>
+<circle cx="190" cy="150" r="6" fill="#b04a4a"/>
+<text x="198.0" y="166.0" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="start">bell’s center</text>
+<line x1="103" y1="63" x2="117" y2="77" stroke="#b04a4a" stroke-width="2.5"/><line x1="103" y1="77" x2="117" y2="63" stroke="#b04a4a" stroke-width="2.5"/>
+<line x1="263" y1="223" x2="277" y2="237" stroke="#b04a4a" stroke-width="2.5"/><line x1="263" y1="237" x2="277" y2="223" stroke="#b04a4a" stroke-width="2.5"/>
+<text x="110.0" y="92.0" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="middle">left, then right</text>
+<text x="270.0" y="252.0" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="middle">right, then left</text>
+<text x="190.0" y="294.0" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="middle">step 1:  left … right</text>
+<text x="46.0" y="150.0" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="middle" transform="rotate(-90 46 150)">step 2:  left … right</text>
+<text x="360.0" y="50.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="start" font-weight="700">Three ways to model this chunk</text>
+<circle cx="365" cy="80" r="5" fill="#b04a4a"/>
+<text x="378.0" y="84.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">One bell: center (0, 0),</text>
+<text x="378.0" y="99.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">in the mug at both steps</text>
+<line x1="360" y1="121" x2="370" y2="131" stroke="#b04a4a" stroke-width="2.5"/><line x1="360" y1="131" x2="370" y2="121" stroke="#b04a4a" stroke-width="2.5"/>
+<text x="378.0" y="130.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">Bins per step: each step 50/50</text>
+<text x="378.0" y="145.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">on its own → chunks switch sides</text>
+<line x1="359" y1="179" x2="371" y2="167" stroke="#999" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="378.0" y="176.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">Coupled machine (Section 8.5): lands</text>
+<text x="378.0" y="191.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">on the diagonal, like the demos</text>
+<text x="378.0" y="226.0" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="start">bins, chunk length</text>
+<text x="378.0" y="246.0" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="start">chunks that switch sides</text>
+<text x="545.0" y="226.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">2</text>
+<text x="545.0" y="246.0" font-family="Noto Sans" font-size="11" fill="#b04a4a" text-anchor="middle">50%</text>
+<text x="590.0" y="226.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">3</text>
+<text x="590.0" y="246.0" font-family="Noto Sans" font-size="11" fill="#b04a4a" text-anchor="middle">75%</text>
+<text x="640.0" y="226.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">30</text>
+<text x="640.0" y="246.0" font-family="Noto Sans" font-size="11" fill="#b04a4a" text-anchor="middle">≈100%</text>
+<text x="378.0" y="270.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="start">(only about 2 in a billion keep one side)</text>
+</svg><figcaption>Figure 8.5 &mdash; A chunk’s numbers must be chosen together. Each point is a two-step chunk, and the shaded cross is where either step hits the mug. The demonstrations sit on the diagonal and one bell’s center at (0, 0); per-step bins put half of all chunks in the red corners, where the arm sweeps across the mug between steps.</figcaption></figure>
+
+<p>Now multiply. Left-then-right comes out a quarter of the time (0.5 × 0.5), and right-then-left another quarter. So half of all chunks switch sides mid-reach.</p>
+
+<p>Look where the red corners sit: outside the shaded cross, because neither step alone is inside the mug. The crash happens between the steps. To get from a left swing to a right swing, the arm sweeps across the mug’s body.</p>
+
+<p>Longer chunks are worse. Only two chunks never switch: all-left and all-right. Count them for each length:</p>
+
+<pre class="calc">2 steps:   keep one side = 2 × 0.5 × 0.5       = 0.50   → 50% switch
+3 steps:   keep one side = 2 × 0.5 × 0.5 × 0.5 = 0.25   → 75% switch
+30 steps:  keep one side = 2 × (0.5 thirty times)
+                         = 2 ÷ 1,073,741,824   ≈ 0.000000002
+                                                → about 2 in a billion keep one side</pre>
+
+<p>Every step you add halves the chunks that keep one side.</p>
+
+<p>Name the missing ingredient: <strong>coupling</strong>. Once a chunk says “left”, every number in it must follow. A bell centered at (0, 0) has no side at all, and bins chosen one step at a time forget the side they chose.</p>
+
+<p>A repair that half-works is to use several bells at once, a mixture. That fixes the mug. But you must choose how many bells in advance, and the right count changes from scene to scene: 2 here, 8 there.</p>
+
+<p>Keep one more fact for Section 8.6. A chunk policy produces its 360 numbers in one go. So there is no separate “probability of the 17th action” inside a chunk: that action was never chosen on its own.</p>
+
+<p class="takeaway">Chunks multiply the good answers and leave the average in the middle of them all, and a chunk’s numbers must be chosen together, not one at a time.</p>
+
+<h2>8.4 Noise in, sample out</h2>
+
+<p>What we want is a machine whose outputs, over many runs, look like the demonstrations: half left swings, half right swings, none in the mug. We do not need a formula for that two-humped shape. We need draws from it.</p>
+
+<p>Such a machine is called a <strong>generative model</strong>. It takes a random draw, plus the camera image, and returns a sample. The distribution is defined by the recipe itself. You never write it down; you run it.</p>
+
+<p>You already own one. The recipe of Section 8.1 takes the draw \(z\), stretches it by the wobble and slides it by the best guess. Figure 8.6, left, feeds it eight draws, and the four middle ones land in the mug.</p>
+
+<p>Here the fitted bell is almost the noise itself (center 0.0, wobble 1.01), so each draw comes out nearly where it went in. Any stretch and slide is a straight-line map: draws keep their order, and every gap between them is stretched by the same factor. So one hump in gives one hump out. To make two humps, a machine must tear the bell apart.</p>
+
+<figure><svg viewBox="0 0 700 300" width="700" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two noise-in, sample-out machines">
+<rect x="10" y="28" width="330" height="264" rx="6" fill="none" stroke="#ccc"/>
+<text x="175.0" y="20.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="700">the Gaussian machine: stretch and slide</text>
+<polyline points="55.0,75.1 61.0,74.1 67.0,72.9 73.0,71.5 79.0,70.0 85.0,68.3 91.0,66.5 97.0,64.6 103.0,62.5 109.0,60.4 115.0,58.2 121.0,56.1 127.0,53.9 133.0,51.9 139.0,50.0 145.0,48.3 151.0,46.9 157.0,45.7 163.0,44.8 169.0,44.3 175.0,44.1 181.0,44.3 187.0,44.8 193.0,45.7 199.0,46.9 205.0,48.3 211.0,50.0 217.0,51.9 223.0,53.9 229.0,56.1 235.0,58.2 241.0,60.4 247.0,62.5 253.0,64.6 259.0,66.5 265.0,68.3 271.0,70.0 277.0,71.5 283.0,72.9 289.0,74.1 295.0,75.1" fill="none" stroke="#b0703a" stroke-width="1.2"/>
+<line x1="55" y1="82" x2="295" y2="82" stroke="#b0703a"/>
+<text x="16.0" y="86.0" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="start">noise</text>
+<rect x="139.0" y="224.0" width="72.0" height="24.0" fill="#b04a4a" fill-opacity="0.08" stroke="#b04a4a" stroke-width="1" stroke-dasharray="4 3" stroke-opacity="0.6"/>
+<text x="175.0" y="266.0" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="middle">mug</text>
+<line x1="55" y1="236" x2="295" y2="236" stroke="#666"/>
+<text x="16.0" y="240.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="start">action</text>
+<line x1="103.0" y1="238" x2="103.0" y2="246" stroke="#4878a8" stroke-width="2.5"/>
+<line x1="115.0" y1="238" x2="115.0" y2="246" stroke="#4878a8" stroke-width="2.5"/>
+<line x1="127.0" y1="238" x2="127.0" y2="246" stroke="#4878a8" stroke-width="2.5"/>
+<line x1="223.0" y1="238" x2="223.0" y2="246" stroke="#4a8a5c" stroke-width="2.5"/>
+<line x1="235.0" y1="238" x2="235.0" y2="246" stroke="#4a8a5c" stroke-width="2.5"/>
+<line x1="247.0" y1="238" x2="247.0" y2="246" stroke="#4a8a5c" stroke-width="2.5"/>
+<line x1="85.0" y1="84" x2="83.8" y2="234" stroke="#4878a8" stroke-width="1.5"/>
+<circle cx="83.8" cy="236" r="2.8" fill="#4878a8"/>
+<circle cx="85.0" cy="82" r="3.5" fill="#b0703a"/>
+<line x1="115.0" y1="84" x2="114.2" y2="234" stroke="#4878a8" stroke-width="1.5"/>
+<circle cx="114.2" cy="236" r="2.8" fill="#4878a8"/>
+<circle cx="115.0" cy="82" r="3.5" fill="#b0703a"/>
+<line x1="145.0" y1="84" x2="144.6" y2="234" stroke="#b04a4a" stroke-width="1.5"/>
+<circle cx="144.6" cy="236" r="2.8" fill="#b04a4a"/>
+<circle cx="145.0" cy="82" r="3.5" fill="#b0703a"/>
+<line x1="169.0" y1="84" x2="168.9" y2="234" stroke="#b04a4a" stroke-width="1.5"/>
+<circle cx="168.9" cy="236" r="2.8" fill="#b04a4a"/>
+<circle cx="169.0" cy="82" r="3.5" fill="#b0703a"/>
+<line x1="181.0" y1="84" x2="181.1" y2="234" stroke="#b04a4a" stroke-width="1.5"/>
+<circle cx="181.1" cy="236" r="2.8" fill="#b04a4a"/>
+<circle cx="181.0" cy="82" r="3.5" fill="#b0703a"/>
+<line x1="205.0" y1="84" x2="205.4" y2="234" stroke="#b04a4a" stroke-width="1.5"/>
+<circle cx="205.4" cy="236" r="2.8" fill="#b04a4a"/>
+<circle cx="205.0" cy="82" r="3.5" fill="#b0703a"/>
+<line x1="235.0" y1="84" x2="235.8" y2="234" stroke="#4a8a5c" stroke-width="1.5"/>
+<circle cx="235.8" cy="236" r="2.8" fill="#4a8a5c"/>
+<circle cx="235.0" cy="82" r="3.5" fill="#b0703a"/>
+<line x1="265.0" y1="84" x2="266.2" y2="234" stroke="#4a8a5c" stroke-width="1.5"/>
+<circle cx="266.2" cy="236" r="2.8" fill="#4a8a5c"/>
+<circle cx="265.0" cy="82" r="3.5" fill="#b0703a"/>
+<rect x="360" y="28" width="330" height="264" rx="6" fill="none" stroke="#ccc"/>
+<text x="525.0" y="20.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="700">the ten-step machine (Section 8.5)</text>
+<polyline points="405.0,75.1 411.0,74.1 417.0,72.9 423.0,71.5 429.0,70.0 435.0,68.3 441.0,66.5 447.0,64.6 453.0,62.5 459.0,60.4 465.0,58.2 471.0,56.1 477.0,53.9 483.0,51.9 489.0,50.0 495.0,48.3 501.0,46.9 507.0,45.7 513.0,44.8 519.0,44.3 525.0,44.1 531.0,44.3 537.0,44.8 543.0,45.7 549.0,46.9 555.0,48.3 561.0,50.0 567.0,51.9 573.0,53.9 579.0,56.1 585.0,58.2 591.0,60.4 597.0,62.5 603.0,64.6 609.0,66.5 615.0,68.3 621.0,70.0 627.0,71.5 633.0,72.9 639.0,74.1 645.0,75.1" fill="none" stroke="#b0703a" stroke-width="1.2"/>
+<line x1="405" y1="82" x2="645" y2="82" stroke="#b0703a"/>
+<text x="366.0" y="86.0" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="start">noise</text>
+<rect x="489.0" y="224.0" width="72.0" height="24.0" fill="#b04a4a" fill-opacity="0.08" stroke="#b04a4a" stroke-width="1" stroke-dasharray="4 3" stroke-opacity="0.6"/>
+<text x="525.0" y="233.0" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="middle">mug</text>
+<line x1="405" y1="236" x2="645" y2="236" stroke="#666"/>
+<text x="366.0" y="240.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="start">action</text>
+<line x1="453.0" y1="238" x2="453.0" y2="246" stroke="#4878a8" stroke-width="2.5"/>
+<line x1="465.0" y1="238" x2="465.0" y2="246" stroke="#4878a8" stroke-width="2.5"/>
+<line x1="477.0" y1="238" x2="477.0" y2="246" stroke="#4878a8" stroke-width="2.5"/>
+<line x1="573.0" y1="238" x2="573.0" y2="246" stroke="#4a8a5c" stroke-width="2.5"/>
+<line x1="585.0" y1="238" x2="585.0" y2="246" stroke="#4a8a5c" stroke-width="2.5"/>
+<line x1="597.0" y1="238" x2="597.0" y2="246" stroke="#4a8a5c" stroke-width="2.5"/>
+<line x1="435.0" y1="84" x2="455.6" y2="234" stroke="#4878a8" stroke-width="1.5"/>
+<circle cx="455.6" cy="236" r="2.8" fill="#4878a8"/>
+<circle cx="435.0" cy="82" r="3.5" fill="#b0703a"/>
+<line x1="465.0" y1="84" x2="461.7" y2="234" stroke="#4878a8" stroke-width="1.5"/>
+<circle cx="461.7" cy="236" r="2.8" fill="#4878a8"/>
+<circle cx="465.0" cy="82" r="3.5" fill="#b0703a"/>
+<line x1="495.0" y1="84" x2="471.0" y2="234" stroke="#4878a8" stroke-width="1.5"/>
+<circle cx="471.0" cy="236" r="2.8" fill="#4878a8"/>
+<circle cx="495.0" cy="82" r="3.5" fill="#b0703a"/>
+<line x1="519.0" y1="84" x2="476.8" y2="234" stroke="#4878a8" stroke-width="1.5"/>
+<circle cx="476.8" cy="236" r="2.8" fill="#4878a8"/>
+<circle cx="519.0" cy="82" r="3.5" fill="#b0703a"/>
+<line x1="531.0" y1="84" x2="573.2" y2="234" stroke="#4a8a5c" stroke-width="1.5"/>
+<circle cx="573.2" cy="236" r="2.8" fill="#4a8a5c"/>
+<circle cx="531.0" cy="82" r="3.5" fill="#b0703a"/>
+<line x1="555.0" y1="84" x2="579.0" y2="234" stroke="#4a8a5c" stroke-width="1.5"/>
+<circle cx="579.0" cy="236" r="2.8" fill="#4a8a5c"/>
+<circle cx="555.0" cy="82" r="3.5" fill="#b0703a"/>
+<line x1="585.0" y1="84" x2="588.3" y2="234" stroke="#4a8a5c" stroke-width="1.5"/>
+<circle cx="588.3" cy="236" r="2.8" fill="#4a8a5c"/>
+<circle cx="585.0" cy="82" r="3.5" fill="#b0703a"/>
+<line x1="615.0" y1="84" x2="594.4" y2="234" stroke="#4a8a5c" stroke-width="1.5"/>
+<circle cx="594.4" cy="236" r="2.8" fill="#4a8a5c"/>
+<circle cx="615.0" cy="82" r="3.5" fill="#b0703a"/>
+<text x="175.0" y="286.0" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="middle">4 of these 8 draws land in the mug</text>
+<text x="525.0" y="286.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">below 0 → left swing, above 0 → right swing</text>
+</svg><figcaption>Figure 8.6 &mdash; Two noise-in, sample-out machines, fed the same eight draws (orange). The Gaussian only stretches and slides the noise, so the four middle draws land in the mug (red). The ten-step machine of Section 8.5 tears the bell at zero: draws below zero become left swings and draws above zero right swings, except the 0.04% that start almost exactly at zero.</figcaption></figure>
+
+<p>The right panel shows the machine we want: it tears the bell at zero. A draw of +0.1 becomes a right swing at +0.80. A draw of &minus;0.5 becomes a left swing. Section 8.5 builds this machine.</p>
+
+<p>The obvious way to build it is one big network and one pass: draw in, action out. That fails twice.</p>
+
+<p>First, the network would have to be a cliff at zero. Draws of &minus;0.01 and +0.01 must land on opposite swings; the ten-step machine puts them 1.6 apart. Networks trained by gradient descent prefer smooth functions.</p>
+
+<p>Second, how would you train it? You need pairs: this draw should become that demonstration. But nothing ties a draw to a demonstration, so the pairs are random. Every draw is sometimes paired with a left swing and sometimes with a right one, and squared error answers with their average, 0.0, for every draw.</p>
+
+<p>Section 8.5 shows this one jump in numbers. A one-pass machine needs a trick, such as a second network that tries to catch its fakes (a GAN). There is a gentler way.</p>
+
+<p>Step back and notice two abilities the Gaussian bundled. It could <em>draw</em> an action, and it could <em>check</em> one, telling you how likely a given action was. A generative model gives you the first, but not cheaply the second. The robot only ever needs to draw; it was the RL algorithm that needed the check.</p>
+
+<p>Think of a stamping machine and a QA inspector. Press the machine’s button and a part comes out; hand the inspector a part and a probability comes back. A generative model is the machine; the log-probability was the inspector. The limit: a stamping machine’s virtue is that every part is identical, while a generative model must produce variety, half left swings and half right.</p>
+
+<div class="box jargon"><div class="box-title">Words you will hear</div>
+<ul>
+<li><strong>Generative model:</strong> any model you can draw new samples from, as opposed to one that predicts a single answer.</li>
+<li><strong>Mode averaging</strong> versus <strong>mode collapse:</strong> a fit that lands between the peaks (Section 8.2), versus a sampler that only ever produces one peak (SAC’s hump in Chapter 6, or a failing GAN).</li>
+<li><strong>Density</strong> or <strong>likelihood:</strong> how likely one exact action is under the model. A model is <em>likelihood-free</em> when it can sample but cannot cheaply say how likely.</li>
+<li><strong>Denoiser:</strong> a network that cleans up a noisy action. Chapter 9’s guesses the noise that was added, which pins down the clean action.</li>
+</ul>
+</div>
+
+<p>Three families of generative models matter here. The table lists what each learns from and what it costs you; the papers box at the end names the others.</p>
+
+<table class="tbl">
+<tr><th>family</th><th>what it learns from</th><th>what it costs you</th></tr>
+<tr><td>GAN</td><td>fool a second network that spots fakes</td><td>unstable; can collapse onto one mode</td></tr>
+<tr><td><strong>diffusion</strong></td><td>guess the noise added, at many noise levels</td><td>many steps (Chapter 9)</td></tr>
+<tr><td><strong>flow matching</strong></td><td>learn which way to move from noise toward the data</td><td>fewer steps (Chapter 10)</td></tr>
+</table>
+
+<p>Robotics settled on the last two. Section 8.5 shows why on the mug: each network call is a plain regression, and the draw picks among any number of swings without counting them first. And the step count is a knob, not a cliff (the in-mug table of Section 8.5).</p>
+
+
+<p class="takeaway">A generative model turns a random draw into a sample; the Gaussian is the simplest one, and stretching and sliding noise can only ever make one blob.</p>
+
+<h2>8.5 Many small steps instead of one jump</h2>
+
+<p>We want a machine that tears the bell at zero while every network call stays a smooth, easy regression. One jump cannot do it: with squared error, it lands on the average.</p>
+
+<p>The fix is <strong>iterative refinement</strong>. Start at the draw; that is the first <em>point</em>. Ask the network one question: “given this point, and how noisy it still is, what finished action is it heading for?” Its answer is <em>the guess</em>.</p>
+
+<p>Picture each point as a mix of a finished action and the draw. The <em>noise level</em> says how much of the mix is still draw. It runs from 1, all draw, down to 0, a finished action. At 0.75 the point is three parts draw to one part action; at 0.25, one part draw to three parts action.</p>
+
+<p>So the network’s real question is: which finished action is mixed into this point? The noise level tells it how much of the point to believe.</p>
+
+<p>Then move only part of the way toward the guess. With four steps left, move a quarter of the gap. With three left, a third; with two, half; on the last step, all of it. Here is one step as a single line.</p>
+
+<div class="key-eq">\[ \text{next point} \;=\; \text{point} \;+\; \underbrace{\frac{1}{\text{steps left}}}_{\text{1/4, then 1/3, 1/2, 1}} \Big(\, \underbrace{\hat a}_{\text{the guess}} - \text{point} \,\Big) \]</div>
+
+<div class="box plain"><div class="box-title">Reading it aloud</div>
+<p>The next point is the current point, plus a fraction of the gap between the guess \(\hat a\) and the point. The fraction is one over the steps left: a quarter on the first of four steps, the whole gap on the last. Here is the first step from the draw +0.30, where the guess is 0.00.</p>
+<pre class="calc">gap               = 0.00 − 0.30   = −0.30
+a quarter of it   = −0.30 / 4     = −0.075
+next point        = 0.30 − 0.075  = 0.225</pre>
+<p>The point moved a quarter of the way toward the guess, and no further.</p>
+</div>
+
+<p>In code, the whole machine is a short loop.</p>
+
+<pre class="code">point = randn()                             # the draw: the first point
+for steps_left in [4, 3, 2, 1]:
+    noise_level = steps_left / 4            # 1.00, 0.75, 0.50, 0.25
+    guess = net(point, noise_level, image)  # where is this point heading?
+    point += (guess - point) / steps_left   # move part of the way there
+return point                                # the action (or chunk) to run</pre>
+
+<p>One warning before the numbers: a refinement step is not a robot timestep. All four steps happen inside one decision, between two camera frames. The robot moves only after the last one.</p>
+
+<h3>8.5.1 Worked example: four small steps from one draw</h3>
+
+<p>Now run the machine by hand on the draw +0.30, which starts inside the mug band. The guesses come from a <strong>perfect network</strong>, one that gives the best possible guess at every step. Take those guesses on trust for now; the box at the end of this section shows where they come from.</p>
+
+<p>The column “right swings’ share” says how much the three right swings count in the guess. Watch it climb.</p>
+
+<table class="tbl">
+<tr><th>step</th><th>noise level</th><th>point</th><th>guess</th><th>right swings’ share</th><th>move</th><th>new point</th></tr>
+<tr><td>1</td><td>1.00</td><td>+0.300</td><td>0.000</td><td>50%</td><td>&minus;0.075</td><td>+0.225</td></tr>
+<tr><td>2</td><td>0.75</td><td>+0.225</td><td>+0.102</td><td>55%</td><td>&minus;0.041</td><td>+0.184</td></tr>
+<tr><td>3</td><td>0.50</td><td>+0.184</td><td>+0.344</td><td>67%</td><td>+0.080</td><td>+0.264</td></tr>
+<tr><td>4</td><td>0.25</td><td>+0.264</td><td>+0.869</td><td>99.5%</td><td>+0.605</td><td>+0.869</td></tr>
+</table>
+
+<p><strong>At step 1</strong> the point is all draw, so every demonstration could have produced it equally well. The best guess is the plain average, 0.00: Section 8.2’s failure in miniature. What saves us is the size of the move. It covers only a quarter of the gap, so the point still leans right.</p>
+
+<p><strong>At step 2</strong> the guess, 0.10, is still a blend: the right swings count 55%. The point drifts toward the middle, to 0.18. This is not a bug, and the point never crosses zero.</p>
+
+<p><strong>At step 3</strong> the point is half action, half draw. A right swing of 0.8 explains the point +0.18 with a small draw, &minus;0.43. A left swing of &minus;0.8 needs a bigger one, +1.17. So the right swings now count 67%, the guess leans to 0.34, and the point turns back outward, to 0.26.</p>
+
+<p><strong>At step 4</strong> the point +0.26 is three parts action. A left swing of &minus;1.0 would need a draw of about +4 to end up there, which the bell almost never gives. The right swing 0.8 needs only &minus;1.34. So the right swings get 99.5% of the weight, and the guess commits: 0.87.</p>
+
+<p>On the last step the move goes all the way. The finished action is 0.87, a right swing between the demonstrations 0.8 and 1.0.</p>
+
+<p>The other worked draw, &minus;0.40, mirrors it. It drifts inward to &minus;0.25, then lands at &minus;0.89: a left swing. And one jump from either draw lands in the mug, because the only guess it ever gets is the first one.</p>
+
+<pre class="calc">one jump from +0.30:    0.30 + (0.00 − 0.30) / 1 = 0.00     into the mug
+one jump from −0.40:   −0.40 + (0.00 + 0.40) / 1 = 0.00     into the mug</pre>
+
+<p>One jump erases the draw; small steps keep it. So how often does the machine still crash? With a perfect network, only when the draw starts close enough to zero: with four steps, within about 0.1. The table counts the crashes for each number of steps.</p>
+
+<table class="tbl">
+<tr><th></th><th>the Gaussian (Section 8.2)</th><th>1 jump</th><th>2 steps</th><th>3 steps</th><th>4 steps</th><th>5 steps</th><th>10 steps</th></tr>
+<tr><td>draws that end in the mug</td><td>44.6%</td><td>100%</td><td>52.1%</td><td>19.0%</td><td>7.6%</td><td>3.0%</td><td>0.04%</td></tr>
+</table>
+
+<p>Read it aloud. Two steps are not enough: 52.1%, worse than the Gaussian. With two steps, the move that commits is the second one, and its guess is made at noise level 0.5, while the point is still half draw.</p>
+
+<p>For any draw between &minus;0.71 and +0.71, that guess is still a blend inside the mug band, and the last move goes all the way to it. The draw +0.5, for example, ends at 0.45.</p>
+
+<p>Four steps put 7.6% in the mug, about a sixth of the Gaussian’s 44.6%. Ten steps leave 4 draws in 10,000. They also carry the draw +0.30 to +0.83, a little nearer the demonstration 0.8.</p>
+
+<p>Figure 8.7 runs seven draws through the same four steps, including one straggler that starts too close to zero.</p>
+
+<figure><svg viewBox="0 0 700 300" width="700" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Seven draws refined in four steps">
+<rect x="44.0" y="105.0" width="506.0" height="90.0" fill="#b04a4a" fill-opacity="0.08"/>
+<text x="98.0" y="117.0" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="start">mug body, −0.6 to +0.6</text>
+<line x1="90" y1="22" x2="90" y2="278" stroke="#eee"/>
+<text x="90.0" y="294.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">draw</text>
+<line x1="205" y1="22" x2="205" y2="278" stroke="#eee"/>
+<text x="205.0" y="294.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">step 1</text>
+<line x1="320" y1="22" x2="320" y2="278" stroke="#eee"/>
+<text x="320.0" y="294.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">step 2</text>
+<line x1="435" y1="22" x2="435" y2="278" stroke="#eee"/>
+<text x="435.0" y="294.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">step 3</text>
+<line x1="550" y1="22" x2="550" y2="278" stroke="#eee"/>
+<text x="550.0" y="294.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">step 4</text>
+<line x1="44" y1="30" x2="44" y2="270" stroke="#666"/>
+<line x1="44" y1="60.0" x2="49" y2="60.0" stroke="#666"/>
+<text x="40.0" y="64.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">+1.2</text>
+<line x1="44" y1="105.0" x2="49" y2="105.0" stroke="#666"/>
+<text x="40.0" y="109.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">+0.6</text>
+<line x1="44" y1="150.0" x2="49" y2="150.0" stroke="#666"/>
+<text x="40.0" y="154.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">0</text>
+<line x1="44" y1="195.0" x2="49" y2="195.0" stroke="#666"/>
+<text x="40.0" y="199.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">−0.6</text>
+<line x1="44" y1="240.0" x2="49" y2="240.0" stroke="#666"/>
+<text x="40.0" y="244.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">−1.2</text>
+<text x="10.0" y="150.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle" transform="rotate(-90 10 150)">point (approach angle)</text>
+<polyline points="90.0,270.0 205.0,240.0 320.0,222.5 435.0,223.0 550.0,229.8" fill="none" stroke="#4878a8" stroke-width="2"/>
+<circle cx="205.0" cy="240.0" r="4" fill="#4878a8"/>
+<circle cx="320.0" cy="222.5" r="4" fill="#4878a8"/>
+<circle cx="435.0" cy="223.0" r="4" fill="#4878a8"/>
+<circle cx="550.0" cy="229.8" r="4" fill="#4878a8"/>
+<circle cx="90.0" cy="270.0" r="4" fill="#b0703a"/>
+<text x="82.0" y="274.0" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="end">−1.60</text>
+<polyline points="90.0,217.5 205.0,200.6 320.0,191.2 435.0,200.5 550.0,223.3" fill="none" stroke="#4878a8" stroke-width="2"/>
+<circle cx="205.0" cy="200.6" r="4" fill="#4878a8"/>
+<circle cx="320.0" cy="191.2" r="4" fill="#4878a8"/>
+<circle cx="435.0" cy="200.5" r="4" fill="#4878a8"/>
+<circle cx="550.0" cy="223.3" r="4" fill="#4878a8"/>
+<circle cx="90.0" cy="217.5" r="4" fill="#b0703a"/>
+<text x="82.0" y="221.5" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="end">−0.90</text>
+<polyline points="90.0,180.0 205.0,172.5 320.0,168.4 435.0,175.9 550.0,216.8" fill="none" stroke="#4878a8" stroke-width="3"/>
+<circle cx="205.0" cy="172.5" r="4" fill="#4878a8"/>
+<circle cx="320.0" cy="168.4" r="4" fill="#4878a8"/>
+<circle cx="435.0" cy="175.9" r="4" fill="#4878a8"/>
+<circle cx="550.0" cy="216.8" r="4" fill="#4878a8"/>
+<circle cx="90.0" cy="180.0" r="4" fill="#b0703a"/>
+<text x="82.0" y="184.0" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="end" font-weight="700">−0.40</text>
+<polyline points="90.0,146.2 205.0,147.2 320.0,147.7 435.0,146.6 550.0,122.7" fill="none" stroke="#b04a4a" stroke-width="2"/>
+<circle cx="205.0" cy="147.2" r="4" fill="#b04a4a"/>
+<circle cx="320.0" cy="147.7" r="4" fill="#b04a4a"/>
+<circle cx="435.0" cy="146.6" r="4" fill="#b04a4a"/>
+<circle cx="550.0" cy="122.7" r="4" fill="#b04a4a"/>
+<circle cx="90.0" cy="146.2" r="4" fill="#b0703a"/>
+<text x="82.0" y="153.2" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="end">+0.05</text>
+<polyline points="90.0,127.5 205.0,133.1 320.0,136.2 435.0,130.2 550.0,84.8" fill="none" stroke="#4a8a5c" stroke-width="3"/>
+<circle cx="205.0" cy="133.1" r="4" fill="#4a8a5c"/>
+<circle cx="320.0" cy="136.2" r="4" fill="#4a8a5c"/>
+<circle cx="435.0" cy="130.2" r="4" fill="#4a8a5c"/>
+<circle cx="550.0" cy="84.8" r="4" fill="#4a8a5c"/>
+<circle cx="90.0" cy="127.5" r="4" fill="#b0703a"/>
+<text x="82.0" y="131.5" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="end" font-weight="700">+0.30</text>
+<polyline points="90.0,82.5 205.0,99.4 320.0,108.8 435.0,99.5 550.0,76.7" fill="none" stroke="#4a8a5c" stroke-width="2"/>
+<circle cx="205.0" cy="99.4" r="4" fill="#4a8a5c"/>
+<circle cx="320.0" cy="108.8" r="4" fill="#4a8a5c"/>
+<circle cx="435.0" cy="99.5" r="4" fill="#4a8a5c"/>
+<circle cx="550.0" cy="76.7" r="4" fill="#4a8a5c"/>
+<circle cx="90.0" cy="82.5" r="4" fill="#b0703a"/>
+<text x="82.0" y="86.5" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="end">+0.90</text>
+<polyline points="90.0,30.0 205.0,60.0 320.0,77.5 435.0,77.0 550.0,70.2" fill="none" stroke="#4a8a5c" stroke-width="2"/>
+<circle cx="205.0" cy="60.0" r="4" fill="#4a8a5c"/>
+<circle cx="320.0" cy="77.5" r="4" fill="#4a8a5c"/>
+<circle cx="435.0" cy="77.0" r="4" fill="#4a8a5c"/>
+<circle cx="550.0" cy="70.2" r="4" fill="#4a8a5c"/>
+<circle cx="90.0" cy="30.0" r="4" fill="#b0703a"/>
+<text x="82.0" y="34.0" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="end">+1.60</text>
+<line x1="90.0" y1="127.5" x2="550.0" y2="150.0" stroke="#b04a4a" stroke-width="1.6" stroke-dasharray="6 4"/>
+<line x1="90.0" y1="180.0" x2="550.0" y2="150.0" stroke="#b04a4a" stroke-width="1.6" stroke-dasharray="6 4"/>
+<circle cx="550.0" cy="150.0" r="5" fill="#b04a4a"/>
+<text x="559.0" y="154.0" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="start">one jump: 0.0</text>
+<text x="559.0" y="126.7" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="start">+0.36, still in the mug</text>
+<text x="96.0" y="161.0" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="start">too close to zero</text>
+<line x1="560" y1="240.0" x2="572" y2="240.0" stroke="#4878a8" stroke-width="2.5"/>
+<line x1="560" y1="225.0" x2="572" y2="225.0" stroke="#4878a8" stroke-width="2.5"/>
+<line x1="560" y1="210.0" x2="572" y2="210.0" stroke="#4878a8" stroke-width="2.5"/>
+<line x1="560" y1="90.0" x2="572" y2="90.0" stroke="#4a8a5c" stroke-width="2.5"/>
+<line x1="560" y1="75.0" x2="572" y2="75.0" stroke="#4a8a5c" stroke-width="2.5"/>
+<line x1="560" y1="60.0" x2="572" y2="60.0" stroke="#4a8a5c" stroke-width="2.5"/>
+<text x="578.0" y="79.0" font-family="Noto Sans" font-size="10" fill="#4a8a5c" text-anchor="start">right swings</text>
+<text x="578.0" y="229.0" font-family="Noto Sans" font-size="10" fill="#4878a8" text-anchor="start">left swings</text>
+</svg><figcaption>Figure 8.7 &mdash; Seven draws refined in four steps by a perfect network. The bold labels are the two worked draws, and the red dashed lines are one big jump from each. Every path first drifts toward the middle, none crosses zero, and the last step fans them out onto the swings. Only the draw +0.05, too close to zero, is still in the mug after four steps.</figcaption></figure>
+
+<p>These numbers are for a perfect network on a toy; a real network adds its own errors. Section 10.4 shows that this move is exactly a flow-matching step.</p>
+
+<p>Why does it work? Four short reasons, each tied to a number above.</p>
+
+<p><strong>Each question is easy.</strong> The guess is a weighted average of the demonstrations that could have been mixed into this point. When the point is all draw, that is every demonstration, so the guess is the plain average. When it is mostly action, it is only one side (99.5% at step 4).</p>
+
+<p>In between, the guess is a blend, like 0.10 at step 2. That is not Section 8.2’s failure: it is the right answer at that noise level, and the machine moves only part of the way toward it. Every question has one right answer, a weighted average, so plain squared error trains the network well. It hurt in Section 8.2 only because the policy acted on its answer before anything told the sides apart.</p>
+
+<p><strong>The draw breaks the tie.</strong> Each move mixes the point with a guess on the same side, so the point never crosses the middle. In this toy a draw above zero always ends above zero, and with enough steps that means a right swing. The network reads the point at every step, so the draw steers the run.</p>
+
+<p><strong>Coarse to fine.</strong> Early guesses are blurry blends, 50% to 67% right; only the last is sharp, 99.5%, and it settles where on the right the swing lands. On a real chunk, the same pattern means early steps settle the big choices and late steps the details.</p>
+
+<p><strong>Coupling comes free.</strong> Run Section 8.3’s two-step chunk through the same machine. Every demonstrated chunk has the same number at both steps, so every guess lies on the diagonal of Figure 8.5. Each move then pulls both numbers toward the same value.</p>
+
+<p>Watch the gap between the two steps of the draw (&minus;0.50, +0.70). Each move shrinks it by the same quarter, third, half and whole:</p>
+
+<pre class="calc">gap between the two steps:   1.20  →  0.90  →  0.60  →  0.30  →  0.00</pre>
+
+<p>The chunk ends at (+0.81, +0.81), one right swing for both steps. It went right because its two numbers averaged +0.10 at the start. And since the last move always closes the gap, no chunk can end up switching sides.</p>
+
+<p>Think of printing versus sculpting. Printing commits once: one press, and the print is whatever the plate held. One jump is a single press, and at pure noise its plate holds the average, 0.0. Sculpting takes many small passes, looking at the block after each one.</p>
+
+<p>The limit: a sculptor works toward one statue they have in mind, while our machine turns different blocks into different statues, and the draw decides which.</p>
+
+<div class="box deeper"><div class="box-title">If you want the why: where the guess column comes from<span class="opt-tag">&middot; optional, safe to skip</span></div>
+<p>Field Guide §10.3.1 has the full version. A point is (1 &minus; noise level) &times; action + noise level &times; draw. For each demonstration, find the draw it would have needed to make this point. Its plausibility is the bell’s height at that draw, and the perfect guess is the plausibility-weighted average of the demonstrations.</p>
+<p>Step 4 above is this rule at work: the demo 0.8 carries 68% of the weight, and the left swings under 1%.</p>
+<p>Diffusion (Chapter 9) mixes so that the squares of the two shares add to 1; Chapter 10 uses exactly this straight-line mix. Section 9.2 shows how a network learns these guesses; Section 10.3 does it for this exact mix.</p>
+</div>
+
+<p class="takeaway">Many small steps, each moving part of the way toward an easy guess, let the noise draw choose the swing; one jump lands on the average.</p>
+
+<h2>8.6 The price: no cheap probability</h2>
+
+<p>Here is what happens to Section 8.1’s three free gifts in a generative policy.</p>
+
+<ul>
+<li><strong>Drawing an action: kept, but dearer.</strong> One draw now costs ten network calls instead of one. &pi;<sub>0.5</sub> (the vision-language-action model of Chapter 11) and LeHome’s policy both refine each chunk in 10 steps.</li>
+<li><strong>Checking how likely an action is: lost.</strong> There is no longer a cheap way to answer it.</li>
+<li><strong>A gradient through the draw: weakened.</strong> It still exists, but it has to flow back through all ten network calls.</li>
+</ul>
+
+<p>First make the check concrete: how likely is the action 1.0, a real right swing, under Section 8.2’s fitted bell? Look at how little it takes.</p>
+
+<pre class="calc">how likely is a = 1.0 under the fitted bell (center 0.0, wobble 1.0132)?
+  distance in wobbles:        1.0 / 1.0132 = 0.987
+  square it, halve, negate:   −0.5 × 0.987 × 0.987 = −0.487
+  wobble penalty:             minus the log of the wobble
+                              = −log(1.0132) = −0.013
+  constant:                   −0.919, the same for every bell
+                              (minus half the log of 2π)
+  log-density:                −0.487 − 0.013 − 0.919 = −1.419
+  density (undo the log):     0.242
+
+how likely is a = 0.0?        0 − 0.013 − 0.919 = −0.932   → density 0.394
+compare:                      0.394 / 0.242 = 1.63</pre>
+
+<p>That is the whole cost of a Gaussian’s answer: a division, a square and two fixed numbers. Now notice what it says. The bell rates the crash at 0.0 as 1.63 times as plausible as a real swing. A cheap answer, from the wrong model.</p>
+
+<p>Now ask the ten-step machine how likely +0.83 was. That is where the draw +0.30 lands after ten steps instead of four (Section 8.5). An answer exists, but it is hidden in how the steps squeezed space.</p>
+
+<p>Picture a thin slice of draws around +0.30. If the machine squeezes that slice to half its width, the same share of samples crowds into half the room, so the density there doubles. To find the density at +0.83, you follow it back through all ten steps and multiply together how much each one stretched or squeezed the slice.</p>
+
+<p>For one number, that is a little bookkeeping. For a 360-number chunk, each stretch is the change in volume of a 360-dimensional neighborhood, at every one of the ten steps.</p>
+
+<p>Recall why PPO needs this probability. Its ratio compares how likely the updated policy is to take each logged action with how likely the old policy was, and it clips that ratio to 0.8 to 1.2 so one batch cannot push the policy far. Both pieces need the probability of one action at one timestep; Section 12.1 works it on the mug.</p>
+
+<p>So the chain breaks: no cheap probability, no ratio, no clip, no PPO. You could pay for the exact probability, but PPO needs it for every action in every batch, on every update, with a gradient. Section 10.5 counts the cost; Section 12.2 shows why PPO cannot pay it.</p>
+
+<p>And Section 8.3’s warning pays off here. Even a perfect probability for the whole chunk gives no probability for its 17th action, while PPO’s ratio is written per timestep. Chapter 12 puts the two worlds side by side.</p>
+
+<p>The good news: the machine is trained with a regression loss, and a regression can be changed without any probability. Two doors stay open.</p>
+
+<p>You can weight each demonstration’s loss by how well it turned out. Chapter 4 (AWR) needs no log-probability, only a weighted regression; Section 12.3 returns to it. Or you can tell the model “this one was good” as an extra input, and ask for good chunks at run time; Section 13.3 does exactly that.</p>
+
+<div class="box lehome"><div class="box-title">In the LeHome solution</div>
+<p>The part of the LeHome winner’s policy that outputs actions (its “action expert”, Section 11.3) is a flow-matching model like Section 8.5’s machine. It refines noise into a 30-action chunk in 10 steps. The winner’s report states the consequence: PPO-style log-probability policy gradients “don’t transfer cleanly to flow-matching VLAs” (vision-language-action models).</p>
+<p>So the policy improves through this section’s two doors. It shows the model good frames more often: frames whose outcome beat the usual (a high advantage) are sampled more. That is AWR’s weighting, done by the data loader instead of the loss. And it feeds the advantage in as an extra input, RECAP-style (Chapter 13).</p>
+</div>
+
+<p class="takeaway">Generative policies keep drawing but cannot cheaply say how likely an action is, so PPO’s ratio is gone; weighting and conditioning the training loss still work.</p>
+
+<div class="box checkpoint"><div class="box-title">Checkpoint</div>
+<ul>
+<li>Explain with the six mug demonstrations why the best single bell centers at 0.0, why that is the exact optimum, and where 44.6% comes from. (Section 8.2)</li>
+<li>Say why a wider wobble, more data or a low loss cannot rescue it, and how to check your own data. (Section 8.2)</li>
+<li>Say why a chunk multiplies the good answers, and why bins chosen step by step switch sides. (Section 8.3)</li>
+<li>Define a generative model as noise in, sample out, and say why one pass trained with squared error lands on the average. (Section 8.4)</li>
+<li>Run the four-step table from the draw +0.30 by hand, and say why each guess is easy and why the draw picks the swing. (Section 8.5)</li>
+<li>Say why a generative policy has no cheap probability for its actions, why that breaks PPO’s ratio, and which two doors stay open. (Section 8.6)</li>
+</ul>
+</div>
+
+<div class="box jargon"><div class="box-title">When you open the papers and the code</div>
+<ul>
+<li>The demonstrator’s distribution is &pi;<sub>&beta;</sub>, the <em>behavior policy</em>; the mean of two modes is <em>off the data manifold</em>.</li>
+<li><em>Mode-covering</em> (imitation, <em>forward KL</em>) versus <em>mode-seeking</em> (SAC, <em>reverse KL</em>): Field Guide §6.4.3.</li>
+<li>&Phi; is the bell-curve table (<code>scipy.stats.norm.cdf</code>). Our recipe is the <em>reparameterization trick</em> (Field Guide §5.5); the draw is the <em>latent</em>.</li>
+<li>A chunk is a<sub>t:t+H</sub>; the &pi;-family’s are 50 actions at 50 Hz (Field Guide §8.3.1). Your SO-101’s <code>predict_action_chunk</code> refuses: “GaussianActorPolicy does not support action chunking.”</li>
+<li>Refinement is counted with k (Diffusion Policy), t (DDPM, flow matching, LeRobot’s code) or &tau; (&pi;<sub>0</sub>): always inside one decision, never the robot’s timestep. This book writes k in Chapter 9 and u from Chapter 10.</li>
+<li>Other families: VAEs (ACT is a conditional VAE), energy-based models (<em>implicit BC</em>) and autoregressive tokens. RT-2 predicts its per-step bins one after another, so coupling comes back; &pi;<sub>0.5</sub> pre-trains on <em>FAST</em> tokens. Several bells make a <em>Gaussian mixture</em>.</li>
+</ul>
+</div>
+
+<p><strong>Go deeper.</strong> Field Guide §8.2 and §8.6 carry the full mug argument and iterative refinement; §8.3, §8.5 and §8.7 carry the chunk arithmetic, the six families and the price. Two papers: <em>Diffusion Policy</em> (Chi et al., 2023), which opens with this exact comparison, and the ACT paper (Zhao et al., 2023), the readable original on action chunks.</p>
+
+<p><strong>Next.</strong> Section 8.5 took the perfect network’s guesses on trust. Chapter 9 trains a real network to make such guesses: add noise to the six demonstrations, and train it to guess the noise.</p>
+
+</section>

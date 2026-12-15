@@ -1,0 +1,82 @@
+<section class="cover">
+  <div class="cover-inner">
+    <svg viewBox="0 0 640 200" width="640" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <marker id="gcovarr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#4878a8"/></marker>
+        <marker id="gcovarrR" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#b04a4a"/></marker>
+      </defs>
+      <!-- noise -->
+      <g fill="#b0703a" opacity="0.85">
+        <circle cx="42" cy="38" r="4"/><circle cx="78" cy="70" r="4"/><circle cx="36" cy="104" r="4"/>
+        <circle cx="92" cy="122" r="4"/><circle cx="58" cy="158" r="4"/><circle cx="100" cy="30" r="4"/>
+        <circle cx="66" cy="182" r="4"/>
+      </g>
+      <!-- flows that split around the mug -->
+      <g stroke="#9db8d2" stroke-width="1.6" fill="none">
+        <path d="M48 38 C 220 20, 400 26, 538 40" marker-end="url(#gcovarr)"/>
+        <path d="M84 70 C 250 60, 410 44, 538 48" marker-end="url(#gcovarr)"/>
+        <path d="M106 30 C 260 18, 420 30, 538 34" marker-end="url(#gcovarr)"/>
+        <path d="M98 122 C 260 140, 410 156, 538 152" marker-end="url(#gcovarr)"/>
+        <path d="M64 158 C 240 170, 410 166, 538 160" marker-end="url(#gcovarr)"/>
+        <path d="M72 182 C 260 182, 420 172, 538 168" marker-end="url(#gcovarr)"/>
+        <path d="M42 104 C 220 96, 400 70, 538 56" marker-end="url(#gcovarr)"/>
+      </g>
+      <!-- the average: straight into the mug -->
+      <path d="M110 100 L 486 100" stroke="#b04a4a" stroke-width="1.6" stroke-dasharray="5 4" fill="none" marker-end="url(#gcovarrR)"/>
+      <text x="300" y="92" font-family="Noto Sans" font-size="11" fill="#b04a4a" text-anchor="middle">the average</text>
+      <!-- mug -->
+      <rect x="498" y="78" width="54" height="46" rx="6" fill="#f3f3f3" stroke="#666" stroke-width="2"/>
+      <path d="M552 88 C 574 88, 574 114, 552 114" fill="none" stroke="#666" stroke-width="2"/>
+      <text x="525" y="105" font-family="Noto Sans" font-size="11" fill="#555" text-anchor="middle">mug</text>
+      <!-- the two clusters -->
+      <g fill="#4878a8"><circle cx="552" cy="34" r="4.5"/><circle cx="552" cy="44" r="4.5"/><circle cx="552" cy="54" r="4.5"/></g>
+      <g fill="#4a8a5c"><circle cx="552" cy="152" r="4.5"/><circle cx="552" cy="162" r="4.5"/><circle cx="552" cy="172" r="4.5"/></g>
+      <text x="566" y="48" font-family="Noto Sans" font-size="11" fill="#4878a8">swing left</text>
+      <text x="566" y="166" font-family="Noto Sans" font-size="11" fill="#4a8a5c">swing right</text>
+      <text x="40" y="14" font-family="Noto Sans" font-size="11" fill="#888">noise</text>
+    </svg>
+    <h1 class="cover-title">Generative Policies,<br>Gently</h1>
+    <p class="cover-subtitle">Part III of <em>Reinforcement Learning for Real Robots</em> &mdash; diffusion, flow matching, vision-language-action models and RECAP &mdash; rewritten with fewer symbols, more pictures, and one small example that runs through every chapter</p>
+    <p class="cover-byline">Gentle edition of Chapters 8&ndash;13 &middot; compiled for Lucas &middot; December 2026</p>
+    <p class="cover-credit">A companion to the full field guide, which stays the reference. Built around the open-sourced LeHome Challenge (ICRA 2026) solution by Ilia Larchenko and the papers it stands on.</p>
+  </div>
+</section>
+
+<section class="toc-page gentle-intro">
+  <h1 class="toc-title">How to read this edition</h1>
+
+  <p>You finished the PPO and SAC chapters and said they were too much math, too dense and hard to read. That was a fair verdict, and it can be measured. Chapter 6 of the full field guide puts a mathematical symbol in front of you about every 25 words. Almost every paragraph also carries a side-road: an alternative choice, a citation, a hyperparameter. No single one is hard. Together they turn every paragraph into a re-read.</p>
+
+  <p>This edition rewrites Part III, the generative-policy arc, so that the ideas arrive before the notation. It does not remove the mathematics you need. It changes the order and the load:</p>
+
+  <ul>
+    <li><strong>One small example runs through all six chapters.</strong> It is a robot arm choosing how to swing around a mug to grasp it. Each method is run on it by hand, with every step shown. Where a number needs a computer (what a perfect network would guess, or a count over thousands of draws), the text says so.</li>
+    <li><strong>Ideas come before notation.</strong> Each idea is told in words, with a picture and the example’s numbers, and only then, if at all, written as an equation.</li>
+    <li><strong>At most three key equations per chapter.</strong> Each one labels its own parts, is followed by a <em>Reading it aloud</em> box, and is run on the example.</li>
+    <li><strong>Derivations are optional.</strong> Where one helps, it sits in a dashed box marked <em>If you want the why</em>. You can skip every one of them and still follow the chapter.</li>
+    <li><strong>Earlier ideas are re-taught where you need them.</strong> A green <em>Quick reminder</em> box re-explains the needed piece of Chapters 1&ndash;7 (a log-probability, PPO&rsquo;s ratio, an advantage) in a few plain sentences. You do not need to have kept the formulas.</li>
+    <li><strong>Every section ends with a one-line takeaway.</strong> Read the takeaways and the checkpoint on a second pass, and you have the chapter.</li>
+  </ul>
+
+  <p>The full field guide&rsquo;s Chapters 8&ndash;13 stay as they are, as the reference. When this edition says <em>Field Guide &sect;9.3</em>, it means the full treatment of the same idea, for when you want it. This edition leaves things out; it does not change the facts. Its worked examples are new: every method is run again on the same small example. Where an example uses a different setting from the full edition (PPO with 10 epochs, your rover&rsquo;s setting, for instance), the chapter says so.</p>
+
+  <p>The boxes keep their jobs from the full edition: <em>In plain words</em> (here called <em>Reading it aloud</em>), <em>Words you will hear</em>, <em>In the LeHome solution</em>, <em>On your rig</em>, <em>Pitfalls</em> and <em>Checkpoint</em>. Two are new: <em>Quick reminder</em> and <em>If you want the why</em>. Each chapter ends with <em>When you open the papers and the code</em>, which translates this book’s words into the notation the papers use and points at the code.</p>
+
+  <p>The rest of the full field guide (Part IV onward) and the papers use the full notation, and the full guide cites Part III by its own section numbers. The appendix, <em>Bridge back to the full edition</em>, maps both: every section, and every word or symbol, from this edition to the full one. Keep it open when you go back to Chapter 14.</p>
+
+</section>
+
+<section class="toc-page toc-break">
+  <h1 class="toc-title">Contents</h1>
+  <ol class="toc">
+    <li class="toc-part">Part III &middot; Generative policies, gently</li>
+    <li><a href="#gch08"><span class="toc-num">8</span> Why one Gaussian is not a policy</a></li>
+    <li><a href="#gch09"><span class="toc-num">9</span> Diffusion policies from zero</a></li>
+    <li><a href="#gch10"><span class="toc-num">10</span> Flow matching</a></li>
+    <li><a href="#gch11"><span class="toc-num">11</span> Vision-language-action models</a></li>
+    <li><a href="#gch12"><span class="toc-num">12</span> PPO versus VLA-RL: the two worlds side by side</a></li>
+    <li><a href="#gch13"><span class="toc-num">13</span> Learning by conditioning: RECAP</a></li>
+    <li class="toc-part">Appendix</li>
+    <li><a href="#gapp"><span class="toc-num">A</span> Bridge back to the full edition</a></li>
+  </ol>
+</section>

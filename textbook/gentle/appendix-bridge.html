@@ -1,0 +1,171 @@
+<section class="chapter" id="gapp">
+<h1>Appendix &mdash; Bridge back to the full edition</h1>
+
+<p>This edition traded symbols for words: it writes the draw \(z\) where papers write \(\varepsilon\), says flow time and the arrow where they say \(t\) and velocity field, says temperature and never \(\beta\), and has no letter at all for a step count. It also numbers its sections its own way. Field Guide Chapters 14 to 18, the papers and the LeRobot code all use the full notation, and the Field Guide cites Part III by its own section numbers. Keep this appendix open when you go back to Chapter 14: the first table turns a Field Guide section number into this edition&rsquo;s, the second turns this edition&rsquo;s words into the symbols and code names you will meet next, and the last section flags three places where the two editions phrase things differently.</p>
+
+<h2>Where each section went</h2>
+
+<p>A dash in the last column means the section moved whole.</p>
+
+<table class="tbl bridge">
+<colgroup><col width="44%"><col width="11%"><col width="45%"></colgroup>
+<thead><tr><th>Field Guide (full edition)</th><th>This edition</th><th>Where the pieces went</th></tr></thead>
+<tbody>
+<tr><th colspan="3">Chapter 8 &mdash; Why one Gaussian is not a policy</th></tr>
+<tr><td>8.1 What your policy has been until now</td><td>8.1</td><td>&mdash;</td></tr>
+<tr><td>8.2 Where it breaks: multimodality</td><td>8.2</td><td>The mug by hand is 8.2.1; two arms (&sect;8.2.4) end 8.2.</td></tr>
+<tr><td>8.3 Action chunks, and why they make this worse</td><td>8.3</td><td>Also holds &sect;8.4.1&rsquo;s repairs: bins, a mixture.</td></tr>
+<tr><td>8.4 What a generative model actually is</td><td>8.4</td><td>Its repairs (&sect;8.4.1) moved into 8.3.</td></tr>
+<tr><td>8.5 The landscape in one page</td><td>8.4</td><td>A three-family table; the rest in the papers box.</td></tr>
+<tr><td>8.6 Why iterative refinement</td><td>8.5</td><td>The one-jump failure (&sect;8.6.1) moved into 8.4.</td></tr>
+<tr><td>8.7 The price you pay</td><td>8.6</td><td>&mdash;</td></tr>
+<tr><th colspan="3">Chapter 9 &mdash; Diffusion policies from zero</th></tr>
+<tr><td>9.1 The idea in one page, no math</td><td>9.1</td><td>&mdash;</td></tr>
+<tr><td>9.2 The forward process, precisely</td><td>9.1</td><td>Four named levels; no linear schedule, no step chain.</td></tr>
+<tr><td>9.3 The reverse process and the training objective</td><td>9.2</td><td>&sect;9.3.1 is not here; &sect;9.3.3 is one sentence.</td></tr>
+<tr><td>9.4.1&ndash;9.4.2 The ancestral loop; worked example</td><td>9.3</td><td>Redone on the mug: the draw +0.30, three calls.</td></tr>
+<tr><td>9.4.3 DDIM: the same network, far fewer steps</td><td>9.4</td><td>&mdash;</td></tr>
+<tr><td>9.4.4 Why the step count is a control-systems problem</td><td>9.4, 9.5</td><td>Mug share by call count in 9.4; latency sum opens 9.5.</td></tr>
+<tr><td>9.5 The score view, in one section</td><td><em>none</em></td><td>One entry in Chapter 9&rsquo;s words box; formula below.</td></tr>
+<tr><td>9.6 From images to actions: Diffusion Policy</td><td>9.5</td><td>Architectures and FiLM: Chapter 9&rsquo;s papers box.</td></tr>
+<tr><td>9.7 Why we do not stop here</td><td>9.6</td><td>&mdash;</td></tr>
+<tr><th colspan="3">Chapter 10 &mdash; Flow matching</th></tr>
+<tr><td>10.1 The same goal, a straighter road</td><td>10.1</td><td>The failing plain steps are redone on the mug.</td></tr>
+<tr><td>10.2&ndash;10.3 Flow time; the interpolant; the CFM loss</td><td>10.2</td><td>The interpolant is &ldquo;the point&rdquo; here (Section 10.4&rsquo;s words box).</td></tr>
+<tr><td>10.3.1 The objection you should be raising</td><td>10.3</td><td>Crossing lines: six lines through one point.</td></tr>
+<tr><td>10.4 Sampling: an ODE and a for-loop</td><td>10.4</td><td>&sect;10.4.1&rsquo;s training step is in 10.2.</td></tr>
+<tr><td>10.5 Diffusion versus flow matching, honestly</td><td>10.4</td><td>Its comparison table and step-count figure.</td></tr>
+<tr><td>10.6 Why log-probability dies here</td><td>10.5</td><td>4 PPO epochs there, 10 here (last section).</td></tr>
+<tr><td>10.7 What survives</td><td>10.6</td><td>&mdash;</td></tr>
+<tr><th colspan="3">Chapter 11 &mdash; Vision-language-action models</th></tr>
+<tr><td>11.1 What a VLA is for</td><td>11.1</td><td>&mdash;</td></tr>
+<tr><td>11.2.1, 11.2.2, 11.2.4 Tokens; attention; output</td><td>11.2</td><td>&mdash;</td></tr>
+<tr><td>11.2.3 KV cache and prefix</td><td>11.3</td><td>In 11.3.2: encode once, step ten times.</td></tr>
+<tr><td>11.3 Bolting actions onto a language model</td><td>11.3</td><td>&mdash;</td></tr>
+<tr><td>11.4 &pi;<sub>0</sub> and &pi;<sub>0.5</sub>, concretely</td><td>11.3, 11.4</td><td>Stages in 11.3.3; subtask words in 11.4.</td></tr>
+<tr><td>11.5 Auxiliary heads</td><td>11.5</td><td>&mdash;</td></tr>
+<tr><td>11.6&ndash;11.7 What this costs; one inference call</td><td>11.6</td><td>The memory bill is one paragraph of 11.6.</td></tr>
+<tr><th colspan="3">Chapter 12 &mdash; PPO versus VLA-RL</th></tr>
+<tr><td>12.1 Why this chapter exists</td><td>opening</td><td>Chapter 12&rsquo;s one-page opening.</td></tr>
+<tr><td>12.2 The two loops, drawn</td><td>12.4</td><td>&mdash;</td></tr>
+<tr><td>12.3 (a)&ndash;(b) The policy class; what the update consumes</td><td>12.1&ndash;12.3</td><td>The ratio on the mug; why a flow cannot answer; weighting.</td></tr>
+<tr><td>12.3 (c)&ndash;(i), 12.3.11 The other components; the table</td><td>12.3, 12.4</td><td>Fence and leash in 12.4; the rest are rows of its table.</td></tr>
+<tr><td>12.3.10 One transition, two updates</td><td>12.1, 12.3</td><td>Redone on the mug swing +0.8.</td></tr>
+<tr><td>12.4&ndash;12.6 What transfers; what does not; when to use which</td><td>12.5</td><td>&mdash;</td></tr>
+<tr><td>12.7 One task, seen through both lenses</td><td>12.5</td><td>Each family&rsquo;s towel-fold failure: two paragraphs and the checkpoint; the step-by-step attempts are not here.</td></tr>
+<tr><th colspan="3">Chapter 13 &mdash; Learning by conditioning: RECAP</th></tr>
+<tr><td>13.1.1&ndash;13.1.3 What we want; AWR&rsquo;s cost; the flip</td><td>13.1</td><td>The same six advantages, pinned on the six swings.</td></tr>
+<tr><td>13.1.4 The objective</td><td>13.2, 13.5</td><td>Counting (13.2); none tag and two-term loss (13.5).</td></tr>
+<tr><td>13.2 Why this works so well for flow policies</td><td>13.3</td><td>&mdash;</td></tr>
+<tr><td>13.3 Where this comes from: &pi;<sup>*</sup><sub>0.6</sub> and RECAP</td><td>13.6</td><td>&mdash;</td></tr>
+<tr><td>13.4.1 Return-conditioned policies</td><td>13.4</td><td>&ldquo;Tag by outcome&rdquo;, the first obvious try.</td></tr>
+<tr><td>13.4.2 AWR versus RECAP</td><td>13.1, 13.6</td><td>LeHome uses both (13.6).</td></tr>
+<tr><td>13.4.3 The guidance connection</td><td>13.5</td><td>&mdash;</td></tr>
+<tr><td>13.5.1 Four steps</td><td>13.4&ndash;13.6</td><td>Cut (13.4), none tag (13.5), collapse test (13.4; on your rig, 13.6).</td></tr>
+<tr><td>13.5.2 A worked example, every step shown</td><td>13.4</td><td>The 30th-percentile cut, &minus;0.05.</td></tr>
+</tbody>
+</table>
+
+<p><strong>Where the Field Guide cites Part III by number.</strong> Chapter 4 cites 8.2.3 (here 8.2). Chapter 5 cites 8.7 (here 8.6). Chapter 7 cites 8.7 (here 8.6), and twice 10.6, the cost of a flow&rsquo;s log-probability: that is this edition&rsquo;s 10.5, not its 10.6. Chapter 16 cites 11.7 for LeHome&rsquo;s 30 Hz (here 11.6), 10.6 (here 10.5) and 8.7 (here 8.6). Appendix B&rsquo;s E6(b) cites &ldquo;Section 11.7&rsquo;s walkthrough&rdquo; (here 11.6).</p>
+
+<h2>Words and symbols</h2>
+
+<p>&ldquo;Ch&nbsp;15&rdquo; is Field Guide Chapter 15; E5&ndash;E7 are Appendix B&rsquo;s experiments; code names are LeRobot&rsquo;s.</p>
+
+<h3>Chapter 8</h3>
+<table class="tbl bridge">
+<colgroup><col width="20%"><col width="26%"><col width="38%"><col width="16%"></colgroup>
+<thead><tr><th>This edition</th><th>Full edition</th><th>Papers and code</th><th>Next needed in</th></tr></thead>
+<tbody>
+<tr><td>the observation \(o\)</td><td>\(o,\ o_t\); \(s\) if fully observed</td><td>keys <span class="mono">observation.images.*</span>, <span class="mono">observation.state</span>; <span class="mono">n_obs_steps</span> (pi0 1, diffusion 2)</td><td>Ch 15&ndash;18; E5&ndash;E6</td></tr>
+<tr><td>an action \(a\): one swing, or a chunk where said</td><td>\(a,\ a_t\)</td><td>LeRobot key <span class="mono">action</span></td><td>everywhere</td></tr>
+<tr><td>the people who recorded the demos</td><td>\(\pi_\beta\), the behavior policy</td><td>the same</td><td>Ch 16</td></tr>
+<tr><td>best guess \(\mu\), wobble \(\sigma\)</td><td>\(a = \mu_\theta(o) + \sigma \odot z\); Ch 6&rsquo;s pre-squash \(\tilde a\)</td><td>papers write \(u\) for the pre-tanh draw; SB3 <span class="mono">log_std</span>; LeRobot <span class="mono">gaussian_actor</span>&rsquo;s <span class="mono">dist.rsample()</span></td><td>Ch 16</td></tr>
+<tr><td>a chunk: 30 steps &times; 12 joints = 360 numbers</td><td>\(a_{t:t+H}\), \(H = 30\), \(d = 12\) (\(d\) is also Ch 5&ndash;7&rsquo;s done flag)</td><td>&pi;<sub>0</sub>: \(H = 50\); Diffusion Policy \(T_p\); LeRobot <span class="mono">chunk_size</span> (pi0, pi05: 50), <span class="mono">horizon</span> (diffusion: 64)</td><td>Ch 15, 17, 18</td></tr>
+<tr><td>run the first 5 of 30, then ask again</td><td>execution length \(n_e\) (Ch 15)</td><td>Diffusion Policy \(T_a\); <span class="mono">n_action_steps</span> (pi05: 50; diffusion: 32); RTC <span class="mono">execution_horizon</span></td><td>Ch 15 &sect;15.2; Ch 18</td></tr>
+<tr><td>the draw \(z\)</td><td>\(z \sim \mathcal{N}(0, I)\)</td><td>\(\varepsilon\) in diffusion papers; \(x_0\) or \(x_1\) in flow papers; LeRobot <span class="mono">sample_noise()</span></td><td>Ch 15</td></tr>
+<tr><td>how likely an action is (its log-probability)</td><td>\(\log \pi_\theta(a \mid o)\)</td><td>log-likelihood; torch <span class="mono">.log_prob()</span>, absent from LeRobot&rsquo;s diffusion, pi0 and pi05</td><td>Ch 7 &sect;7.5; Ch 16</td></tr>
+</tbody>
+</table>
+
+<h3>Chapter 9</h3>
+<table class="tbl bridge">
+<colgroup><col width="20%"><col width="26%"><col width="38%"><col width="16%"></colgroup>
+<thead><tr><th>This edition</th><th>Full edition</th><th>Papers and code</th><th>Next needed in</th></tr></thead>
+<tbody>
+<tr><td>noise level \(k\): 0 clean, 100 pure noise</td><td>\(k\), of \(N_{\mathrm{diff}}\) levels</td><td>DDPM&rsquo;s \(t\); diffusers <span class="mono">timesteps</span>; LeRobot <span class="mono">num_train_timesteps = 100</span></td><td>E5</td></tr>
+<tr><td>signal share, noise share</td><td>\(\sqrt{\bar\alpha_k}\), \(\sqrt{1-\bar\alpha_k}\); \(\bar\alpha_k = \prod_{s \le k} \alpha_s\), \(\alpha_k = 1 - \beta_k\)</td><td><span class="mono">alphas_cumprod</span>, <span class="mono">betas</span>; the cosine schedule is <span class="mono">beta_schedule = “squaredcos_cap_v2”</span></td><td>E5</td></tr>
+<tr><td>the noisy action \(a_k\)</td><td>\(x_k = \sqrt{\bar\alpha_k}\,x_0\) \(+\,\sqrt{1-\bar\alpha_k}\,\varepsilon\) (Ch 9 writes \(x\), \(\varepsilon\))</td><td>\(x_t\); LeRobot <span class="mono">noise_scheduler.add_noise()</span></td><td>E5</td></tr>
+<tr><td>the noise guess \(\hat z\)</td><td>\(\varepsilon_\theta(x_k, k)\)</td><td>epsilon-prediction; <span class="mono">prediction_type = “epsilon”</span></td><td>E5; Ch 15</td></tr>
+<tr><td>the guess \(\hat a\)</td><td>\(\hat x_0\)</td><td>\(x_0\)-prediction; <span class="mono">prediction_type = “sample”</span></td><td>Ch 15</td></tr>
+<tr><td>perfect network; needed draw; plausibility</td><td>a posterior-weighted average (Ch 9); \(v_\theta^\ast\) (&sect;10.3.1)</td><td>the posterior mean of the clean action</td><td>Ch 15 &sect;15.4</td></tr>
+<tr><td>the score function (Ch 9&rsquo;s words box); a bare &ldquo;score&rdquo; here is a critic&rsquo;s number</td><td>\(\nabla_a \log p\), the direction in which density rises fastest; &sect;9.5: \(\nabla \log q = -\varepsilon_\theta / \sqrt{1-\bar\alpha_k}\)</td><td>score model, score-based models; noise model, score model and denoiser name one network</td><td>Ch 15 &sect;15.4.2</td></tr>
+<tr><td>DDPM re-mixes with a fresh draw; DDIM does not, and skips levels</td><td>ancestral sampling, fresh-noise scale \(\sigma_k\); DDIM is \(\eta = 0\)</td><td><span class="mono">noise_scheduler_type</span> &ldquo;DDPM&rdquo; or &ldquo;DDIM&rdquo;; <span class="mono">num_inference_steps</span> (unset: all 100)</td><td>E5</td></tr>
+</tbody>
+</table>
+
+<h3>Chapter 10</h3>
+<table class="tbl bridge">
+<colgroup><col width="20%"><col width="26%"><col width="38%"><col width="16%"></colgroup>
+<thead><tr><th>This edition</th><th>Full edition</th><th>Papers and code</th><th>Next needed in</th></tr></thead>
+<tbody>
+<tr><td>flow time \(u\): 0 draw, 1 action (Ch 8&rsquo;s noise level is \(1 - u\))</td><td>\(u \in [0, 1]\), never the clock \(t\)</td><td>&pi;<sub>0</sub>: \(\tau\), 1 = action, as here; flow papers: \(t\); LeRobot <span class="mono">time</span> is \(1 - u\); training times Beta(1.5, 1) &times; 0.999 + 0.001</td><td>Ch 15 (\(u_{ip}\)); Ch 18 Stage B</td></tr>
+<tr><td>the point \(a^u\)</td><td>interpolant \(a^u = (1-u)\,z + u\,a\)</td><td>\(x_t\); &pi;<sub>0</sub>&rsquo;s \(A_t^\tau\); LeRobot <span class="mono">x_t = time * noise + (1 - time) * actions</span></td><td>Ch 18</td></tr>
+<tr><td>the line&rsquo;s arrow, demo &minus; draw</td><td>CFM target \(a - z\)</td><td>conditional flow matching target; LeRobot <span class="mono">u_t = noise - actions</span> (sign flipped)</td><td>Ch 18</td></tr>
+<tr><td>the arrow \(v_\theta\)</td><td>velocity field \(v_\theta(a^u, u, o)\)</td><td>vector field; LeRobot <span class="mono">v_t</span> from <span class="mono">action_out_proj</span>; <span class="mono">F.mse_loss(u_t, v_t)</span></td><td>Ch 15; Ch 18</td></tr>
+<tr><td>(guess &minus; point) &divide; (flow time left)</td><td>marginal field \(v_\theta^\ast = \mathbb{E}[\,a - z \mid a^u\,]\)</td><td>marginal vector field; Ch 15&rsquo;s inpainting term \(W_j\,(a^{\mathrm{prev}}_j - a^u_j)/(1-u)\)</td><td>Ch 15 &sect;15.3.3</td></tr>
+<tr><td>steps; step = 1 &divide; number of steps</td><td>\(K\) Euler steps: \(a^{u+1/K} = a^u + \tfrac{1}{K}\,v_\theta\)</td><td>NFE; LeRobot <span class="mono">euler_integrate</span>, <span class="mono">dt = -1/num_steps</span>, <span class="mono">num_inference_steps = 10</span></td><td>Ch 15; E5</td></tr>
+<tr><td>stretch; adding up the stretches</td><td>divergence \(\nabla \cdot v_\theta\); change of variables</td><td>instantaneous change of variables; Hutchinson trace estimator</td><td>Ch 7 &sect;7.5; Ch 16</td></tr>
+<tr><td>noise temperature</td><td>\(T_z\) (Ch 15)</td><td>LeHome report: \(\tau\), 0.7&ndash;0.9 per garment type</td><td>Ch 15 &sect;15.5&ndash;15.6</td></tr>
+</tbody>
+</table>
+
+<h3>Chapter 11</h3>
+<table class="tbl bridge">
+<colgroup><col width="20%"><col width="26%"><col width="38%"><col width="16%"></colgroup>
+<thead><tr><th>This edition</th><th>Full edition</th><th>Papers and code</th><th>Next needed in</th></tr></thead>
+<tbody>
+<tr><td>token; attention; match (Section 11.2); \(Q, K, V\); \(d_k\)</td><td>the same, but \(K\) also counts flow steps and \(d\) is the width</td><td>the same; a match is an attention score (logit)</td><td>Ch 17</td></tr>
+<tr><td>prefix, suffix, KV cache, action expert</td><td>the same words</td><td>PaliGemma plus a Gemma-300M expert; <span class="mono">paligemma_variant = “gemma_2b”</span>, <span class="mono">action_expert_variant = “gemma_300m”</span></td><td>Ch 17; E6(b)</td></tr>
+<tr><td>flow time entering the expert</td><td>adaRMS (Ch 13&rsquo;s words box)</td><td>pi05: <span class="mono">adarms_cond</span>; pi0: <span class="mono">action_time_mlp_in</span></td><td><span class="mono">modeling_pi05.py</span></td></tr>
+<tr><td>the 783-token prefix</td><td>the same (&sect;11.7)</td><td>a stock &pi;<sub>0</sub> has no garment or advantage token, and its state is one suffix token; a stock &pi;<sub>0.5</sub> writes its state into the text prompt instead</td><td>E6(b)</td></tr>
+<tr><td>\(L_\text{text} + 10 \times L_\text{flow}\)</td><td>\(\mathcal{L}_{\text{NTP}} + \alpha\,\mathcal{L}_{\text{FM}}\), \(\alpha = 10\)</td><td>&pi;<sub>0.5</sub> paper, \(\alpha = 10\)</td><td>Ch 18</td></tr>
+<tr><td>FAST tokens</td><td>FAST tokenizer: a DCT over time, then compression</td><td>LeRobot <span class="mono">pi0_fast</span>; LeHome&rsquo;s training-only FAST query</td><td>Ch 17</td></tr>
+<tr><td>frame heads: success, completion, garment, keypoints</td><td>linear probes; \(\lambda_{succ}, \lambda_{comp}, \lambda_{gar}, \lambda_{kp}\)</td><td>LeHome weights 0.05, 0.02, 0.02, 0.02, plus checkpoint (0.001) and time-to-completion (0.05) probes</td><td>Ch 14 (\(\Phi = \alpha_c \bar C\)); Ch 17</td></tr>
+<tr><td>keypoint ratio (21 checks)</td><td>\(d^{(i)}\)</td><td>LeHome keypoint head</td><td>Ch 14; Ch 17</td></tr>
+<tr><td>chunk head; its target, outcome &minus; success guess, held fixed</td><td>Q-like head; \(\Delta_{succ} = y - \mathrm{sg}(\hat p_{succ})\)</td><td>LeHome &ldquo;FM query&rdquo;, loss weights <span class="mono">wm_flow</span>; \(\mathrm{sg}\) is <span class="mono">.detach()</span></td><td>Ch 15 &sect;15.5; Ch 17</td></tr>
+<tr><td>usual outcome (the success head&rsquo;s guess)</td><td>\(V(s_t) = \hat p_{succ}(s_t) - R_{acc,t}\); damped \(\alpha V\), \(\alpha = 0.5\)</td><td>LeHome \(P(\text{success} \mid s_t) - R^{\text{cum}}_t\), \(\alpha_s = 0.5\): the &ldquo;damped baseline&rdquo;</td><td>Ch 14 &sect;14.4&ndash;14.5</td></tr>
+</tbody>
+</table>
+
+<h3>Chapters 12 and 13</h3>
+<table class="tbl bridge">
+<colgroup><col width="20%"><col width="26%"><col width="38%"><col width="16%"></colgroup>
+<thead><tr><th>This edition</th><th>Full edition</th><th>Papers and code</th><th>Next needed in</th></tr></thead>
+<tbody>
+<tr><td>the ratio \(\rho\), window 0.8&ndash;1.2; PPO&rsquo;s objective</td><td>\(\rho_t(\theta) = \pi_\theta / \pi_{\theta_{old}}\); clip \(1 \pm \epsilon\); \(L^{\text{CLIP}}\)</td><td>PPO paper \(r_t(\theta)\); importance ratio (or weight); SB3 <span class="mono">clip_range = 0.2</span>, <span class="mono">n_epochs = 10</span></td><td>Ch 17 &sect;17.4.1</td></tr>
+<tr><td>advantage \(A\): outcome &minus; usual outcome</td><td>\(A^\pi\), \(\hat A_t\); GAE with \(\delta_t\), \(\lambda\), \(\gamma\)</td><td>LeHome \(\gamma = 0.999\), \(\lambda = 0.99\)</td><td>Ch 14; Ch 18</td></tr>
+<tr><td>a critic&rsquo;s score (the six demonstrations, scored by a critic)</td><td>advantage estimates \(\hat A_i\): Ch 13&rsquo;s six-chunk toy, same six numbers</td><td>&mdash;</td><td>Ch 13</td></tr>
+<tr><td>weight \(e^{A / \text{temperature}}\); the temperature</td><td>\(w_i = \exp(\hat A_i / \beta)\)</td><td>AWR&rsquo;s \(\beta\); &ldquo;filtered BC&rdquo; as \(\beta \to 0\); LeHome samples \(P(i) \propto e^{\mathrm{clip}(\hat A_i, -2, 2)}\)</td><td>Ch 14; Ch 16; Ch 18</td></tr>
+<tr><td>staleness &times;0.98; a segment advantage</td><td>\(\tilde A_t = w\,\hat A^{\mathrm{GAE}}_t\) \(+\,(1-w)\,\hat A^{\mathrm{grp}}_t + \hat A^{\Phi}_t\)</td><td>LeHome \(A^{\mathrm{seg}}\), \(w = \min(\text{share}, 1)\); GRPO-style</td><td>Ch 14 &sect;14.6</td></tr>
+<tr><td>the tag \(c\): good, not good, none</td><td>\(c \in \{+, -\}\); null \(\varnothing\); \(c_A\) (Ch 15)</td><td>&pi;<sup>*</sup><sub>0.6</sub>: &ldquo;Advantage: positive / negative&rdquo;, indicator \(I_t\); LeHome: a token plus an adaRMS vector</td><td>Ch 15; Ch 18</td></tr>
+<tr><td>counting: \(P(a \mid \text{good})\) \(\propto P(\text{good} \mid a)\,P(a)\)</td><td>\(p(a \mid o, c_A) \propto p(a \mid o)\,p(\text{good} \mid a, o)\)</td><td>Bayes&rsquo; rule; CFG&rsquo;s implicit classifier</td><td>Ch 15 &sect;15.4.2</td></tr>
+<tr><td>the cut: the 30th percentile</td><td>\(\epsilon_A\)</td><td>&pi;<sup>*</sup><sub>0.6</sub>: \(\epsilon_\ell\), per task, over value predictions</td><td>Ch 14</td></tr>
+<tr><td>untagged loss + tagged loss</td><td>\(-\log \pi_\theta(a \mid o)\) \(-\,\eta \log \pi_\theta(a \mid o, c)\)</td><td>&pi;<sup>*</sup><sub>0.6</sub> writes \(\alpha\) for \(\eta\); for a flow, each \(-\log \pi\) is the flow-matching loss</td><td>Ch 15</td></tr>
+<tr><td>&ldquo;none&rdquo; on about 30% of training draws</td><td>condition dropout; gating</td><td>classifier-free training, \(p_{\text{uncond}}\): 10&ndash;20% in image papers; LeHome ramps 0.5 &rarr; 0.1</td><td>Ch 15; E7</td></tr>
+<tr><td>the dial \(g\); \(v_\text{good}\), \(v_\text{none}\)</td><td>\(\tilde v = v_\theta(\ldots, \varnothing)\) \(+\, g\,[\,v_\theta(\ldots, c_A) - v_\theta(\ldots, \varnothing)\,]\)</td><td>&pi;<sup>*</sup><sub>0.6</sub>: \(\beta\), pushing from &ldquo;negative&rdquo;; LeHome: \(\alpha\), 7&ndash;9; Ho and Salimans: \(w = g - 1\); diffusers <span class="mono">guidance_scale</span>; not RTC&rsquo;s <span class="mono">max_guidance_weight</span></td><td>Ch 15 &sect;15.4; Ch 18</td></tr>
+</tbody>
+</table>
+
+<h2>Three places the editions phrase things differently</h2>
+
+<p><strong>PPO&rsquo;s epochs.</strong> This edition runs PPO with 10 epochs, SB3&rsquo;s default and your rover&rsquo;s setting. Field Guide &sect;10.6.1 uses 4, so its bill is 5 &times; 3,600 = 18,000 passes per chunk where Section 10.5&rsquo;s is 11 &times; 3,600 = 39,600. Field Guide Chapter 12&rsquo;s loop figure also says four epochs, though its code sketch loops ten times. The verdict is the same at either setting: tens of thousands of passes per chunk, where a Gaussian needs one formula per log-probability.</p>
+
+<p><strong>Why the dial is justified.</strong> The <em>score</em> of a density \(p\) at an action \(a\) is \(\nabla_a \log p\): the direction in which \(p\) rises fastest, with a length that says how steeply. Field Guide &sect;15.4.2 says the dial&rsquo;s tilt is proved for diffusion models, which estimate a score, and that for flow matching &ldquo;the derivation is not redone&rdquo;. Section 13.5 of this edition states more, and it holds. On this book&rsquo;s straight line, the arrow at flow time \(u\) is a fixed mix of the point and the score of the points&rsquo; density \(p_u\):</p>
+
+\[ v(a^u, u) \;=\; \frac{a^u}{u} \;+\; \frac{1-u}{u}\,\nabla_a \log p_u(a^u) \]
+
+<p>Neither weight depends on the tag. So mixing arrows with the dial mixes scores with the same dial, and at every flow time the guided arrow is exactly the arrow of the reshaped mix \(p_u(\text{point}) \times p_u(\text{good} \mid \text{point})^{g}\), for this flow and for diffusion alike. What neither family gets exactly is the end point. The reshaping is judged on blurry points and shifts as they sharpen, so after the full flow the samples land close to the reshaped shares, not on them (Section 13.5&rsquo;s table).</p>
+
+<p><strong>LeRobot&rsquo;s flow time runs backwards.</strong> In LeRobot&rsquo;s pi0, pi05 and SmolVLA, time 1 is the noise and time 0 the action: training mixes <span class="mono">x_t = time * noise + (1 - time) * actions</span> (<span class="mono">pi0/modeling_pi0.py</span>, line 595), so LeRobot&rsquo;s <span class="mono">time</span> is this book&rsquo;s \(1 - u\). The target <span class="mono">u_t = noise - actions</span> is the line&rsquo;s arrow with its sign flipped, and so is the network&rsquo;s <span class="mono">v_t</span>. The shared sampler in <span class="mono">common/flow_matching.py</span> walks &ldquo;from t=1 (noise) to t=0 (actions)&rdquo; with <span class="mono">dt = -1.0 / num_steps</span>. The &pi;<sub>0</sub> paper runs \(\tau\) from noise at 0 to the action at 1, as this book does; the reversal is the openpi code convention that LeRobot copied. Read the mixing line before you trust a sign.</p>
+</section>

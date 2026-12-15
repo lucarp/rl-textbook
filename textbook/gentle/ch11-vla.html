@@ -1,0 +1,914 @@
+<section class="chapter" id="gch11">
+<h1>Chapter 11 &mdash; Vision-language-action models</h1>
+
+<h2>The chapter in one page</h2>
+
+<p>This chapter has less math than the last two and more new machinery: tokens, attention, a cache, an action expert and small prediction heads. Each comes with a small example you can check by hand.</p>
+
+<ul>
+<li><strong>The problem.</strong> A flow policy trained only on your demonstrations breaks on a new shirt or a new word.</li>
+<li><strong>The idea.</strong> Start from a vision-language model trained on web images and text, and attach Chapter 10’s flow policy as a small “action expert”.</li>
+<li><strong>How it works.</strong> Images, words and joint angles all become tokens, and tokens share information by attention.</li>
+<li><strong>What makes it fast.</strong> The images are processed once per decision and cached; the expert runs its ten flow steps against that cache.</li>
+<li><strong>What words do.</strong> A word in the input picks which mode the flow lands in.</li>
+<li><strong>A free extra.</strong> The same network can predict how the episode is going: a value estimate almost for nothing.</li>
+<li><strong>The cost.</strong> About 3.3 billion weights: 6.6 GB to run and about 53 GB to train fully. You will fine-tune one, not train one.</li>
+</ul>
+
+<figure><svg viewBox="0 0 700 300" width="700" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<marker id="g11f1arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#666"/></marker>
+<marker id="g11f1arrG" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#4a8a5c"/></marker>
+<marker id="g11f1arrO" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#b0703a"/></marker>
+</defs>
+<text x="10" y="16" font-family="Noto Sans" font-size="10" fill="#666">Section 11.6 follows one call through all of this.</text>
+<rect x="10" y="44" width="112" height="28" rx="6" fill="#eaf1f8" stroke="#4878a8"/><text x="66" y="62" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333">3 cameras</text>
+<rect x="10" y="84" width="112" height="28" rx="6" fill="#eaf1f8" stroke="#4878a8"/><text x="66" y="102" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333">words (optional)</text>
+<rect x="10" y="124" width="112" height="28" rx="6" fill="#eaf1f8" stroke="#4878a8"/><text x="66" y="142" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333">12 joint angles</text>
+<line x1="122" y1="58" x2="166" y2="58" stroke="#666" stroke-width="1.2" marker-end="url(#g11f1arr)"/>
+<line x1="122" y1="98" x2="166" y2="98" stroke="#666" stroke-width="1.2" marker-end="url(#g11f1arr)"/>
+<line x1="122" y1="138" x2="166" y2="138" stroke="#666" stroke-width="1.2" marker-end="url(#g11f1arr)"/>
+<rect x="170" y="34" width="190" height="128" rx="6" fill="#eaf1f8" stroke="#4878a8" stroke-width="1.5"/>
+<rect x="178" y="40" width="34" height="16" rx="6" fill="#fff" stroke="#333"/><text x="195" y="52" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">11.1</text>
+<rect x="218" y="40" width="34" height="16" rx="6" fill="#fff" stroke="#333"/><text x="235" y="52" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">11.2</text>
+<text x="265" y="88" text-anchor="middle" font-family="Noto Sans" font-size="12" font-weight="bold" fill="#333">VLM backbone, ~3B</text>
+<text x="265" y="108" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333">knows what things are</text>
+<text x="265" y="128" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#666">tokens + attention</text>
+<line x1="360" y1="110" x2="426" y2="110" stroke="#666" stroke-width="1.2" marker-end="url(#g11f1arr)"/>
+<text x="393" y="102" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#666">cached once</text>
+<rect x="376" y="116" width="34" height="16" rx="6" fill="#fff" stroke="#333"/><text x="393" y="128" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">11.3</text>
+<rect x="430" y="82" width="176" height="60" rx="6" fill="#f8efe8" stroke="#b0703a" stroke-width="1.5"/>
+<text x="518" y="106" text-anchor="middle" font-family="Noto Sans" font-size="11" font-weight="bold" fill="#333">action expert, ~300M</text>
+<text x="518" y="126" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333">Ch. 10 flow, 10 steps</text>
+<text x="636" y="108" font-family="Noto Sans" font-size="10" fill="#b0703a">noise</text>
+<line x1="634" y1="112" x2="610" y2="112" stroke="#b0703a" stroke-width="1.2" marker-end="url(#g11f1arrO)"/>
+<line x1="518" y1="142" x2="518" y2="168" stroke="#666" stroke-width="1.2" marker-end="url(#g11f1arr)"/>
+<rect x="438" y="170" width="160" height="30" rx="6" fill="#ecf5ee" stroke="#4a8a5c"/>
+<text x="518" y="189" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333">chunk: 30 × 12 numbers</text>
+<rect x="392" y="8" width="290" height="26" rx="6" fill="none" stroke="#4878a8" stroke-dasharray="4 3"/>
+<text x="537" y="25" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">subtask: “pick up the mug”</text>
+<path d="M 330 34 C 330 14, 360 21, 388 21" fill="none" stroke="#666" stroke-width="1.2" marker-end="url(#g11f1arr)"/>
+<line x1="518" y1="34" x2="518" y2="80" stroke="#666" stroke-width="1.2" marker-end="url(#g11f1arr)"/>
+<rect x="526" y="46" width="34" height="16" rx="6" fill="#fff" stroke="#333"/><text x="543" y="58" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">11.4</text>
+<text x="566" y="58" font-family="Noto Sans" font-size="10" fill="#666">words pick the mode</text>
+<rect x="120" y="212" width="560" height="80" rx="6" fill="none" stroke="#666" stroke-dasharray="5 4"/>
+<line x1="265" y1="162" x2="175" y2="219" stroke="#4a8a5c" stroke-width="1.2" marker-end="url(#g11f1arrG)"/>
+<line x1="265" y1="162" x2="273" y2="219" stroke="#4a8a5c" stroke-width="1.2" marker-end="url(#g11f1arrG)"/>
+<line x1="265" y1="162" x2="371" y2="219" stroke="#4a8a5c" stroke-width="1.2" marker-end="url(#g11f1arrG)"/>
+<line x1="265" y1="162" x2="469" y2="219" stroke="#4a8a5c" stroke-width="1.2" marker-end="url(#g11f1arrG)"/>
+<rect x="130" y="222" width="90" height="28" rx="6" fill="#ecf5ee" stroke="#4a8a5c"/><text x="175" y="240" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333">success</text>
+<rect x="228" y="222" width="90" height="28" rx="6" fill="#ecf5ee" stroke="#4a8a5c"/><text x="273" y="240" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333">completion</text>
+<rect x="326" y="222" width="90" height="28" rx="6" fill="#ecf5ee" stroke="#4a8a5c"/><text x="371" y="240" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333">garment</text>
+<rect x="424" y="222" width="90" height="28" rx="6" fill="#ecf5ee" stroke="#4a8a5c"/><text x="469" y="240" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333">keypoints</text>
+<rect x="540" y="222" width="130" height="28" rx="6" fill="#f8efe8" stroke="#b0703a"/><text x="605" y="240" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333">chunk scorer</text>
+<path d="M 606 130 C 660 150, 668 200, 630 219" fill="none" stroke="#b0703a" stroke-width="1.2" marker-end="url(#g11f1arrO)"/>
+<rect x="128" y="262" width="34" height="16" rx="6" fill="#fff" stroke="#333"/><text x="145" y="274" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">11.5</text>
+<text x="420" y="282" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#666">LeHome’s addition, not part of π<tspan dy="3">0.5</tspan><tspan dy="-3">: heads that predict how the episode is going</tspan></text>
+</svg><figcaption>Figure 11.1 &mdash; The whole chapter on one page. Inputs become tokens for a web-trained backbone (Sections 11.1&ndash;11.2), cached so Chapter 10’s flow can run as a small expert (Section 11.3); words steer the mode (Section 11.4); the dashed heads predict how the episode is going (Section 11.5). In the architecture figures (11.1, 11.4 and 11.6&ndash;11.8), blue marks the backbone, orange the action expert, and green what comes out.</figcaption></figure>
+
+<p class="symbols">Symbols in this chapter. New: \(Q\), \(K\), \(V\), the query, key and value tables of attention; \(d_k\), the width of one key (here the k stands for key, not Chapter 9’s noise level); \(L_\text{text}\), \(L_\text{flow}\), \(L_\text{post}\) and the other \(L\)’s of Section 11.5, losses named by their job. Reused: \(a^u\), the point at flow time \(u\); \(v_\theta\), Chapter 10’s arrow; \(o\), what the cameras see; all three only in Section 11.4’s one flow display. Everything else is in words.</p>
+
+<p class="takeaway">A VLA is a web-trained model that knows what things are, plus Chapter 10’s flow policy that knows how to move, wired so the expensive part runs once per decision.</p>
+
+<h2>11.1 What a VLA is for</h2>
+
+<p>You want a robot that folds a shirt it has never seen, in a room it has never seen, when told in words nobody used in training: new objects, new scenes and new phrasings.</p>
+
+<p>Your rover instinct says: more demonstrations and a bigger network. So take Chapter 10’s flow policy, start its camera encoder from scratch, and train it on 500 episodes of folding gray t-shirts.</p>
+
+<p>Now put a red striped polo on the table. The encoder only learned what separates one gray shirt from another: shading, the collar’s shadow, sleeve edges. The stripes are new edge patterns, so its features land somewhere arbitrary, and the arm reaches for a stripe as if it were a sleeve edge.</p>
+
+<p>Words fail the same way. Ask for “the sock, not the shirt”, and “sock” means nothing, because no training episode contained it. A bigger network cannot fix this: the information is not in your data.</p>
+
+<p>This failure has been measured. The makers of &pi;<sub>0.5</sub>, a robot model you will meet again below, trained it on more and more homes, then tested it on instructions about unseen objects. With 3 training locations it succeeded about 20% of the time; with 104, about 60%. Your 500 episodes live at the small end.</p>
+
+<p>The fix is to start from a model that has already seen the world. A <strong>vision-language model (VLM)</strong> is a network pre-trained on web images paired with text, by captioning them, answering questions about them, and finding named objects in them.</p>
+
+<p>Attach a part that produces actions, train it on robot data, and keep the web data in the training mix. The result is a <strong>vision-language-action model (VLA)</strong>.</p>
+
+<p>Why does this help? Captioning forced the VLM’s features to put “striped polo” close to “gray t-shirt” and far from “mug”. Those features exist before your first teleoperated episode, so your robot data only has to learn the last step: from features to motor commands.</p>
+
+<p>Be careful not to over-claim: the VLM supplies meaning, not motor skill. On the mug, it knows what a mug is, where it sits, and which side is “left”. Nothing on the internet says that the correct approach angle is −1.0. The VLM shrinks how <em>narrow</em> your robot data may be, not how much of it you need.</p>
+
+<p><strong>An analogy, and its limit.</strong> A VLM is a new hire with a degree in reading the world and no hours on the shop floor. It knows what a sock, a collar and “left” are, and it has never held a gripper. The limit: a person does not forget what a sock is after a month of folding shirts, but a network does.</p>
+
+<p>Why would a network forget? Suppose you fine-tune on folding data alone. Every gradient step pulls every weight toward the folding loss. The features that tell “sock” from “spatula” do nothing for that loss, so nothing protects them, and they drift away.</p>
+
+<p>The nasty part is that you would not notice: folding still works. The damage shows only when you test something new.</p>
+
+<p>The fix is <strong>co-training</strong>: every training batch mixes robot examples and web examples. Now a step that helps folding a little but wrecks captioning shows up in the loss.</p>
+
+<p>A language model learns to predict the next word of web text. Its loss is minus the log of the probability it gave the word that actually came next. Probability 0.6 costs −ln 0.6 = 0.51. Probability 0.99 costs only 0.01, so training pushes up the probability of the right word.</p>
+
+<div class="box reminder"><div class="box-title">Quick reminder: the log-probability (Chapters 2&ndash;3)</div>
+<p>In PPO you computed the log-probability of the action you took. The word loss is that same quantity for the word that came next, with the sign flipped: likely word, small loss.</p></div>
+
+<p>Now say the step would drop the probability of “mug” in a web caption from 0.6 to 0.2. The caption’s loss jumps from 0.51 to 1.61. The summed loss rises, so gradient descent does not take that step. Steps that help folding while barely touching captioning still go through.</p>
+
+<p>&pi;<sub>0.5</sub> shows how far this goes. Its household robot data, about 400 hours from about 100 homes, is only 2.4% of the examples in its first training phase. The rest is other robots, lab data, labeled subtasks and web data. Yet it cleans kitchens and bedrooms in homes it never saw.</p>
+
+<p class="takeaway">The VLM brings what things are, your robot data brings how to move, and web data stays in every batch so the first is not erased by the second.</p>
+
+<h2>11.2 Everything becomes tokens, and tokens talk by attention</h2>
+
+<p>Start from what you already run. Your rover’s PPO policy and your SO-101’s SAC actor share one shape: a fixed-length list in, an MLP, a fixed-length list out.</p>
+
+<p>That shape cannot take a sentence of any length, or let words and pixels interact before the last layer. Nor can it inherit the web’s knowledge, which lives in a different kind of network: the <strong>transformer</strong>, which works on tokens.</p>
+
+<p>A <strong>token</strong> is one list of numbers of a fixed length. Everything the robot sees gets cut into tokens:</p>
+
+<ul>
+<li><strong>An image.</strong> Cut a 224 × 224 camera frame into patches of 14 × 14 pixels: 16 rows of 16 patches, 256 tokens per camera.</li>
+<li><strong>Words.</strong> Roughly one token per common word. Rare words are split into pieces.</li>
+<li><strong>Joint angles.</strong> LeHome sorts each of the 12 joint angles into one of 256 levels, one token per angle.</li>
+</ul>
+
+<p>A word piece or a joint level is one row of a learned lookup table; an image patch gets its list from the vision encoder. Once everything is a list of the same length, one network can process all of it together (Figure 11.2).</p>
+
+<p>Now the hard part. The action must gather what it needs from hundreds of tokens. Picture one extra token that will become the action: the <em>action token</em>. Most of the image is empty table, and one word, “left”, matters more than all of it.</p>
+
+<p>The obvious way to gather is a plain average: give every token the same weight. Take the smallest case: one camera, no joint tokens, and the one-word instruction “left”. The action token then averages over 258 tokens: 256 patches, the word, and itself.</p>
+
+<p>So “left” gets 1/258 of the say, about 0.4%, and less still with a full sentence and the joints. The instruction drowns.</p>
+
+<figure><svg viewBox="0 0 700 266" width="700" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="g11f2arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#666"/></marker></defs>
+<rect x="20" y="24" width="128" height="128" fill="#eaf1f8" stroke="#4878a8"/>
+<g stroke="#4878a8" stroke-width="0.4" opacity="0.5">
+<line x1="28" y1="24" x2="28" y2="152"/><line x1="36" y1="24" x2="36" y2="152"/><line x1="44" y1="24" x2="44" y2="152"/><line x1="52" y1="24" x2="52" y2="152"/><line x1="60" y1="24" x2="60" y2="152"/><line x1="68" y1="24" x2="68" y2="152"/><line x1="76" y1="24" x2="76" y2="152"/><line x1="84" y1="24" x2="84" y2="152"/><line x1="92" y1="24" x2="92" y2="152"/><line x1="100" y1="24" x2="100" y2="152"/><line x1="108" y1="24" x2="108" y2="152"/><line x1="116" y1="24" x2="116" y2="152"/><line x1="124" y1="24" x2="124" y2="152"/><line x1="132" y1="24" x2="132" y2="152"/><line x1="140" y1="24" x2="140" y2="152"/>
+<line x1="20" y1="32" x2="148" y2="32"/><line x1="20" y1="40" x2="148" y2="40"/><line x1="20" y1="48" x2="148" y2="48"/><line x1="20" y1="56" x2="148" y2="56"/><line x1="20" y1="64" x2="148" y2="64"/><line x1="20" y1="72" x2="148" y2="72"/><line x1="20" y1="80" x2="148" y2="80"/><line x1="20" y1="88" x2="148" y2="88"/><line x1="20" y1="96" x2="148" y2="96"/><line x1="20" y1="104" x2="148" y2="104"/><line x1="20" y1="112" x2="148" y2="112"/><line x1="20" y1="120" x2="148" y2="120"/><line x1="20" y1="128" x2="148" y2="128"/><line x1="20" y1="136" x2="148" y2="136"/><line x1="20" y1="144" x2="148" y2="144"/>
+</g>
+<rect x="68" y="70" width="28" height="34" rx="4" fill="#f8efe8" stroke="#b0703a"/>
+<path d="M 96 78 C 108 78, 108 96, 96 96" fill="none" stroke="#b0703a" stroke-width="2"/>
+<text x="88" y="172" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">one camera, 224 × 224 pixels</text>
+<text x="88" y="188" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">→ 16 × 16 = 256 patches</text>
+<text x="330" y="48" text-anchor="middle" font-family="Noto Sans" font-size="12" fill="#333">go around the left of the mug</text>
+<rect x="184" y="62" width="28" height="24" rx="4" fill="#eaf1f8" stroke="#4878a8"/><text x="198" y="78" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">go</text>
+<rect x="216" y="62" width="60" height="24" rx="4" fill="#eaf1f8" stroke="#4878a8"/><text x="246" y="78" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">around</text>
+<rect x="280" y="62" width="36" height="24" rx="4" fill="#eaf1f8" stroke="#4878a8"/><text x="298" y="78" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">the</text>
+<rect x="320" y="62" width="44" height="24" rx="4" fill="#eaf1f8" stroke="#4878a8" stroke-width="2"/><text x="342" y="78" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">left</text>
+<rect x="368" y="62" width="28" height="24" rx="4" fill="#eaf1f8" stroke="#4878a8"/><text x="382" y="78" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">of</text>
+<rect x="400" y="62" width="36" height="24" rx="4" fill="#eaf1f8" stroke="#4878a8"/><text x="418" y="78" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">the</text>
+<rect x="440" y="62" width="36" height="24" rx="4" fill="#eaf1f8" stroke="#4878a8"/><text x="458" y="78" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">mug</text>
+<text x="330" y="110" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333">about one token per common word</text>
+<text x="330" y="126" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#666">(rare words split into pieces)</text>
+<text x="600" y="48" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333">12 joint angles</text>
+<rect x="528" y="62" width="10" height="24" fill="#ecf5ee" stroke="#4a8a5c"/><rect x="540" y="62" width="10" height="24" fill="#ecf5ee" stroke="#4a8a5c"/><rect x="552" y="62" width="10" height="24" fill="#ecf5ee" stroke="#4a8a5c"/><rect x="564" y="62" width="10" height="24" fill="#ecf5ee" stroke="#4a8a5c"/><rect x="576" y="62" width="10" height="24" fill="#ecf5ee" stroke="#4a8a5c"/><rect x="588" y="62" width="10" height="24" fill="#ecf5ee" stroke="#4a8a5c"/><rect x="600" y="62" width="10" height="24" fill="#ecf5ee" stroke="#4a8a5c"/><rect x="612" y="62" width="10" height="24" fill="#ecf5ee" stroke="#4a8a5c"/><rect x="624" y="62" width="10" height="24" fill="#ecf5ee" stroke="#4a8a5c"/><rect x="636" y="62" width="10" height="24" fill="#ecf5ee" stroke="#4a8a5c"/><rect x="648" y="62" width="10" height="24" fill="#ecf5ee" stroke="#4a8a5c"/><rect x="660" y="62" width="10" height="24" fill="#ecf5ee" stroke="#4a8a5c"/>
+<text x="600" y="110" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">each sorted into 1 of 256 levels</text>
+<text x="600" y="126" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#666">→ 12 state tokens</text>
+<line x1="88" y1="196" x2="88" y2="214" stroke="#666" stroke-width="1.2" marker-end="url(#g11f2arr)"/>
+<line x1="330" y1="134" x2="330" y2="214" stroke="#666" stroke-width="1.2" marker-end="url(#g11f2arr)"/>
+<line x1="600" y1="134" x2="600" y2="214" stroke="#666" stroke-width="1.2" marker-end="url(#g11f2arr)"/>
+<rect x="20" y="218" width="420" height="22" fill="#eaf1f8" stroke="#4878a8"/><text x="230" y="233" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">256 image tokens (per camera)</text>
+<rect x="440" y="218" width="100" height="22" fill="#eaf1f8" stroke="#4878a8"/><text x="490" y="233" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">7 word tokens</text>
+<rect x="540" y="218" width="140" height="22" fill="#ecf5ee" stroke="#4a8a5c"/><text x="610" y="233" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">12 state tokens</text>
+<text x="350" y="258" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333">one sequence; every token is a list of the same length (2,048 numbers in π<tspan dy="3" font-size="9">0</tspan><tspan dy="-3"> and π</tspan><tspan dy="3" font-size="9">0.5</tspan><tspan dy="-3">)</tspan></text>
+</svg><figcaption>Figure 11.2 &mdash; Everything becomes tokens: 256 per camera frame, a handful per instruction, one per joint angle. Because all are lists of the same length, one network processes them together, so a word can reach the pixels.</figcaption></figure>
+
+
+
+<p>The mug toy cannot show the fix: it is one number with no sequence, so there is nothing to attend over. Here is a three-token scene built around the mug instead.</p>
+
+<p>The action token looks at three tokens: a patch showing the mug, a patch of empty table, and the word “left”. Each carries two short lists. Its <strong>key</strong> advertises what it is about. Its <strong>value</strong> is what it hands over if chosen.</p>
+
+<p>In this toy every list has two numbers, the first about “obstacle” and the second about “direction”. The mug patch hands over (1, 0): obstacle here. The word hands over (0, −1): direction −1, the mug toy’s sign for left. The table hands over (0, 0), nothing.</p>
+
+<p>The action token carries a <strong>query</strong>: what it is looking for. Its query is (1, 2): it cares a little about obstacles and a lot about direction.</p>
+
+<p>Attention then takes three moves. First, measure how well each token matches the query: multiply its key by the query entry by entry, and add. The match is big when the key is big where the query cares. The query cares most about direction, and only the word’s key is about direction, so the word matches best: 1×0 + 2×2 = 4.</p>
+
+<p>Second, divide each match by the square root of the key’s width, here √2, about 1.41. In the toy this changes little; the box after the equation says why real models need it. Third, raise e to each result and divide by the total, so the weights add to 1; this move is called <strong>softmax</strong>.</p>
+
+<table class="tbl">
+<thead><tr><th>token</th><th>key</th><th>value</th><th>match = query · key</th><th>÷ 1.414</th><th>e<sup>(that)</sup></th><th>weight</th></tr></thead>
+<tbody>
+<tr><td>mug patch</td><td>(2, 0)</td><td>(1, 0)</td><td>1×2 + 2×0 = 2</td><td>1.414</td><td>4.113</td><td>4.113 ÷ 22.032 = 0.187</td></tr>
+<tr><td>table patch</td><td>(0, 0)</td><td>(0, 0)</td><td>1×0 + 2×0 = 0</td><td>0.000</td><td>1.000</td><td>1.000 ÷ 22.032 = 0.045</td></tr>
+<tr><td>word “left”</td><td>(0, 2)</td><td>(0, −1)</td><td>1×0 + 2×2 = 4</td><td>2.828</td><td>16.919</td><td>16.919 ÷ 22.032 = 0.768</td></tr>
+<tr><td colspan="5">total of the e column</td><td>22.032</td><td>check: 1.000</td></tr>
+</tbody>
+</table>
+
+<p>The output mixes the three values with those weights. Look at how much of it comes from the word.</p>
+
+<pre class="calc">output = 0.187 × (1, 0) + 0.045 × (0, 0) + 0.768 × (0, −1)
+       = (0.187, 0)     + (0, 0)          + (0, −0.768)
+       = (0.187, −0.768)       "lean left a lot, mind the obstacle a little"
+
+plain average, for comparison:
+       = 0.333 × (1, 0) + 0.333 × (0, 0) + 0.333 × (0, −1) = (0.333, −0.333)</pre>
+
+<p>The word “left” gets 0.77 of the say, against 0.33 under the plain average: 2.3 times louder. In a real image the plain average would give it 0.4%, so the gap is far larger (Figure 11.3).</p>
+
+<figure><svg viewBox="0 0 700 280" width="700" xmlns="http://www.w3.org/2000/svg">
+<text x="180.0" y="22.0" text-anchor="middle" font-family="Noto Sans" font-size="12" fill="#333" font-weight="bold">attention (the action token asks)</text>
+<rect x="60" y="172.6" width="60" height="37.4" fill="#eaf1f8" stroke="#4878a8"/>
+<text x="90.0" y="166.6" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333">0.187</text>
+<text x="90.0" y="228.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">mug patch</text>
+<rect x="150" y="201.0" width="60" height="9.0" fill="#eaf1f8" stroke="#4878a8"/>
+<text x="180.0" y="195.0" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333">0.045</text>
+<text x="180.0" y="228.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">table patch</text>
+<rect x="240" y="56.4" width="60" height="153.6" fill="#eaf1f8" stroke="#4878a8" stroke-width="2"/>
+<text x="270.0" y="50.4" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333">0.768</text>
+<text x="270.0" y="228.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">word “left”</text>
+<line x1="50" y1="210" x2="310" y2="210" stroke="#666" stroke-width="1"/>
+<text x="180.0" y="252.0" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333">output (0.187, −0.768):</text>
+<text x="180.0" y="268.0" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333">lean left a lot, mind the obstacle a little</text>
+<line x1="350" y1="10" x2="350" y2="272" stroke="#ccc" stroke-width="1" stroke-dasharray="5 4"/>
+<text x="520.0" y="22.0" text-anchor="middle" font-family="Noto Sans" font-size="12" fill="#333" font-weight="bold">plain average (the wrong try)</text>
+<rect x="400" y="143.3" width="60" height="66.7" fill="#9db8d2" fill-opacity="0.35" stroke="#9db8d2"/>
+<text x="430.0" y="137.3" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333">0.333</text>
+<text x="430.0" y="228.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">mug patch</text>
+<rect x="490" y="143.3" width="60" height="66.7" fill="#9db8d2" fill-opacity="0.35" stroke="#9db8d2"/>
+<text x="520.0" y="137.3" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333">0.333</text>
+<text x="520.0" y="228.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">table patch</text>
+<rect x="580" y="143.3" width="60" height="66.7" fill="#9db8d2" fill-opacity="0.35" stroke="#9db8d2"/>
+<text x="610.0" y="137.3" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333">0.333</text>
+<text x="610.0" y="228.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">word “left”</text>
+<line x1="390" y1="210" x2="650" y2="210" stroke="#666" stroke-width="1"/>
+<text x="520.0" y="252.0" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#b04a4a">output (0.333, −0.333):</text>
+<text x="520.0" y="268.0" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#b04a4a">the word is drowned</text>
+</svg><figcaption>Figure 11.3 &mdash; Three tokens, two ways to mix them. Attention (left) lets the word “left” outweigh both patches; the plain average (right) gives every token a third, so the instruction counts no more than empty table.</figcaption></figure>
+
+<p>Where do the query, key and value come from? Each is a learned linear map of the token’s own list of numbers. Training decides what each token asks for and advertises; nobody types them in.</p>
+
+<p>The real model does the same table for every token at once. Stack the queries as the rows of a table \(Q\), the keys as rows of \(K\), the values as rows of \(V\), and one line does it all:</p>
+
+<div class="key-eq">\[
+\text{output} \;=\; \underbrace{\mathrm{softmax}\Big(\underbrace{Q K^{\top}}_{\text{matches}} \,\big/\, \sqrt{d_k}\Big)}_{\text{weights: each row adds to 1}} \; \underbrace{V}_{\text{values}}
+\]</div>
+
+<div class="box plain"><div class="box-title">Reading it aloud</div>
+<p>\(QK^{\top}\) is the match table: one row per query, one column per key, each entry a query times a key, entry by entry, added up. (\(K^{\top}\) is \(K\) turned on its side.) For the action token the matches were 2, 0 and 4.</p>
+<p>Dividing by \(\sqrt{d_k}\), the square root of the key width, gave 1.41, 0 and 2.83. Softmax made them 0.19, 0.05 and 0.77, and \(V\) mixed the value rows with those weights: (0.19, −0.77).</p>
+<p>Why divide? With 256-number keys of size about 1, raw matches spread over about ±16, so softmax hands one token nearly all the weight from the first training step. The others get almost no gradient, and the model never learns to look at them. Dividing by √256 = 16 brings them back to about ±1.</p>
+</div>
+
+<p>One warning about letters: \(Q\), \(K\) and \(V\) are attention’s tables, not SAC’s Q-function or a value function, and lowercase \(v\) is still Chapter 10’s arrow.</p>
+
+<p><strong>An analogy, and its limit.</strong> Attention is a soft dictionary lookup: you look up the query among the keys and get back values. The limit: a dictionary returns one exact match or raises <code>KeyError</code>. Attention always returns a weighted mix of every value, because the weights add to 1 even when nothing matches well.</p>
+
+<p>A transformer is this step plus a small per-token network, repeated layer after layer: 18 times in the Gemma-2B model of &pi;<sub>0</sub> and &pi;<sub>0.5</sub>.</p>
+
+<p>One more piece, needed in Sections 11.3 and 11.4: how a transformer writes text. The last token’s output becomes one number per word in the vocabulary. Softmax turns those numbers into probabilities, and the model samples one word, appends it and runs again.</p>
+
+<p>This write-append-repeat loop is called <strong>autoregressive</strong>. Each new token costs one more pass through the network.</p>
+
+<p class="takeaway">Attention lets each token take a relevance-weighted average of everyone’s values, so one word can outweigh hundreds of pixels.</p>
+
+<h2>11.3 Attaching actions: one expensive pass, ten cheap ones</h2>
+
+<p>First, a recap of Chapter 10’s flow policy. Sampling moves a noise draw in small steps; at each step a network returns an arrow (a velocity) from the point, the flow time and the cameras. Ten steps carry the noise to an action, and flow time runs inside one decision, not on the robot’s clock (Sections 10.2&ndash;10.4).</p>
+
+<h3>11.3.1 Two ways to attach actions</h3>
+
+<p>Each decision must produce a whole chunk of actions (Section 8.3). On LeHome’s two arms that is 30 timesteps × 12 joints = 360 numbers, with several good modes. A new decision is due every 167 ms, a budget Section 11.6 derives.</p>
+
+<p>The obvious try treats actions as words, the RT-2 recipe. Sort each of the 360 numbers into one of 256 levels, give each level a token, and let the language model write them in turn.</p>
+
+<p>Now count the waiting. Token 360 cannot start until token 359 exists, so the passes run strictly one after another, and each takes 5 to 10 ms:</p>
+
+<pre class="calc">360 passes × 5 ms  = 1.8 s      1.8 ÷ 0.167 s = about 11 times the budget
+360 passes × 10 ms = 3.6 s      3.6 ÷ 0.167 s = about 22 times the budget</pre>
+
+<p>The wall is the waiting, not the arithmetic: each pass is cheap, but 360 of them in a row are not.</p>
+
+<p>A cleverer tokenizer called FAST squeezes a chunk into a few tens of tokens. That makes training practical, but it is still too slow for fast control and limits precision.</p>
+
+<p>The fix is a second, smaller transformer that <em>is</em> Chapter 10’s flow policy: the <strong>action expert</strong>. It has about 300 million weights, against roughly 3 billion in the VLM, which from now on we call the <strong>backbone</strong>. Its 30 action tokens hold the noisy chunk, one per timestep.</p>
+
+<p>Nothing has to wait here. The whole noisy chunk exists from the first step, because it starts as noise, so each pass nudges all 30 tokens together. A chunk takes ten passes, one per flow step, instead of 360 in a row.</p>
+
+<p>Even if an expert pass took as long as a word pass, ten passes would take 50 to 100 ms. That leaves room in the 167 ms budget for the one big pass over the images.</p>
+
+<p>This was the design of &pi;<sub>0</sub>, the model &pi;<sub>0.5</sub> grew from, and &pi;<sub>0.5</sub> keeps it.</p>
+
+<h3>11.3.2 Encode once, step ten times</h3>
+
+<p>Each of the ten expert passes must read the images and words. The obvious way runs the whole model, backbone and expert, at every step: about 37.7 TFLOP per decision, where a TFLOP is a trillion arithmetic operations.</p>
+
+<p>The three-token scene shows the way out. At the next flow step the noisy chunk has moved, so the action token asks a different question. Say its query becomes (1.5, 1.0). The mug patch, the table patch and “left” have not changed, so their keys and values are the same rows.</p>
+
+<p>Here is the next step’s attention. Watch which rows had to be recomputed.</p>
+
+<pre class="calc">new query (1.5, 1.0); keys and values exactly as before
+
+           mug patch           table patch         word "left"
+match:     1.5×2 + 1.0×0 = 3   1.5×0 + 1.0×0 = 0   1.5×0 + 1.0×2 = 2
+÷ 1.414:   2.121               0.000               1.414
+weights:   0.620               0.074               0.306
+
+recomputed: the matches and weights    reused: every key and value row</pre>
+
+<p>Only the action token’s own matches changed. So the keys and values can be computed once and stored.</p>
+
+<p>This trick has names. The <strong>prefix</strong> is the tokens processed once per decision: images, joint angles and words. The <strong>suffix</strong> is the action tokens, processed again at every flow step. The <strong>KV cache</strong> is the stored keys and values of every prefix token, in every layer.</p>
+
+<p>The expert is not a separate program. Its action tokens sit at the end of the same sequence. In every layer their queries meet the backbone’s cached keys and values, as the action token met the mug, table and “left” rows above. Only the weights that process them are different and smaller.</p>
+
+<p>There is one condition: prefix tokens must never read suffix tokens. If an image token could attend to the action tokens, every flow step would change its output in the next layer, and the cache would be stale. So the model uses a one-way mask: the suffix reads the prefix, never the reverse (Figure 11.4, left).</p>
+
+<p>The saving is large. One prefix pass costs about 3.75 TFLOP and one expert pass under 0.02 (Section 11.6 counts both). Compare the two totals, and look where the 10 sits:</p>
+
+<pre class="calc">not cached:  10 × (3.746 + 0.0186) = 10 × 3.7646  = 37.65 TFLOP
+cached:      3.746 + 10 × 0.0186   = 3.746 + 0.186 = 3.932 TFLOP
+the big pass runs once instead of ten times:  37.65 ÷ 3.932 = 9.6 times less
+the ten-step loop: 0.186 ÷ 3.746, about one-twentieth of the prefix pass</pre>
+
+<p>Caching moves the 10 onto the small expert pass alone.</p>
+
+<figure><svg viewBox="0 0 700 300" width="700" xmlns="http://www.w3.org/2000/svg">
+<text x="200.0" y="24.0" text-anchor="middle" font-family="Noto Sans" font-size="12" fill="#333" font-weight="bold">who reads whom</text>
+<text x="200.0" y="40.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#666">row = reader, column = read; dot = can read</text>
+<text x="125.0" y="58.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">img</text>
+<text x="104.0" y="83.0" text-anchor="end" font-family="Noto Sans" font-size="10" fill="#333">img</text>
+<text x="155.0" y="58.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">img</text>
+<text x="104.0" y="113.0" text-anchor="end" font-family="Noto Sans" font-size="10" fill="#333">img</text>
+<text x="185.0" y="58.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">word</text>
+<text x="104.0" y="143.0" text-anchor="end" font-family="Noto Sans" font-size="10" fill="#333">word</text>
+<text x="215.0" y="58.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">state</text>
+<text x="104.0" y="173.0" text-anchor="end" font-family="Noto Sans" font-size="10" fill="#333">state</text>
+<text x="245.0" y="58.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">act</text>
+<text x="104.0" y="203.0" text-anchor="end" font-family="Noto Sans" font-size="10" fill="#333">act</text>
+<text x="275.0" y="58.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">act</text>
+<text x="104.0" y="233.0" text-anchor="end" font-family="Noto Sans" font-size="10" fill="#333">act</text>
+<rect x="110" y="64" width="30" height="30" fill="#eaf1f8" stroke="#4878a8"/><circle cx="125" cy="79" r="4" fill="#4878a8"/>
+<rect x="140" y="64" width="30" height="30" fill="#eaf1f8" stroke="#4878a8"/><circle cx="155" cy="79" r="4" fill="#4878a8"/>
+<rect x="170" y="64" width="30" height="30" fill="#eaf1f8" stroke="#4878a8"/><circle cx="185" cy="79" r="4" fill="#4878a8"/>
+<rect x="200" y="64" width="30" height="30" fill="#eaf1f8" stroke="#4878a8"/><circle cx="215" cy="79" r="4" fill="#4878a8"/>
+<rect x="230" y="64" width="30" height="30" fill="#f4f4f4" stroke="#ccc"/>
+<rect x="260" y="64" width="30" height="30" fill="#f4f4f4" stroke="#ccc"/>
+<rect x="110" y="94" width="30" height="30" fill="#eaf1f8" stroke="#4878a8"/><circle cx="125" cy="109" r="4" fill="#4878a8"/>
+<rect x="140" y="94" width="30" height="30" fill="#eaf1f8" stroke="#4878a8"/><circle cx="155" cy="109" r="4" fill="#4878a8"/>
+<rect x="170" y="94" width="30" height="30" fill="#eaf1f8" stroke="#4878a8"/><circle cx="185" cy="109" r="4" fill="#4878a8"/>
+<rect x="200" y="94" width="30" height="30" fill="#eaf1f8" stroke="#4878a8"/><circle cx="215" cy="109" r="4" fill="#4878a8"/>
+<rect x="230" y="94" width="30" height="30" fill="#f4f4f4" stroke="#ccc"/>
+<rect x="260" y="94" width="30" height="30" fill="#f4f4f4" stroke="#ccc"/>
+<rect x="110" y="124" width="30" height="30" fill="#eaf1f8" stroke="#4878a8"/><circle cx="125" cy="139" r="4" fill="#4878a8"/>
+<rect x="140" y="124" width="30" height="30" fill="#eaf1f8" stroke="#4878a8"/><circle cx="155" cy="139" r="4" fill="#4878a8"/>
+<rect x="170" y="124" width="30" height="30" fill="#eaf1f8" stroke="#4878a8"/><circle cx="185" cy="139" r="4" fill="#4878a8"/>
+<rect x="200" y="124" width="30" height="30" fill="#eaf1f8" stroke="#4878a8"/><circle cx="215" cy="139" r="4" fill="#4878a8"/>
+<rect x="230" y="124" width="30" height="30" fill="#f4f4f4" stroke="#ccc"/>
+<rect x="260" y="124" width="30" height="30" fill="#f4f4f4" stroke="#ccc"/>
+<rect x="110" y="154" width="30" height="30" fill="#eaf1f8" stroke="#4878a8"/><circle cx="125" cy="169" r="4" fill="#4878a8"/>
+<rect x="140" y="154" width="30" height="30" fill="#eaf1f8" stroke="#4878a8"/><circle cx="155" cy="169" r="4" fill="#4878a8"/>
+<rect x="170" y="154" width="30" height="30" fill="#eaf1f8" stroke="#4878a8"/><circle cx="185" cy="169" r="4" fill="#4878a8"/>
+<rect x="200" y="154" width="30" height="30" fill="#eaf1f8" stroke="#4878a8"/><circle cx="215" cy="169" r="4" fill="#4878a8"/>
+<rect x="230" y="154" width="30" height="30" fill="#f4f4f4" stroke="#ccc"/>
+<rect x="260" y="154" width="30" height="30" fill="#f4f4f4" stroke="#ccc"/>
+<rect x="110" y="184" width="30" height="30" fill="#f8efe8" stroke="#b0703a"/><circle cx="125" cy="199" r="4" fill="#b0703a"/>
+<rect x="140" y="184" width="30" height="30" fill="#f8efe8" stroke="#b0703a"/><circle cx="155" cy="199" r="4" fill="#b0703a"/>
+<rect x="170" y="184" width="30" height="30" fill="#f8efe8" stroke="#b0703a"/><circle cx="185" cy="199" r="4" fill="#b0703a"/>
+<rect x="200" y="184" width="30" height="30" fill="#f8efe8" stroke="#b0703a"/><circle cx="215" cy="199" r="4" fill="#b0703a"/>
+<rect x="230" y="184" width="30" height="30" fill="#f8efe8" stroke="#b0703a"/><circle cx="245" cy="199" r="4" fill="#b0703a"/>
+<rect x="260" y="184" width="30" height="30" fill="#f8efe8" stroke="#b0703a"/><circle cx="275" cy="199" r="4" fill="#b0703a"/>
+<rect x="110" y="214" width="30" height="30" fill="#f8efe8" stroke="#b0703a"/><circle cx="125" cy="229" r="4" fill="#b0703a"/>
+<rect x="140" y="214" width="30" height="30" fill="#f8efe8" stroke="#b0703a"/><circle cx="155" cy="229" r="4" fill="#b0703a"/>
+<rect x="170" y="214" width="30" height="30" fill="#f8efe8" stroke="#b0703a"/><circle cx="185" cy="229" r="4" fill="#b0703a"/>
+<rect x="200" y="214" width="30" height="30" fill="#f8efe8" stroke="#b0703a"/><circle cx="215" cy="229" r="4" fill="#b0703a"/>
+<rect x="230" y="214" width="30" height="30" fill="#f8efe8" stroke="#b0703a"/><circle cx="245" cy="229" r="4" fill="#b0703a"/>
+<rect x="260" y="214" width="30" height="30" fill="#f8efe8" stroke="#b0703a"/><circle cx="275" cy="229" r="4" fill="#b0703a"/>
+<line x1="230" y1="64" x2="230" y2="244" stroke="#333" stroke-width="1.5"/>
+<line x1="110" y1="184" x2="290" y2="184" stroke="#333" stroke-width="1.5"/>
+<text x="20.0" y="128.0" text-anchor="start" font-family="Noto Sans" font-size="10" fill="#333" font-weight="bold">prefix</text>
+<text x="20.0" y="218.0" text-anchor="start" font-family="Noto Sans" font-size="10" fill="#333" font-weight="bold">suffix</text>
+<text x="200.0" y="266.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">the prefix never reads the action tokens,</text>
+<text x="200.0" y="282.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">so its keys and values cannot change</text>
+<text x="510.0" y="40.0" text-anchor="middle" font-family="Noto Sans" font-size="12" fill="#333" font-weight="bold">one decision, ten flow steps</text>
+<text x="340.0" y="76.0" text-anchor="start" font-family="Noto Sans" font-size="11" fill="#333">re-run the whole model at every step</text>
+<rect x="340" y="84" width="340.0" height="26" fill="#f4f4f4" stroke="#b04a4a"/>
+<text x="670.0" y="102.0" text-anchor="end" font-family="Noto Sans" font-size="11" fill="#333">37.7 TFLOP</text>
+<text x="340.0" y="146.0" text-anchor="start" font-family="Noto Sans" font-size="11" fill="#333">cache the prefix, re-run only the expert</text>
+<rect x="340" y="154" width="33.8" height="26" fill="#eaf1f8" stroke="#4878a8"/>
+<rect x="373.8" y="154" width="2.0" height="26" fill="#b0703a"/>
+<text x="386.0" y="172.0" text-anchor="start" font-family="Noto Sans" font-size="11" fill="#333">3.9 TFLOP: 9.6 times less</text>
+<rect x="340" y="206" width="12" height="12" fill="#eaf1f8" stroke="#4878a8"/>
+<text x="358.0" y="216.0" text-anchor="start" font-family="Noto Sans" font-size="10" fill="#333">prefix pass, once: 3.75 TFLOP</text>
+<rect x="340" y="226" width="12" height="12" fill="#b0703a"/>
+<text x="358.0" y="236.0" text-anchor="start" font-family="Noto Sans" font-size="10" fill="#333">ten expert passes: 0.19 TFLOP</text>
+</svg><figcaption>Figure 11.4 &mdash; Why the images are encoded once. The prefix rows (images, words, state) cannot read the action columns, so the action tokens cannot change the prefix’s keys and values. The bars show what that buys: 37.7 TFLOP per decision without the cache, 3.9 with it.</figcaption></figure>
+
+<div class="box jargon"><div class="box-title">Words you will hear</div>
+<ul>
+<li><strong>Block-causal</strong> or <strong>prefix-LM mask</strong>: the one-way mask of Figure 11.4.</li>
+<li><strong>KV cache</strong>, <strong>prefix</strong>, <strong>suffix</strong>: as defined above.</li>
+<li><strong>Attention scores</strong>: the papers’ name for Section 11.2’s matches.</li>
+<li><strong>Next-token prediction</strong>: training a model to write the next token; it is how the autoregressive loop learns.</li>
+</ul></div>
+
+<h3>11.3.3 &pi;<sub>0.5</sub> uses both, at different stages</h3>
+
+<p>&pi;<sub>0.5</sub> uses actions-as-words <em>and</em> the action expert, at different stages of training. This confuses everyone at first, but you will only ever run the second row of the table below.</p>
+
+<table class="tbl">
+<thead><tr><th>stage</th><th>gradient steps</th><th>actions written as</th><th>action expert</th><th>loss</th><th>data</th></tr></thead>
+<tbody>
+<tr><td>pre-training</td><td>280k</td><td>FAST tokens</td><td>none yet</td><td>next-token only</td><td>household robots, other robots, lab data, subtask labels, web</td></tr>
+<tr><td>post-training</td><td>80k</td><td>flow, plus FAST tokens</td><td>added, from random weights</td><td>next-token + 10 × flow</td><td>successful episodes, subtask labels, spoken instructions; web kept, lab data dropped</td></tr>
+</tbody>
+</table>
+
+<p>FAST tokens stay in post-training because they keep the backbone training on actions with the same next-token loss as everything else. The expert makes acting fast and precise.</p>
+
+<p>Post-training’s loss has two terms; put one example of each through it. A web caption reads “a white mug on a wooden table”, and the model gives the next word, “mug”, probability 0.6.</p>
+
+<p>The robot example is Section 10.2’s training line: the draw −0.5 heading for the demo +1.0, seen at flow time 0.5. Here it is paired with the words “go around the right of the mug”. The line gives the point and the line’s arrow as before.</p>
+
+<pre class="calc">point = 0.5 × (−0.5) + 0.5 × 1.0 = −0.25 + 0.50 = 0.25
+the line's arrow = demo − draw = 1.0 − (−0.5) = 1.5
+a half-trained network, shown that point and the words, outputs 1.1</pre>
+
+<p>The words matter here. With no words, a perfect network outputs the averaged arrow of the six lines through this point, 0.41 (Section 10.3). “Go around the right” rules out the three lines heading left, and the three that remain, weighted the same way, average to 1.47: nearly this line’s 1.5. Section 11.4 builds on exactly this.</p>
+
+<div class="key-eq">\[
+L_\text{post} \;=\; \underbrace{L_\text{text}}_{\text{next-token loss: web, subtasks, FAST}} \;+\; 10 \times \underbrace{L_\text{flow}}_{\text{Chapter 10's arrow loss}}
+\]</div>
+
+<div class="box plain"><div class="box-title">Reading it aloud</div>
+<p>\(L_\text{text}\) is Section 11.1’s word loss, on the caption: −ln 0.6 = 0.51. \(L_\text{flow}\) is Chapter 10’s squared miss on the robot example: (1.1 − 1.5)² = 0.16.</p>
+<pre class="calc">L_post = 0.511 + 10 × 0.16 = 0.511 + 1.600 = 2.111
+actions' share: 1.600 ÷ 2.111 = 75.8%    (without the 10: about 24%)</pre>
+<p>Post-training exists to teach acting, so the 10 gives actions three quarters of the loss. The text term keeps a quarter and never switches off: this 0.511 is Section 11.1’s web data, the term that would have jumped to 1.61. In &pi;<sub>0.5</sub> the flow loss’s gradients reach the backbone too.</p>
+</div>
+
+<p class="takeaway">The images and words are encoded once per decision and cached; Chapter 10’s flow runs its ten steps as a small expert reading that cache.</p>
+
+<h2>11.4 Words that pick the mode</h2>
+
+<p>You want to command the robot in one sentence, “clean up the kitchen”, and let it work out the rest. The obvious try feeds the sentence straight to the action expert and asks for the next second of motion.</p>
+
+<p>Stand the robot at a counter with a plate, a mug and a sponge. Picking up any of the three satisfies the sentence, so the demonstrations hold very different chunks for nearly the same observation.</p>
+
+<p>That is Chapter 8’s multimodality one level up, with modes half a meter apart. A flow policy can represent all three, but nothing holds it to one across decisions: plate now, sponge five decisions later. And the choice lives inside a vector, so there is nothing to print.</p>
+
+<p>The mug shows the same failure in one dimension. Without an instruction, the noise draw decides the side. With a perfect network and ten steps, half of all draws land left, half land right, and only 0.04% end in the mug (Section 8.5).</p>
+
+<p>Every landing is clean, which was Chapter 10’s win. But the side is a coin flip, flipped again at every decision. If nothing in the camera image records the earlier choice (a simplification), two decisions in a row disagree half the time.</p>
+
+<p>The fix is to put words that name the mode into the input. Label the three left demos “go around the left of the mug” and the three right ones “go around the right of the mug”. The flow step stays the same; the words become one more input to the network that returns the arrow:</p>
+
+\[
+a^{u+0.1} \;=\; a^u \;+\; 0.1 \times v_\theta\big(a^u,\; u,\; o,\; \texttt{go around the left of the mug}\big)
+\]
+
+<p>This is Chapter 10’s step with one extra input, and nothing else changed. As there, the inputs are the point, the flow time and what the cameras see, and 0.1 is the step size for ten steps.</p>
+
+<p>Now run it by hand from the draw +0.30 that Chapter 8 used. The arrows come from a perfect network that learned the six demos exactly, computed in Python and rounded to two decimals. Each next point is the point plus 0.1 times the arrow.</p>
+
+<p>Watch the arrow columns. With no words the arrow is small and points toward 0 for four steps, then swings right; with “left” it is about −1.3 from the start.</p>
+
+<table class="tbl">
+<thead>
+<tr><th rowspan="2">step</th><th rowspan="2">flow time</th><th colspan="3">no instruction</th><th colspan="3">”go around the left of the mug”</th></tr>
+<tr><th>point</th><th>arrow</th><th>next point</th><th>point</th><th>arrow</th><th>next point</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>0.0</td><td>+0.300</td><td>−0.30</td><td>+0.270</td><td>+0.300</td><td>−1.30</td><td>+0.170</td></tr>
+<tr><td>2</td><td>0.1</td><td>+0.270</td><td>−0.26</td><td>+0.244</td><td>+0.170</td><td>−1.30</td><td>+0.040</td></tr>
+<tr><td>3</td><td>0.2</td><td>+0.244</td><td>−0.21</td><td>+0.223</td><td>+0.040</td><td>−1.30</td><td>−0.090</td></tr>
+<tr><td>4</td><td>0.3</td><td>+0.223</td><td>−0.12</td><td>+0.211</td><td>−0.090</td><td>−1.30</td><td>−0.220</td></tr>
+<tr><td>5</td><td>0.4</td><td>+0.211</td><td>+0.03</td><td>+0.214</td><td>−0.220</td><td>−1.29</td><td>−0.349</td></tr>
+<tr><td>6</td><td>0.5</td><td>+0.214</td><td>+0.36</td><td>+0.250</td><td>−0.349</td><td>−1.29</td><td>−0.478</td></tr>
+<tr><td>7</td><td>0.6</td><td>+0.250</td><td>+1.10</td><td>+0.360</td><td>−0.478</td><td>−1.28</td><td>−0.606</td></tr>
+<tr><td>8</td><td>0.7</td><td>+0.360</td><td>+1.87</td><td>+0.547</td><td>−0.606</td><td>−1.25</td><td>−0.731</td></tr>
+<tr><td>9</td><td>0.8</td><td>+0.547</td><td>+1.73</td><td>+0.720</td><td>−0.731</td><td>−1.18</td><td>−0.849</td></tr>
+<tr><td>10</td><td>0.9</td><td>+0.720</td><td>+1.14</td><td><strong>+0.834</strong></td><td>−0.849</td><td>−0.98</td><td><strong>−0.947</strong></td></tr>
+</tbody>
+</table>
+
+<p>The first and last rows, in full:</p>
+
+<pre class="calc">no instruction, step 1:    0.300 + 0.1 × (−0.30) =  0.300 − 0.030 =  0.270
+"left", step 1:            0.300 + 0.1 × (−1.30) =  0.300 − 0.130 =  0.170
+no instruction, step 10:   0.720 + 0.1 × 1.14    =  0.720 + 0.114 =  0.834  right
+"left", step 10:          −0.849 + 0.1 × (−0.98) = −0.849 − 0.098 = −0.947  left</pre>
+
+<p>Same noise, two destinations: +0.83 without the words, −0.95 with them. That +0.83 is the ten-step landing Chapter 8 quoted (Section 8.5); with many more steps the runs would land exactly on +0.8 and −1.0. Passing through the mug band is harmless: only the landing is executed.</p>
+
+<figure><svg viewBox="0 0 700 320" width="700" xmlns="http://www.w3.org/2000/svg">
+<text x="186.0" y="22.0" text-anchor="middle" font-family="Noto Sans" font-size="12" fill="#333" font-weight="bold">no instruction</text>
+<rect x="66" y="112" width="240" height="96" fill="#b04a4a" fill-opacity="0.08"/>
+<line x1="66" y1="40" x2="66" y2="280" stroke="#666" stroke-width="1"/>
+<line x1="66" y1="284" x2="306" y2="284" stroke="#666" stroke-width="1"/>
+<line x1="62" y1="256" x2="66" y2="256" stroke="#666" stroke-width="1"/>
+<line x1="62" y1="208" x2="66" y2="208" stroke="#666" stroke-width="1"/>
+<line x1="62" y1="160" x2="66" y2="160" stroke="#666" stroke-width="1"/>
+<line x1="62" y1="112" x2="66" y2="112" stroke="#666" stroke-width="1"/>
+<line x1="62" y1="64" x2="66" y2="64" stroke="#666" stroke-width="1"/>
+<line x1="66" y1="284" x2="66" y2="288" stroke="#666" stroke-width="1"/>
+<text x="66.0" y="299.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#666">0</text>
+<line x1="186" y1="284" x2="186" y2="288" stroke="#666" stroke-width="1"/>
+<text x="186.0" y="299.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#666">0.5</text>
+<line x1="306" y1="284" x2="306" y2="288" stroke="#666" stroke-width="1"/>
+<text x="306.0" y="299.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#666">1</text>
+<text x="186.0" y="314.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#666">flow time (0 = noise, 1 = action)</text>
+<text x="300.0" y="202.0" text-anchor="end" font-family="Noto Sans" font-size="10" fill="#b04a4a">mug</text>
+<text x="520.0" y="22.0" text-anchor="middle" font-family="Noto Sans" font-size="12" fill="#333" font-weight="bold">“go around the left of the mug”</text>
+<rect x="400" y="112" width="240" height="96" fill="#b04a4a" fill-opacity="0.08"/>
+<line x1="400" y1="40" x2="400" y2="280" stroke="#666" stroke-width="1"/>
+<line x1="400" y1="284" x2="640" y2="284" stroke="#666" stroke-width="1"/>
+<line x1="396" y1="256" x2="400" y2="256" stroke="#666" stroke-width="1"/>
+<line x1="396" y1="208" x2="400" y2="208" stroke="#666" stroke-width="1"/>
+<line x1="396" y1="160" x2="400" y2="160" stroke="#666" stroke-width="1"/>
+<line x1="396" y1="112" x2="400" y2="112" stroke="#666" stroke-width="1"/>
+<line x1="396" y1="64" x2="400" y2="64" stroke="#666" stroke-width="1"/>
+<line x1="400" y1="284" x2="400" y2="288" stroke="#666" stroke-width="1"/>
+<text x="400.0" y="299.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#666">0</text>
+<line x1="520" y1="284" x2="520" y2="288" stroke="#666" stroke-width="1"/>
+<text x="520.0" y="299.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#666">0.5</text>
+<line x1="640" y1="284" x2="640" y2="288" stroke="#666" stroke-width="1"/>
+<text x="640.0" y="299.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#666">1</text>
+<text x="520.0" y="314.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#666">flow time (0 = noise, 1 = action)</text>
+<text x="634.0" y="202.0" text-anchor="end" font-family="Noto Sans" font-size="10" fill="#b04a4a">mug</text>
+<text x="58.0" y="260.0" text-anchor="end" font-family="Noto Sans" font-size="10" fill="#666">−1.2</text>
+<text x="58.0" y="212.0" text-anchor="end" font-family="Noto Sans" font-size="10" fill="#666">−0.6</text>
+<text x="58.0" y="164.0" text-anchor="end" font-family="Noto Sans" font-size="10" fill="#666">0</text>
+<text x="58.0" y="116.0" text-anchor="end" font-family="Noto Sans" font-size="10" fill="#666">+0.6</text>
+<text x="58.0" y="68.0" text-anchor="end" font-family="Noto Sans" font-size="10" fill="#666">+1.2</text>
+<text x="18" y="160" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#666" transform="rotate(-90 18 160)">approach angle (+ right, − left)</text>
+<line x1="66" y1="160" x2="306" y2="160" stroke="#b04a4a" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="300.0" y="176.0" text-anchor="end" font-family="Noto Sans" font-size="10" fill="#b04a4a">average of all six: 0</text>
+<line x1="400" y1="240" x2="640" y2="240" stroke="#4878a8" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="406.0" y="234.0" text-anchor="start" font-family="Noto Sans" font-size="10" fill="#4878a8">average of the left three: −1.0</text>
+<circle cx="318" cy="96" r="5" fill="#4a8a5c"/>
+<circle cx="318" cy="80" r="5" fill="#4a8a5c"/>
+<circle cx="318" cy="64" r="5" fill="#4a8a5c"/>
+<circle cx="318" cy="224" r="5" fill="#4878a8"/>
+<circle cx="318" cy="240" r="5" fill="#4878a8"/>
+<circle cx="318" cy="256" r="5" fill="#4878a8"/>
+<circle cx="652" cy="96" r="5" fill="#4a8a5c" fill-opacity="0.3"/>
+<circle cx="652" cy="80" r="5" fill="#4a8a5c" fill-opacity="0.3"/>
+<circle cx="652" cy="64" r="5" fill="#4a8a5c" fill-opacity="0.3"/>
+<circle cx="652" cy="224" r="5" fill="#4878a8"/>
+<circle cx="652" cy="240" r="5" fill="#4878a8"/>
+<circle cx="652" cy="256" r="5" fill="#4878a8"/>
+<text x="636.0" y="84.0" text-anchor="end" font-family="Noto Sans" font-size="10" fill="#666">ruled out by the words</text>
+<polyline points="66.0,136.0 90.0,138.4 114.0,140.5 138.0,142.2 162.0,143.1 186.0,142.9 210.0,140.0 234.0,131.2 258.0,116.2 282.0,102.4 306.0,93.3" fill="none" stroke="#4a8a5c" stroke-width="2"/>
+<circle cx="90.0" cy="138.4" r="4" fill="#4a8a5c"/>
+<circle cx="114.0" cy="140.5" r="4" fill="#4a8a5c"/>
+<circle cx="138.0" cy="142.2" r="4" fill="#4a8a5c"/>
+<circle cx="162.0" cy="143.1" r="4" fill="#4a8a5c"/>
+<circle cx="186.0" cy="142.9" r="4" fill="#4a8a5c"/>
+<circle cx="210.0" cy="140.0" r="4" fill="#4a8a5c"/>
+<circle cx="234.0" cy="131.2" r="4" fill="#4a8a5c"/>
+<circle cx="258.0" cy="116.2" r="4" fill="#4a8a5c"/>
+<circle cx="282.0" cy="102.4" r="4" fill="#4a8a5c"/>
+<circle cx="306.0" cy="93.3" r="4" fill="#4a8a5c"/>
+<circle cx="66.0" cy="136.0" r="4" fill="#b0703a"/>
+<text x="74.0" y="126.0" text-anchor="start" font-family="Noto Sans" font-size="10" fill="#b0703a">draw +0.30</text>
+<polyline points="400.0,136.0 424.0,146.4 448.0,156.8 472.0,167.2 496.0,177.6 520.0,187.9 544.0,198.2 568.0,208.5 592.0,218.5 616.0,227.9 640.0,235.8" fill="none" stroke="#4878a8" stroke-width="2"/>
+<circle cx="424.0" cy="146.4" r="4" fill="#4878a8"/>
+<circle cx="448.0" cy="156.8" r="4" fill="#4878a8"/>
+<circle cx="472.0" cy="167.2" r="4" fill="#4878a8"/>
+<circle cx="496.0" cy="177.6" r="4" fill="#4878a8"/>
+<circle cx="520.0" cy="187.9" r="4" fill="#4878a8"/>
+<circle cx="544.0" cy="198.2" r="4" fill="#4878a8"/>
+<circle cx="568.0" cy="208.5" r="4" fill="#4878a8"/>
+<circle cx="592.0" cy="218.5" r="4" fill="#4878a8"/>
+<circle cx="616.0" cy="227.9" r="4" fill="#4878a8"/>
+<circle cx="640.0" cy="235.8" r="4" fill="#4878a8"/>
+<circle cx="400.0" cy="136.0" r="4" fill="#b0703a"/>
+<text x="408.0" y="126.0" text-anchor="start" font-family="Noto Sans" font-size="10" fill="#b0703a">draw +0.30</text>
+<text x="296.0" y="54.0" text-anchor="end" font-family="Noto Sans" font-size="11" fill="#4a8a5c">lands at +0.83</text>
+<text x="630.0" y="270.0" text-anchor="end" font-family="Noto Sans" font-size="11" fill="#4878a8">lands at −0.95</text>
+</svg><figcaption>Figure 11.5 &mdash; The same noise, two destinations. From the draw +0.30, without words (green) the flow first drifts toward 0, the average of all six demos, and commits right only after flow time 0.6. With “left” (blue) the right demos are ruled out, and it heads left at once.</figcaption></figure>
+
+<p>Why does the first arrow differ so much? At flow time 0 the point is the draw itself, so every allowed demo is equally plausible (Section 9.2). Each line’s arrow is demo minus draw (Section 10.2), so the perfect arrow is the average of the allowed demos minus where you are.</p>
+
+<pre class="calc">all six:     (−1.2 − 1.0 − 0.8 + 0.8 + 1.0 + 1.2) ÷ 6 = 0.0 ÷ 6 = 0.0
+             arrow = 0.0 − 0.30 = −0.30
+left three:  (−1.2 − 1.0 − 0.8) ÷ 3 = −3.0 ÷ 3 = −1.0
+             arrow = −1.0 − 0.30 = −1.30</pre>
+
+<p>Without words, the first arrow aims at 0.0: the middle of the mug, Chapter 8’s average. The flow commits to a side only later. As flow time advances, the point’s small lean to the right counts for more and more. The point is still only +0.21 halfway through, yet by flow time 0.6 the right demos carry 85% of the weight.</p>
+
+<p>With “left”, the right demos are gone from the average, so the flow heads left from the first step. This holds for every draw, not only +0.30: even the highest “left” landing is −0.80. What remains is the choice among −1.2, −1.0 and −0.8: motor detail, which flow handles well.</p>
+
+<p>&pi;<sub>0.5</sub> goes one step further: it writes the words itself. Given “clean up the kitchen”, the backbone writes a subtask in plain text, such as “pick up the plate”, with Section 11.2’s autoregressive loop, far less often than it acts. The expert then produces chunks conditioned on that subtask (Figure 11.6).</p>
+
+<p>Why does this work? The subtask removes the plan-level modes, leaving only motor detail for the flow. And because the backbone rewrites it only now and then, every chunk in between is conditioned on the same words. So the arm stays on the plate until the subtask changes, just as “left” kept every mug draw on one side.</p>
+
+<p>The plan is learned from cheap text labels, and it is a string you can print, log or overwrite.</p>
+
+<figure><svg viewBox="0 0 700 186" width="700" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="g11f6arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#666"/></marker></defs>
+<text x="10" y="22" font-family="Noto Sans" font-size="11" font-weight="bold" fill="#333">command, given once:</text>
+<text x="10" y="38" font-family="Noto Sans" font-size="11" fill="#333">“clean up the kitchen”</text>
+<text x="10" y="84" font-family="Noto Sans" font-size="11" fill="#333">subtask text</text>
+<text x="10" y="98" font-family="Noto Sans" font-size="10" fill="#666">backbone, now and then</text>
+<text x="10" y="146" font-family="Noto Sans" font-size="11" fill="#333">action chunks</text>
+<text x="10" y="160" font-family="Noto Sans" font-size="10" fill="#666">expert, every decision</text>
+<rect x="150" y="64" width="170" height="34" rx="6" fill="#eaf1f8" stroke="#4878a8" stroke-dasharray="4 3"/><text x="235" y="86" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333">pick up the plate</text>
+<rect x="328" y="64" width="170" height="34" rx="6" fill="#eaf1f8" stroke="#4878a8" stroke-dasharray="4 3"/><text x="413" y="86" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333">put it in the sink</text>
+<rect x="506" y="64" width="176" height="34" rx="6" fill="#eaf1f8" stroke="#4878a8" stroke-dasharray="4 3"/><text x="594" y="86" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333">pick up the mug</text>
+<rect x="150" y="124" width="36" height="28" rx="4" fill="#f8efe8" stroke="#b0703a"/><rect x="192" y="124" width="36" height="28" rx="4" fill="#f8efe8" stroke="#b0703a"/><rect x="234" y="124" width="36" height="28" rx="4" fill="#f8efe8" stroke="#b0703a"/><rect x="276" y="124" width="36" height="28" rx="4" fill="#f8efe8" stroke="#b0703a"/><rect x="318" y="124" width="36" height="28" rx="4" fill="#f8efe8" stroke="#b0703a"/><rect x="360" y="124" width="36" height="28" rx="4" fill="#f8efe8" stroke="#b0703a"/><rect x="402" y="124" width="36" height="28" rx="4" fill="#f8efe8" stroke="#b0703a"/><rect x="444" y="124" width="36" height="28" rx="4" fill="#f8efe8" stroke="#b0703a"/><rect x="486" y="124" width="36" height="28" rx="4" fill="#f8efe8" stroke="#b0703a"/><rect x="528" y="124" width="36" height="28" rx="4" fill="#f8efe8" stroke="#b0703a"/><rect x="570" y="124" width="36" height="28" rx="4" fill="#f8efe8" stroke="#b0703a"/><rect x="612" y="124" width="36" height="28" rx="4" fill="#f8efe8" stroke="#b0703a"/><rect x="654" y="124" width="36" height="28" rx="4" fill="#f8efe8" stroke="#b0703a"/><text x="168" y="142" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">chunk</text>
+<line x1="235" y1="98" x2="235" y2="122" stroke="#999" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="413" y1="98" x2="413" y2="122" stroke="#999" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="594" y1="98" x2="594" y2="122" stroke="#999" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="150" y1="174" x2="690" y2="174" stroke="#666" stroke-width="1.2" marker-end="url(#g11f6arr)"/>
+<text x="140" y="178" text-anchor="end" font-family="Noto Sans" font-size="10" fill="#666">time</text>
+</svg><figcaption>Figure 11.6 &mdash; Two clocks in one model. &pi;<sub>0.5</sub>’s backbone writes the next subtask only now and then (the strings are illustrative); the expert produces chunks conditioned on it. Each subtask spans several chunks: the words stay fixed while the arm acts, which keeps it on one mode.</figcaption></figure>
+
+<div class="box lehome"><div class="box-title">In the LeHome solution: no words, but tokens still pick the mode</div>
+<p>A garment-type token says which of four garments is on the table.</p>
+<p>The evaluator never says which. So for the first few chunks a small predictor (Section 11.5’s garment head) guesses from the cameras. The most common guess wins, and that token stays fixed for the rest of the episode. An advantage token works the same way; Section 13.3 uses it to ask for good actions.</p></div>
+
+<p class="takeaway">A word in the input changes which demonstrations the flow averages over, so the same noise lands in the mode the word names.</p>
+
+<h2>11.5 The policy is its own value function</h2>
+
+<p>Chapters 12 and 13 need a value estimate: a number saying how well the episode is going from here. Advantages are built from it.</p>
+
+<div class="box reminder"><div class="box-title">Quick reminder: value, Q and advantage (Chapter 1; used in Chapters 3&ndash;6)</div>
+<p>A value function scores a situation: how much reward to expect from here on. A Q-function scores a situation plus one action. The advantage is how much better this action did than the situation’s usual outcome.</p>
+<p>Say the usual outcome on the arm is 0.5. A swing that cleared the mug has advantage 1 − 0.5 = +0.5; one that hit it, 0 − 0.5 = −0.5. PPO’s critic was a value function; SAC’s critics were Q-functions.</p></div>
+
+<p>The obvious try is a separate critic, as in PPO and SAC. Scaled up, that is the design of &pi;<sup>*</sup><sub>0.6</sub>, the next model in the family: a separate 670-million-weight VLM that only predicts value.</p>
+
+<p>On one workstation a separate critic hurts. It is a second checkpoint to store and version, and a second vision pass over the same frames, competing with the policy for the GPU. And it must re-learn “how is this fold going” from scratch, seeing only returns.</p>
+
+<figure><svg viewBox="0 0 700 310" width="700" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<marker id="g11f7arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#666"/></marker>
+<marker id="g11f7arrO" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#b0703a"/></marker>
+<marker id="g11f7arrG" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#4a8a5c"/></marker>
+</defs>
+<line x1="350" y1="10" x2="350" y2="300" stroke="#ccc" stroke-width="1" stroke-dasharray="5 4"/>
+<text x="175" y="22" text-anchor="middle" font-family="Noto Sans" font-size="12" font-weight="bold" fill="#333">Separate critic (π<tspan baseline-shift="super" font-size="10">*</tspan><tspan baseline-shift="sub" font-size="10">0.6</tspan>)</text>
+<rect x="105" y="36" width="140" height="26" rx="6" fill="#eaf1f8" stroke="#4878a8"/><text x="175" y="54" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333">camera images</text>
+<line x1="160" y1="62" x2="100" y2="86" stroke="#666" stroke-width="1.2" marker-end="url(#g11f7arr)"/>
+<line x1="190" y1="62" x2="250" y2="86" stroke="#666" stroke-width="1.2" marker-end="url(#g11f7arr)"/>
+<rect x="20" y="90" width="150" height="96" rx="6" fill="#eaf1f8" stroke="#4878a8" stroke-width="1.5"/>
+<text x="95" y="112" text-anchor="middle" font-family="Noto Sans" font-size="11" font-weight="bold" fill="#333">policy VLA</text>
+<text x="95" y="130" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333">backbone 4B</text>
+<text x="95" y="148" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333">+ expert 860M</text>
+<text x="95" y="166" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#666">own vision pass</text>
+<rect x="180" y="90" width="150" height="96" rx="6" fill="#f4f4f4" stroke="#666" stroke-width="1.5"/>
+<text x="255" y="112" text-anchor="middle" font-family="Noto Sans" font-size="11" font-weight="bold" fill="#333">critic VLM</text>
+<text x="255" y="130" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333">670M, separate</text>
+<text x="255" y="148" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333">predicts value only</text>
+<text x="255" y="166" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#666">own vision pass</text>
+<line x1="95" y1="186" x2="95" y2="204" stroke="#666" stroke-width="1.2" marker-end="url(#g11f7arr)"/>
+<line x1="255" y1="186" x2="255" y2="204" stroke="#666" stroke-width="1.2" marker-end="url(#g11f7arr)"/>
+<rect x="20" y="208" width="150" height="30" rx="6" fill="#ecf5ee" stroke="#4a8a5c"/><text x="95" y="228" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333">action chunk</text>
+<rect x="180" y="208" width="150" height="30" rx="6" fill="#ecf5ee" stroke="#4a8a5c"/><text x="255" y="228" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333">value estimate</text>
+<text x="175" y="262" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#b04a4a">two passes over the same pixels,</text>
+<text x="175" y="278" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#b04a4a">two representations, two checkpoints</text>
+<text x="525" y="22" text-anchor="middle" font-family="Noto Sans" font-size="12" font-weight="bold" fill="#333">Heads on one trunk (LeHome)</text>
+<rect x="455" y="36" width="140" height="26" rx="6" fill="#eaf1f8" stroke="#4878a8"/><text x="525" y="54" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333">camera images</text>
+<line x1="525" y1="62" x2="525" y2="86" stroke="#666" stroke-width="1.2" marker-end="url(#g11f7arr)"/>
+<rect x="400" y="90" width="250" height="96" rx="6" fill="#eaf1f8" stroke="#4878a8" stroke-width="1.5"/>
+<text x="525" y="112" text-anchor="middle" font-family="Noto Sans" font-size="11" font-weight="bold" fill="#333">one VLA trunk</text>
+<text x="525" y="130" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333">backbone + action expert</text>
+<text x="525" y="148" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#666">one vision pass</text>
+<text x="525" y="166" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#666">one checkpoint</text>
+<line x1="505" y1="186" x2="397" y2="204" stroke="#4a8a5c" stroke-width="1.2" marker-end="url(#g11f7arrG)"/>
+<line x1="515" y1="186" x2="473" y2="204" stroke="#4a8a5c" stroke-width="1.2" marker-end="url(#g11f7arrG)"/>
+<line x1="535" y1="186" x2="549" y2="204" stroke="#4a8a5c" stroke-width="1.2" marker-end="url(#g11f7arrG)"/>
+<line x1="545" y1="186" x2="625" y2="204" stroke="#4a8a5c" stroke-width="1.2" marker-end="url(#g11f7arrG)"/>
+<rect x="362" y="208" width="70" height="30" rx="6" fill="#ecf5ee" stroke="#4a8a5c"/><text x="397" y="227" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">success</text>
+<rect x="438" y="208" width="70" height="30" rx="6" fill="#ecf5ee" stroke="#4a8a5c"/><text x="473" y="227" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">completion</text>
+<rect x="514" y="208" width="70" height="30" rx="6" fill="#ecf5ee" stroke="#4a8a5c"/><text x="549" y="227" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">garment</text>
+<rect x="590" y="208" width="70" height="30" rx="6" fill="#ecf5ee" stroke="#4a8a5c"/><text x="625" y="227" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">keypoints</text>
+<path d="M 650 160 C 700 170, 700 260, 654 268" fill="none" stroke="#b0703a" stroke-width="1.2" marker-end="url(#g11f7arrO)"/>
+<rect x="470" y="252" width="180" height="32" rx="6" fill="#f8efe8" stroke="#b0703a" stroke-width="1.5"/>
+<text x="560" y="272" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">chunk head (scores a chunk)</text>
+<text x="525" y="302" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#4a8a5c">frame heads: 55,296 weights, 0.002% of the model</text>
+</svg><figcaption>Figure 11.7 &mdash; The same value estimate, two ways. On the left a second model re-encodes the same frames; on the right the estimate is a linear map off a token in the trunk (backbone plus expert) that the policy computes anyway. The left design keeps one advantage: the policy’s gradients cannot bend a separate critic.</figcaption></figure>
+
+<p>LeHome’s fix adds a learned <strong>query token</strong> to the backbone’s input: a single trainable list of 2,048 numbers that takes part in attention like any other token. Small <strong>heads</strong> hang off its output, each one matrix from its 2,048 numbers to a few predictions. The shared network they all hang off, backbone plus expert, is the <strong>trunk</strong>.</p>
+
+<p>Four heads read the current frame, and one reads a candidate chunk:</p>
+
+<table class="tbl">
+<thead><tr><th>head</th><th>reads</th><th>predicts</th><th>trained against</th><th>weight</th></tr></thead>
+<tbody>
+<tr><td>success</td><td>current frame</td><td>chance the episode succeeds</td><td>the actual outcome</td><td>0.05</td></tr>
+<tr><td>completion</td><td>current frame</td><td>fraction of the episode done</td><td>elapsed fraction, successes only</td><td>0.02</td></tr>
+<tr><td>garment</td><td>current frame</td><td>which of 4 garments</td><td>the label</td><td>0.02</td></tr>
+<tr><td>keypoints</td><td>current frame</td><td>21 checks: distance ÷ pass distance</td><td>the simulator’s keypoints</td><td>0.02</td></tr>
+<tr><td>chunk head</td><td>a candidate chunk</td><td>what this chunk adds to success; later progress and keypoints</td><td>outcome minus the success guess (held fixed; see below), and so on</td><td>0.1, 0.05, 0.02</td></tr>
+</tbody>
+</table>
+
+<p>The chunk head needs to see the chunk, so it hangs off a second learned query token, placed after the 30 action tokens in the expert. That token attends to the candidate chunk and to the cached prefix.</p>
+
+<p>The keypoint head needs a word. LeHome’s simulator passes a fold when certain pairs of garment keypoints, such as collar and cuffs, come within a pass distance. The head predicts each distance divided by its pass distance, 21 in all across the four garments, so below 1 means that pair passes.</p>
+
+<p>LeHome’s report lists three more predictors this book does not use. Two are probes beside the success head: a checkpoint probe and a time-to-completion probe. The third is a training-only query that predicts the chunk as FAST tokens. Field Guide Chapter 17 freezes the two probes and drops the query.</p>
+
+<p>Now the mug, to see what reading the chunk adds. Success means the swing clears the mug band. Of the six attempts on the arm that Section 12.3 works with, three clear it, so the success head’s honest guess for this scene is 0.5, the <strong>usual outcome</strong>.</p>
+
+<p>Three collisions in six may surprise you after Section 11.4. These attempts come from a real, half-trained network early in fine-tuning, together with the real arm’s imprecision. They do not come from the perfect network of Chapters 8&ndash;10, which almost never hits the mug. Closing that gap is RL’s job.</p>
+
+<p>Watch the last column: the success head cannot tell two candidates apart, but the chunk head’s targets can.</p>
+
+<pre class="calc">six attempts on the arm:   −1.0   −0.5   +0.2   +0.4   +0.8   +1.0
+clears the mug?             yes    no     no     no     yes    yes    → 3 ÷ 6 = 0.5
+
+candidate   clears?    outcome   success head says   chunk head's target
+  −1.0       yes         1            0.5             1 − 0.5 = +0.5
+  −0.5       no (mug)    0            0.5             0 − 0.5 = −0.5</pre>
+
+<p>The success head gives both candidates the same 0.5, because it never sees the action. The chunk head’s targets are +0.5 and −0.5. Best-of-two (sample two chunks, keep the one the chunk head rates higher) keeps −1.0.</p>
+
+<p>So the success head is a value function: it scores the situation, 0.5. The chunk head is the Q-like one: it scores the situation plus a chunk. Its target, outcome minus the success guess, is the advantage from the reminder box, the same ±0.5 that Chapter 12 uses.</p>
+
+<p>There is a trap in that target. If gradients flow through the success guess, the chunk head can shrink its loss by moving the success head instead of learning about chunks. Here is the arithmetic, with the chunk head currently saying 0.2 for the swing −1.0.</p>
+
+<pre class="calc">loss = (chunk output − target)² = (0.2 − (1 − success guess))²
+at success guess 0.5:   (0.2 − 1 + 0.5)² = (−0.3)² = 0.09
+
+without .detach(), the success guess is a variable; the slope on it is
+   2 × (0.2 − 1 + success guess) = 2 × (−0.3) = −0.60 at 0.5
+   negative, so gradient descent raises it; the loss is zero at 0.8
+   → a loss about chunks drags the success head from 0.5 toward 0.8
+
+with .detach(), the success guess is a constant 0.5; only the chunk output moves:
+   slope on the output = 2 × (0.2 − 0.5) = −0.60, so 0.2 rises toward 0.5</pre>
+
+<p>But 0.8 is wrong: the arm cleared 3 of 6, so the honest success guess is 0.5. Every advantage built on 0.8 would be off by 0.3, while every training curve looks fine. The cure is to freeze the success guess inside the target: use its value going forward, and treat it as a constant going backward. In PyTorch that is one call, <code>.detach()</code>.</p>
+
+<p>So the chunk head learns about chunks, and the success head stays honest. Now put every job in one loss:</p>
+
+<div class="key-eq">\[
+\begin{aligned}
+L \;=\; & \underbrace{L_\text{flow}}_{\text{the job: actions}} \\
+& +\; \underbrace{0.05\,L_\text{success} \;+\; 0.02\,\big(L_\text{completion} + L_\text{garment} + L_\text{keypoints}\big)}_{\text{four frame heads}} \\
+& +\; \underbrace{0.1\,L_\text{chunk success} \;+\; 0.05\,L_\text{chunk progress} \;+\; 0.02\,L_\text{chunk keypoints}}_{\text{chunk head}}
+\end{aligned}
+\]</div>
+
+<div class="box plain"><div class="box-title">Reading it aloud</div>
+<p>Line one is the job, Chapter 10’s arrow loss, at weight 1; line two, the four frame heads; line three, the chunk head’s three targets. On one mug example only three terms are live:</p>
+<pre class="calc">flow loss (Section 11.3):                0.16
+success head, swing cleared: −ln 0.5 =   0.693
+chunk head's miss (above):               0.09
+L = 0.16 + 0.05 × 0.693 + 0.1 × 0.09
+  = 0.160 + 0.035 + 0.009 = 0.204     actions: 0.160 ÷ 0.204, about 78%</pre>
+<p>The weights are small on purpose: the heads shape the shared features without taking over. Gradients from every term reach the trunk.</p>
+</div>
+
+<p>In code, the frozen success guess is one call inside the target:</p>
+
+<pre class="code">p_succ = sigmoid(W_succ @ h_query)     # success head reads the query token
+target = y - p_succ.detach()           # frozen success guess inside the target
+loss   = loss_flow + 0.05*bce(p_succ, y) + 0.1*mse(chunk_out, target) + ...</pre>
+
+<p>What does this buy? The value estimate ships in the same checkpoint at almost no cost, and Section 12.4 uses it to train the VLA with RL. Predicting keypoints puts the task’s geometry into the features the expert reads.</p>
+
+<p>The chunk head also enables <strong>best-of-N</strong>: sample N chunks and keep the one it rates highest.</p>
+
+<div class="box pitfall"><div class="box-title">Pitfalls</div>
+<ol>
+<li><strong>Head weights too high.</strong> With every weight set to 1, the mug example’s loss becomes 0.94, and actions get only 17% of it. The trunk then optimizes for prediction, and success drops with no obvious culprit.</li>
+<li><strong>Judging a head by its accuracy.</strong> LeHome’s chunk head had roughly zero correlation with outcomes, yet it still improved best-of-N by catching rare bad chunks.</li>
+</ol></div>
+
+<p class="takeaway">Small heads on the trunk the policy already runs give a value estimate, a progress meter and a chunk scorer almost for free; keep their weights small, and freeze the success guess inside the chunk head’s target.</p>
+
+<h2>11.6 One inference call, end to end</h2>
+
+<p>Before you fine-tune a VLA, you need to know whether it fits your GPU and how often it can act; one decision, traced end to end, answers both. Follow it through LeHome’s configuration: three cameras at 224 × 224 pixels, two SO-101 arms with 12 joints in all, and 30-step chunks at 30 Hz.</p>
+
+<p>The costs use one rule of thumb: running a network costs about 2 operations per weight per token (one multiply, one add). In the five stages below, the prefix line is the one that matters.</p>
+
+<pre class="calc">1 tokenize   3 cameras × 256 patches = 768
+             768 + 1 query + 12 joints + 1 garment + 1 advantage = 783 tokens
+2 prefix     vision encoder:  2 × 0.4 billion × 768 tokens = 0.614 TFLOP
+             language model (Gemma): 2 × 2.0 billion × 783 = 3.132 TFLOP
+             once per decision: 0.614 + 3.132 = 3.746, about 3.75 TFLOP
+3 subtask    &pi;<sub>0.5</sub> writes its next subtask; LeHome has no words and skips it
+4 flow       one expert pass: 2 × 0.3 billion × 31 tokens = 0.0186 TFLOP
+             ten passes:      10 × 0.0186 = 0.186, about 0.19 TFLOP
+5 execute    the first 5 of 30 (LeHome tunes 3 to 5 per garment; we use 5)
+             5 ÷ 30 Hz = 0.167 s = 167 ms, then call again
+total        3.746 + 0.186 = 3.932, about 3.93 TFLOP per decision
+no cache     10 × (3.746 + 0.0186) = 37.65, about 37.7 TFLOP</pre>
+
+<p>The expert’s 31 tokens are the 30 action tokens plus the chunk query of Section 11.5. The weight counts are rough.</p>
+
+<p>Of the 783 prefix tokens, only the 768 image tokens are standard; the other 15 are LeHome’s own. A released &pi;<sub>0</sub> carries the state as one suffix token, and &pi;<sub>0.5</sub> writes it into its text prompt, so neither will print 783.</p>
+
+<figure><svg viewBox="0 0 700 272" width="700" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="g11f8arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#666"/></marker></defs>
+<rect x="10" y="10" width="122" height="62" rx="6" fill="#eaf1f8" stroke="#4878a8"/>
+<text x="71.0" y="32.0" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333" font-weight="bold">1. tokenize</text>
+<text x="71.0" y="48.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">783 tokens</text>
+<text x="71.0" y="62.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#666">768 from 3 cameras</text>
+<line x1="132" y1="41" x2="145" y2="41" stroke="#666" stroke-width="1.2" marker-end="url(#g11f8arr)"/>
+<rect x="146" y="10" width="122" height="62" rx="6" fill="#eaf1f8" stroke="#4878a8"/>
+<text x="207.0" y="32.0" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333" font-weight="bold">2. prefix pass</text>
+<text x="207.0" y="48.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">3.75 TFLOP</text>
+<text x="207.0" y="62.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#666">once per decision</text>
+<line x1="268" y1="41" x2="281" y2="41" stroke="#666" stroke-width="1.2" marker-end="url(#g11f8arr)"/>
+<rect x="282" y="10" width="122" height="62" rx="6" fill="none" stroke="#666" stroke-dasharray="4 3"/>
+<text x="343.0" y="32.0" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333" font-weight="bold">3. subtask text</text>
+<text x="343.0" y="48.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">π<tspan dy="3">0.5</tspan><tspan dy="-3"> only</tspan></text>
+<text x="343.0" y="62.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#666">LeHome skips it</text>
+<line x1="404" y1="41" x2="417" y2="41" stroke="#666" stroke-width="1.2" marker-end="url(#g11f8arr)"/>
+<rect x="418" y="10" width="122" height="62" rx="6" fill="#f8efe8" stroke="#b0703a"/>
+<text x="479.0" y="32.0" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333" font-weight="bold">4. flow steps</text>
+<text x="479.0" y="48.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">10 × 0.019 TFLOP</text>
+<text x="479.0" y="62.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#666">31 tokens each</text>
+<line x1="540" y1="41" x2="553" y2="41" stroke="#666" stroke-width="1.2" marker-end="url(#g11f8arr)"/>
+<rect x="554" y="10" width="122" height="62" rx="6" fill="#ecf5ee" stroke="#4a8a5c"/>
+<text x="615.0" y="32.0" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333" font-weight="bold">5. execute</text>
+<text x="615.0" y="48.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">first 5 of 30</text>
+<text x="615.0" y="62.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#666">call again: 167 ms</text>
+<text x="60.0" y="100.0" text-anchor="start" font-family="Noto Sans" font-size="11" fill="#333">plain decision: 3.93 TFLOP</text>
+<rect x="60" y="106" width="75.8" height="24" fill="#eaf1f8" stroke="#4878a8"/>
+<rect x="135.8" y="106" width="386.5" height="24" fill="#eaf1f8" stroke="#4878a8"/>
+<rect x="522.3" y="106" width="23.0" height="24" fill="#f8efe8" stroke="#b0703a"/>
+<text x="97.9" y="122.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">vision 0.61</text>
+<text x="329.1" y="122.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">language model 3.13</text>
+<text x="551.3" y="122.0" text-anchor="start" font-family="Noto Sans" font-size="10" fill="#333">flow 0.19</text>
+<text x="60.0" y="154.0" text-anchor="start" font-family="Noto Sans" font-size="11" fill="#333">with guidance and best of 3 candidates (6 loops): 4.86 TFLOP, +24%</text>
+<rect x="60" y="160" width="75.8" height="24" fill="#eaf1f8" stroke="#4878a8"/>
+<rect x="135.8" y="160" width="386.5" height="24" fill="#eaf1f8" stroke="#4878a8"/>
+<rect x="522.3" y="160" width="137.7" height="24" fill="#f8efe8" stroke="#b0703a"/>
+<text x="591.2" y="176.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#333">6 loops 1.12</text>
+<text x="50.0" y="214.0" text-anchor="start" font-family="Noto Sans" font-size="11" fill="#333">the chunk: 30 actions = 1 s at 30 Hz</text>
+<rect x="50" y="222" width="20" height="22" fill="#ecf5ee" stroke="#4a8a5c"/>
+<rect x="70" y="222" width="20" height="22" fill="#ecf5ee" stroke="#4a8a5c"/>
+<rect x="90" y="222" width="20" height="22" fill="#ecf5ee" stroke="#4a8a5c"/>
+<rect x="110" y="222" width="20" height="22" fill="#ecf5ee" stroke="#4a8a5c"/>
+<rect x="130" y="222" width="20" height="22" fill="#ecf5ee" stroke="#4a8a5c"/>
+<rect x="150" y="222" width="20" height="22" fill="#fff" stroke="#ccc" stroke-dasharray="2 2"/>
+<rect x="170" y="222" width="20" height="22" fill="#fff" stroke="#ccc" stroke-dasharray="2 2"/>
+<rect x="190" y="222" width="20" height="22" fill="#fff" stroke="#ccc" stroke-dasharray="2 2"/>
+<rect x="210" y="222" width="20" height="22" fill="#fff" stroke="#ccc" stroke-dasharray="2 2"/>
+<rect x="230" y="222" width="20" height="22" fill="#fff" stroke="#ccc" stroke-dasharray="2 2"/>
+<rect x="250" y="222" width="20" height="22" fill="#fff" stroke="#ccc" stroke-dasharray="2 2"/>
+<rect x="270" y="222" width="20" height="22" fill="#fff" stroke="#ccc" stroke-dasharray="2 2"/>
+<rect x="290" y="222" width="20" height="22" fill="#fff" stroke="#ccc" stroke-dasharray="2 2"/>
+<rect x="310" y="222" width="20" height="22" fill="#fff" stroke="#ccc" stroke-dasharray="2 2"/>
+<rect x="330" y="222" width="20" height="22" fill="#fff" stroke="#ccc" stroke-dasharray="2 2"/>
+<rect x="350" y="222" width="20" height="22" fill="#fff" stroke="#ccc" stroke-dasharray="2 2"/>
+<rect x="370" y="222" width="20" height="22" fill="#fff" stroke="#ccc" stroke-dasharray="2 2"/>
+<rect x="390" y="222" width="20" height="22" fill="#fff" stroke="#ccc" stroke-dasharray="2 2"/>
+<rect x="410" y="222" width="20" height="22" fill="#fff" stroke="#ccc" stroke-dasharray="2 2"/>
+<rect x="430" y="222" width="20" height="22" fill="#fff" stroke="#ccc" stroke-dasharray="2 2"/>
+<rect x="450" y="222" width="20" height="22" fill="#fff" stroke="#ccc" stroke-dasharray="2 2"/>
+<rect x="470" y="222" width="20" height="22" fill="#fff" stroke="#ccc" stroke-dasharray="2 2"/>
+<rect x="490" y="222" width="20" height="22" fill="#fff" stroke="#ccc" stroke-dasharray="2 2"/>
+<rect x="510" y="222" width="20" height="22" fill="#fff" stroke="#ccc" stroke-dasharray="2 2"/>
+<rect x="530" y="222" width="20" height="22" fill="#fff" stroke="#ccc" stroke-dasharray="2 2"/>
+<rect x="550" y="222" width="20" height="22" fill="#fff" stroke="#ccc" stroke-dasharray="2 2"/>
+<rect x="570" y="222" width="20" height="22" fill="#fff" stroke="#ccc" stroke-dasharray="2 2"/>
+<rect x="590" y="222" width="20" height="22" fill="#fff" stroke="#ccc" stroke-dasharray="2 2"/>
+<rect x="610" y="222" width="20" height="22" fill="#fff" stroke="#ccc" stroke-dasharray="2 2"/>
+<rect x="630" y="222" width="20" height="22" fill="#fff" stroke="#ccc" stroke-dasharray="2 2"/>
+<text x="100.0" y="262.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#4a8a5c">executed: 5 actions at 30 Hz = 167 ms</text>
+<text x="400.0" y="262.0" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#666">planned, then discarded: 25 (from a frame that is now stale)</text>
+</svg><figcaption>Figure 11.8 &mdash; One call, end to end. Almost all the arithmetic is the single prefix pass. The ten flow steps add about 5%, and guidance with three candidates adds 24%, because every extra expert pass reads the same cache.</figcaption></figure>
+
+<p>Why execute only 5 of the 30 planned actions? The chunk was planned from a frame that is now stale, and its later actions are the most speculative. Executing the start of a long plan keeps the smoothness of chunks and the reactivity of replanning six times per second.</p>
+
+<p>Extra expert passes are cheap for the same reason. Guidance (Section 13.5) runs the expert twice per step over one cache, and the best of three chunks triples that: six loops cost 4.86 TFLOP per decision, only 24% more.</p>
+
+<p>Be careful, though: FLOPs are not time. At batch size 1 each small expert pass pays overheads the count does not see, so time a real call before choosing a control rate (Field Guide §15.3.4).</p>
+
+<p>Memory is the other bill: 3.3 billion weights × 2 bytes = 6.6 GB to run, plus a cache of tens of megabytes. Training fully with Adam needs about 16 bytes per weight, 53 GB before activations, so an 80 GB card.</p>
+
+<p>On a 24 GB card you freeze the vision encoder and most of the backbone and train the expert and heads, helped by memory tricks the papers box names.</p>
+
+<p>The released &pi;<sub>0.5</sub> checkpoints have already paid for pre-training, the expensive first row of the table in Section 11.3. Your job is the second row: post-training.</p>
+
+<div class="box rig"><div class="box-title">On your rig: read one config before you fine-tune anything</div>
+<p>LeRobot’s &pi;<sub>0.5</sub> port is in your checkout. Open <code>policies/pi05/configuration_pi05.py</code>:</p>
+<ul>
+<li><code>gemma_2b</code> and <code>gemma_300m</code> (lines 31&ndash;32): the backbone and the expert;</li>
+<li><code>chunk_size</code> and <code>n_action_steps</code>, both 50 (lines 36&ndash;37), and <code>num_inference_steps</code>, 10 (line 44);</li>
+<li><code>freeze_vision_encoder</code>, <code>train_expert_only</code> (lines 87&ndash;88), <code>gradient_checkpointing</code> (line 81): the 24 GB switches.</li>
+</ul>
+<p>The default executes all 50 actions before looking again: a second at &pi;<sub>0</sub>’s 50 Hz, five at your arm’s 10 Hz. Set <code>n_action_steps</code> to about 5 to 10, half a second to a second at your 10 Hz. It then replans often, as LeHome does with 3 to 5 of its 30.</p>
+<p>Its flow time runs backward (Section 10.4). Then time one call; it will be far slower than your SAC actor’s 60&ndash;73 Hz.</p></div>
+
+<p class="takeaway">One decision is one expensive pass over 783 tokens plus ten cheap expert passes, about 3.9 TFLOP every 167 ms; you will fine-tune such a model, not train one.</p>
+
+<div class="box checkpoint"><div class="box-title">Checkpoint</div>
+<ul>
+<li>Say what a VLM adds to a robot policy, what it does not, and why web data stays in every batch. (Section 11.1)</li>
+<li>Compute three-token attention weights by hand, and say why a plain average drowns “left”. (Section 11.2)</li>
+<li>Explain why the images are encoded once per decision, and what the one-way mask has to do with it. (Section 11.3)</li>
+<li>Explain why the draw +0.30 lands right without words and left with “left”. (Section 11.4)</li>
+<li>Say why only the chunk head can rank chunks, and what <code>.detach()</code> protects. (Section 11.5)</li>
+<li>Trace one decision: 783 tokens, one prefix pass, ten cheap expert passes, 5 of 30 actions executed. (Section 11.6)</li>
+</ul></div>
+
+<div class="box jargon"><div class="box-title">When you open the papers and the code</div>
+<ul>
+<li><strong>Model parts.</strong> SigLIP-So400m/14 is the vision encoder. PaliGemma is the ~3B VLM: a ~400M SigLIP feeding a ~2B Gemma. Papers call backbone plus expert a <em>mixture-of-experts-style</em> transformer.</li>
+<li><strong>&pi;<sup>*</sup><sub>0.6</sub></strong>: Gemma 3 4B backbone, 860M expert, and a separate 670M critic predicting a <em>distribution</em> over values.</li>
+<li><strong>FAST</strong> compresses a chunk with a discrete cosine transform (LeRobot’s <code>pi0_fast</code>).</li>
+<li><strong>Knowledge insulation</strong> stops the expert’s gradients at the backbone: &pi;<sup>*</sup><sub>0.6</sub>’s recipe, not plain &pi;<sub>0.5</sub>’s or LeHome’s.</li>
+<li><strong>Stop-gradient</strong>, sg(·), is <code>.detach()</code>. A <strong>linear probe</strong> is a one-matrix head.</li>
+<li><strong>LoRA</strong> trains small low-rank add-ons to frozen weights. <strong>Gradient checkpointing</strong> recomputes activations on the backward pass. <strong>Gradient accumulation</strong> sums several small batches’ gradients before one step.</li>
+</ul></div>
+
+<p><strong>Go deeper.</strong> Field Guide §11.1&ndash;11.7 has the full architecture, the two-stage recipe and every head. Read the &pi;<sub>0</sub> paper (Black et al., 2024) for the action expert and the &pi;<sub>0.5</sub> paper (Physical Intelligence, 2025a) for co-training.</p>
+
+<p><strong>Next.</strong> Chapter 12 asks whether you can improve such a model with PPO, as you train your rover, when a flow policy has no cheap log-probability (Section 10.5).</p>
+
+</section>

@@ -12,7 +12,7 @@ try { CDP = require('chrome-remote-interface'); }
 catch { CDP = require(path.join(MODULE_DIR, 'node_modules', 'chrome-remote-interface')); }
 
 const [html, pdfOut] = process.argv.slice(2);
-const PORT = 9223;
+const PORT = parseInt(process.env.RENDER_PORT || '9223', 10);  // override to run renders in parallel
 
 async function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 

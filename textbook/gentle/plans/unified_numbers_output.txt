@@ -1,0 +1,139 @@
+
+== U0. Canonical mug (GENTLE.md)
+demos [-1.2, -1.0, -0.8, 0.8, 1.0, 1.2]; mean 0.0000; variance 6.16/6 = 1.0267; sd 1.0132
+in mug: 2*Phi(0.5922) - 1 = 2*0.7231 - 1 = 0.44625 -> 44.6%; clears 0.5537
+
+== U1. Chapter 8: refinement machine on the straight-line mix (guess, move 1/steps-left of the gap)
+draw +0.30, 4 steps: s1: at +0.3000 guess -0.0000 right-share 50.0% -> +0.2250 | s2: at +0.2250 guess +0.1017 right-share 55.0% -> +0.1839 | s3: at +0.1839 guess +0.3441 right-share 67.2% -> +0.2640 | s4: at +0.2640 guess +0.8691 right-share 99.5% -> +0.8691
+draw -0.40, 4 steps: s1: at -0.4000 guess -0.0000 right-share 50.0% -> -0.3000 | s2: at -0.3000 guess -0.1353 right-share 43.4% -> -0.2451 | s3: at -0.2451 guess -0.4452 right-share 27.8% -> -0.3451 | s4: at -0.3451 guess -0.8911 right-share 0.1% -> -0.8911
+draw +0.30: 10 steps -> +0.8341; exact path (2000 steps) -> +0.8000
+in-mug share by number of steps (exact, via the draw threshold):
+    2 steps: |draw| < 0.7074 -> 52.07%
+    3 steps: |draw| < 0.2403 -> 18.99%
+    4 steps: |draw| < 0.0957 -> 7.63%
+    5 steps: |draw| < 0.0382 -> 3.04%
+   10 steps: |draw| < 0.0005 -> 0.04%
+Gaussian score at a = 1.0: log-density -1.419, density 0.242
+Gaussian score at a = 0.0: log-density -0.932, density 0.394
+
+== U2. Chapter 9: diffusion (variance-preserving) mix
+   heavy : 0.28*1.0 + 0.96*(-0.5) = -0.200
+   medium: 0.6*1.0 + 0.8*(-0.5) = +0.200
+   light : 0.96*1.0 + 0.28*(-0.5) = +0.820
+   training example at medium: noisy 0.2, label -0.5, output -0.3, loss 0.04
+   plausibilities at 0.2/medium: 0.5162 0.6065 0.6968 0.9406 0.8825 0.8096 sum 4.4522; guess +0.1849
+   pure  : guess always 0.0 -> 100.0% inside the mug
+   heavy : share of best guesses inside the mug (exact) 97.2%
+   medium: share of best guesses inside the mug (exact) 51.8%
+   light : share of best guesses inside the mug (exact) 0.3%
+   table at 0.24 (medium): needed draws +1.200 +1.050 +0.900 -0.300 -0.450 -0.600 | plausibilities 0.4868 0.5762 0.6670 0.9560 0.9037 0.8353 | sum 4.4249; right share 0.6090; guess +0.2208
+   table at 0.2496 (light): needed draws +5.006 +4.320 +3.634 -1.851 -2.537 -3.223 | plausibilities 0.0000 0.0001 0.0014 0.1802 0.0400 0.0056 | sum 0.2272; right share 0.9936; guess +0.8347
+   three-call trace from +0.30 (pure->medium->light->clean): at +0.3000 guess -0.0000 implied noise +0.3000 -> +0.2400 | at +0.2400 guess +0.2208 implied noise +0.1344 -> +0.2496 | at +0.2496 guess +0.8347 implied noise -1.9705 -> +0.8347
+      DDPM with fresh draws (-0.5, +0.5) from +0.30: +0.3000 -> -0.4000 -> -0.2214 -> -0.8237
+   three-call trace from +0.50 (pure->medium->light->clean): at +0.5000 guess +0.0000 implied noise +0.5000 -> +0.4000 | at +0.4000 guess +0.3581 implied noise +0.2314 -> +0.4086 | at +0.4086 guess +0.8658 implied noise -1.5094 -> +0.8658
+      DDPM with fresh draws (-0.5, +0.5) from +0.50: +0.5000 -> -0.4000 -> -0.2214 -> -0.8237
+   second start -0.4 -> -0.8529
+   three-call trace: starts with |start| < 0.107 still end in the mug
+   cosine-100 level 50: alpha-bar 0.4938; signal 0.7027; noise 0.7114
+   DDIM  1 steps: in mug 100.00% | start 0.5 -> +0.0003 | start 0.30 -> +0.0002
+   DDIM  2 steps: in mug  52.52% | start 0.5 -> +0.4488 | start 0.30 -> +0.2816
+   DDIM  3 steps: in mug  22.03% | start 0.5 -> +0.8343 | start 0.30 -> +0.6301
+   DDIM  4 steps: in mug  10.78% | start 0.5 -> +0.9350 | start 0.30 -> +0.8630
+   DDIM  5 steps: in mug   5.52% | start 0.5 -> +0.9344 | start 0.30 -> +0.8930
+   DDIM 10 steps: in mug   0.25% | start 0.5 -> +0.9235 | start 0.30 -> +0.8677
+   DDIM 20 steps: in mug   0.00% | start 0.5 -> +0.9266 | start 0.30 -> +0.8347
+   the diffusion road of the training pair (draw -0.5, demo +1.0) vs a straight road, by signal share:
+      signal share 0.00: diffusion road -0.500 | straight road -0.500
+      signal share 0.28: diffusion road -0.200 | straight road -0.080
+      signal share 0.60: diffusion road +0.200 | straight road +0.400
+      signal share 0.96: diffusion road +0.820 | straight road +0.940
+      signal share 1.00: diffusion road +1.000 | straight road +1.000
+
+== U3. Chapter 10: the canonical training line and the six lines through its midpoint
+   flow time 0.00: point -0.500
+   flow time 0.25: point -0.125
+   flow time 0.50: point +0.250
+   flow time 0.75: point +0.625
+   flow time 1.00: point +1.000
+   training step at flow time 0.5: point 0.25, target 1.5, output 1.1 -> loss 0.16, slope -0.80
+   six lines through 0.25 at u 0.5: needed draws +1.70 +1.50 +1.30 -0.30 -0.50 -0.70 | plausibilities 0.2357 0.3247 0.4296 0.9560 0.8825 0.7827 | sum 3.6112
+   averaged arrow +0.4057; guess +0.4529; right share 0.7259
+   exact landings (2000 steps): -1.80->-1.200 -1.20->-1.200 -0.70->-1.000 -0.50->-1.000 -0.25->-0.800 +0.30->+0.800 +0.70->+1.000 +1.20->+1.200 +1.80->+1.200
+   sixth boundaries: [-0.9674, -0.4307, 0.0, 0.4307, 0.9674]
+   +0.30 step 1: at +0.3000 arrow -0.3000 slope -1.0000 stretch 0.7500
+   +0.30 step 2: at +0.2250 arrow -0.1643 slope -0.7343 stretch 0.8164
+   +0.30 step 3: at +0.1839 arrow +0.3204 slope +1.4492 stretch 1.3623
+   +0.30 step 4: at +0.2640 arrow +2.4203 slope -2.6409 stretch 0.3398
+   lands +0.8691; total stretch 0.2834; density 1.3456; log-density +0.2968
+   draw -0.5, four steps -> -0.9090; exact -> -1.0000
+   straight road vs diffusion road, share of samples ending in the mug (perfect network):
+       1 steps: straight 100.00%   diffusion (cosine, DDIM) 100.00%
+       2 steps: straight  52.07%   diffusion (cosine, DDIM)  52.52%
+       3 steps: straight  18.99%   diffusion (cosine, DDIM)  22.03%
+       4 steps: straight   7.63%   diffusion (cosine, DDIM)  10.78%
+       5 steps: straight   3.04%   diffusion (cosine, DDIM)   5.52%
+      10 steps: straight   0.04%   diffusion (cosine, DDIM)   0.25%
+
+== U3b. The log-probability bill (one LeHome chunk), with SB3's default 10 epochs
+   360 numbers x 10 steps = 3,600 backward passes per log-probability
+   PPO: once when collected + once per epoch = 11 per chunk per update -> 39,600 passes; a Gaussian: 11 formula evaluations
+   sampling one chunk: 10 network calls
+
+== U3c. Weighted regression preview (10.6): critic scores of the six demos, temperature 1 (LeHome's)
+   weights 0.41 0.82 1.11 1.82 6.05 1.35 sum 11.55; shares 3.5% 7.1% 9.6% 15.8% 52.4% 11.7% ; right 79.8%
+   weighted flow right share (exact) 79.8%
+   draw -0.50: unweighted -> -1.000; weighted -> +0.800
+   draw +0.30: unweighted -> +0.800; weighted -> +1.000
+
+== U4. Chapter 11: words pick the mode; pi0.5 loss and heads on the canonical line
+   +0.30, ten steps, no instruction: first arrow -0.30; lands +0.8341; exact +0.8000
+   +0.30, ten steps, 'left': first arrow -1.30; lands -0.9468; exact -1.0000
+   ten steps, no instruction (exact): left 49.98%  in mug 0.04%  right 49.98%
+   ten steps, 'left': every draw lands left of the mug: max landing -0.800
+   perfect arrows at point 0.25, u 0.5: none +0.4057; 'right' +1.4736
+   L_flow (Section 10.2's line, 'go around the right of the mug') = 0.16; L_text = -ln 0.6 = 0.511
+   L_post = 0.511 + 10 x 0.16 = 2.111; actions' share 75.8% (without the 10: 0.671, 23.9%)
+   success head guess 0.5 (Pool A: 3 of 6 attempts clear); targets: clears 1 - 0.5 = +0.5, hits 0 - 0.5 = -0.5
+   BCE(clear) = -ln 0.5 = 0.693; chunk head says 0.2 for -1.0 -> MSE (0.2 - 0.5)^2 = 0.09
+   without detach: slope wrt success guess 2(0.2 - 1 + 0.5) = -0.60; loss zero at guess 0.8
+   with detach: slope wrt chunk output 2(0.2 - 0.5) = -0.60
+   heads loss: 0.16 + 0.05 x 0.693 + 0.1 x 0.09 = 0.160 + 0.035 + 0.009 = 0.204; actions 78.6%
+   all weights 1: 0.16 + 0.693 + 0.09 = 0.943; actions 17.0%
+
+== U5. Chapter 12: Pool A, 'six attempts on the arm' (success = clears the band, |a| >= 0.6)
+   attempts [-1.0, -0.5, 0.2, 0.4, 0.8, 1.0]; rewards [1, 0, 0, 0, 1, 1]; usual outcome 0.5; advantages [0.5, -0.5, -0.5, -0.5, 0.5, 0.5]
+   temperature inf: weights succ 1.0000 fail 1.0000; share each succ 16.67% each fail 16.67%; successes 50.0%
+   temperature 2: weights succ 1.2840 fail 0.7788; share each succ 20.75% each fail 12.58%; successes 62.2%
+   temperature 1: weights succ 1.6487 fail 0.6065; share each succ 24.37% each fail 8.96%; successes 73.1%
+   temperature 0.5: weights succ 2.7183 fail 0.3679; share each succ 29.36% each fail 3.97%; successes 88.1%
+   temperature 0.25: weights succ 7.3891 fail 0.1353; share each succ 32.73% each fail 0.60%; successes 98.2%
+   temperature 0.5: sum 9.2585; 1,000 draws -> 294 per success, 40 per failure; loudness ratio 7.389
+   PPO on a = +0.8 (advantage +0.5), sd 1.0132: heights 0.2883 0.3304 0.3642; ratios 1.146 1.263
+   scores: step 1 min(0.573, 0.573); step 2 min(0.632, 0.600)
+   ratio reaches 1.2 at mean 0.2846; log-heights -1.2438 -1.1074 diff 0.1364
+   log wobble +-0.7 -> ratio 0.497 to 2.014; span / window = 3.8x
+   LeHome sampler cap e^4 = 54.60; 40 min / 30 s = 80 episodes per checkpoint; x0.98 halves after 34.3 rounds
+   weighted flow step, attempt +0.8 (adv +0.5), draw -0.5, u 0.5: point +0.15, target 1.3, output 1.0, miss -0.3, squared 0.09, weight 2.7183, weighted 0.2446, slope -1.631
+   weighted flow step, attempt +0.4 (adv -0.5), draw -0.5, u 0.5: point -0.05, target 0.9, output 0.6, miss -0.3, squared 0.09, weight 0.3679, weighted 0.0331, slope -0.221
+
+== U6. Chapter 13: Pool B, 'the six demonstrations, scored by a critic'
+   scores [-0.9, -0.2, 0.1, 0.6, 1.8, 0.3]; mean +0.2833
+   AWR temperature 0.5: sum 43.7975; shares 0.38% 1.53% 2.79% 7.58% 83.56% 4.16%; two not-good 1.9%; right 95.3%
+   AWR temperature 1.0: sum 11.5521; shares 3.52% 7.09% 9.57% 15.77% 52.37% 11.68%; two not-good 10.6%; right 79.8%
+   AWR temperature 2.0: sum 7.5650; shares 8.43% 11.96% 13.90% 17.84% 32.51% 15.36%; two not-good 20.4%; right 65.7%
+   30th-percentile cut -0.0500; tags ['not good', 'not good', 'good', 'good', 'good', 'good']
+   counting: right 1.0000 x 0.5 = 0.5000; left 0.3333 x 0.5 = 0.1667; P(right|good) = 0.7500
+   median cut +0.2000; drift +0.3: zero cut tags [0, 1, 1, 1, 1, 1], percentile cut +0.2500
+   one Gaussian on the good four: mean 0.5500 sd 0.7921 in mug 45.2%
+   perfect arrow at 0.25, u 0.5 [none]: +0.4057
+   perfect arrow at 0.25, u 0.5 [good]: +0.9704
+   perfect arrow at 0.25, u 0.5 [not good]: -2.6683
+   draw -0.5, four steps, no tag (4 dp, halves up): at -0.5000 guess -0.0000 gap +0.5000 move +0.1250 -> -0.3750 | at -0.3750 guess -0.1686 gap +0.2064 move +0.0688 -> -0.3062 | at -0.3062 guess -0.5363 gap -0.2301 move -0.1151 -> -0.4213 | at -0.4213 guess -0.9090 gap -0.4877 move -0.4877 -> -0.9090
+   draw -0.5, four steps, good (4 dp, halves up): at -0.5000 guess +0.5500 gap +1.0500 move +0.2625 -> -0.2375 | at -0.2375 guess +0.4711 gap +0.7086 move +0.2362 -> -0.0013 | at -0.0013 guess +0.4660 gap +0.4673 move +0.2337 -> +0.2324 | at +0.2324 guess +0.8583 gap +0.6259 move +0.6259 -> +0.8583
+   draw -0.5, 400 steps: none -1.0000, good +0.8000
+   dial g=0: counting right 50.00% | flow right 50.00% | per demo 16.6 16.7 16.7 16.7 16.7 16.6 | draw -0.5, four steps -> -0.9090
+   dial g=1: counting right 75.00% | flow right 75.05% | per demo 0.0 0.0 24.9 25.1 25.1 24.9 | draw -0.5, four steps -> +0.8583
+   dial g=2: counting right 90.00% | flow right 92.42% | per demo 0.0 0.0 7.6 23.3 33.2 35.9 | draw -0.5, four steps -> +0.9716
+   dial g=3: counting right 96.43% | flow right 98.42% | per demo 0.0 0.0 1.6 12.7 36.4 49.4 | draw -0.5, four steps -> +1.0276
+   dial g=5: counting right 99.59% | flow right 99.98% | per demo 0.0 0.0 0.0 0.9 21.1 78.1 | draw -0.5, four steps -> +1.0878
+   dial g=7: counting right 99.95% | flow right 100.00% | per demo 0.0 0.0 0.0 0.0 4.3 95.7 | draw -0.5, four steps -> +1.1284

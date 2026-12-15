@@ -1,0 +1,867 @@
+<section class="chapter" id="gch10">
+<h1>Chapter 10 — Flow matching</h1>
+
+<h2>The chapter in one page</h2>
+
+<p>Its loop is simpler than Chapter 9’s, and that is the point of flow matching. You have even run its sampler already: Section 8.5’s “move part of the way toward the guess” was a flow-matching sampler under another name.</p>
+
+<ul>
+<li>Chapter 9’s diffusion policy can say “left or right, never the middle”. But its road from noise to action bends. A plain step misses a bend, so its samplers stay on the road only by re-mixing at every level.</li>
+<li>Flow matching joins a noise draw to a demo by a straight line. It teaches a network the arrow along that line: demo minus draw, the same at every point.</li>
+<li>Training is plain regression onto that arrow. Sampling is a for-loop of a few small steps: ten in π<sub>0</sub>, π<sub>0.5</sub> and LeHome.</li>
+<li>Lines from different pairs cross, so the network learns their average arrow at each point. That average says: aim at your current best guess, and arrive on time.</li>
+<li>Followed in small steps, those averaged arrows still carry the noise to a left swing or a right swing, never into the mug.</li>
+<li>The price is the log-probability. A flow policy has no cheap one, so PPO is out. What survives is the regression itself, which you can weight or condition (Chapters 12 and 13).</li>
+</ul>
+
+<p>Figure 10.1 lays the argument out as six boxes.</p>
+
+<figure>
+<svg viewBox="0 0 680 292" width="680" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="g10f1arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#666"/></marker></defs>
+<rect x="12" y="22" width="196" height="104" rx="6" fill="#eaf1f8" stroke="#9db8d2" stroke-width="1.5"/>
+<text x="24.0" y="44.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="start" font-weight="600">1  The problem</text>
+<text x="198.0" y="44.0" font-family="Noto Sans" font-size="10" fill="#999" text-anchor="end">10.1</text>
+<text x="24.0" y="68.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">a plain step misses</text>
+<text x="24.0" y="84.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">a bent road (Chapter 9’s)</text>
+<text x="24.0" y="110.0" font-family="Noto Sans" font-size="11" fill="#b0703a" text-anchor="start">3 plain steps: 0.71, not 1.0</text>
+<rect x="242" y="22" width="196" height="104" rx="6" fill="#eaf1f8" stroke="#9db8d2" stroke-width="1.5"/>
+<text x="254.0" y="44.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="start" font-weight="600">2  A straight line</text>
+<text x="428.0" y="44.0" font-family="Noto Sans" font-size="10" fill="#999" text-anchor="end">10.1</text>
+<text x="254.0" y="68.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">one draw → one demo,</text>
+<text x="254.0" y="84.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">arrow = demo − draw</text>
+<text x="254.0" y="110.0" font-family="Noto Sans" font-size="11" fill="#b0703a" text-anchor="start">−0.5 → +1.0: arrow 1.5</text>
+<rect x="472" y="22" width="196" height="104" rx="6" fill="#eaf1f8" stroke="#9db8d2" stroke-width="1.5"/>
+<text x="484.0" y="44.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="start" font-weight="600">3  Training</text>
+<text x="658.0" y="44.0" font-family="Noto Sans" font-size="10" fill="#999" text-anchor="end">10.2</text>
+<text x="484.0" y="68.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">from a point on the line,</text>
+<text x="484.0" y="84.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">predict the line’s arrow</text>
+<text x="484.0" y="110.0" font-family="Noto Sans" font-size="11" fill="#b0703a" text-anchor="start">point 0.25 → target 1.5</text>
+<rect x="12" y="168" width="196" height="104" rx="6" fill="#eaf1f8" stroke="#9db8d2" stroke-width="1.5"/>
+<text x="24.0" y="190.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="start" font-weight="600">4  Lines cross</text>
+<text x="198.0" y="190.0" font-family="Noto Sans" font-size="10" fill="#999" text-anchor="end">10.3</text>
+<text x="24.0" y="214.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">learn the average arrow:</text>
+<text x="24.0" y="230.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">aim at the best guess</text>
+<text x="24.0" y="256.0" font-family="Noto Sans" font-size="11" fill="#b0703a" text-anchor="start">six lines at 0.25 → 0.41</text>
+<rect x="242" y="168" width="196" height="104" rx="6" fill="#eaf1f8" stroke="#9db8d2" stroke-width="1.5"/>
+<text x="254.0" y="190.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="start" font-weight="600">5  Sampling</text>
+<text x="428.0" y="190.0" font-family="Noto Sans" font-size="10" fill="#999" text-anchor="end">10.4</text>
+<text x="254.0" y="214.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">a few small steps,</text>
+<text x="254.0" y="230.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">random only at the start</text>
+<text x="254.0" y="256.0" font-family="Noto Sans" font-size="11" fill="#b0703a" text-anchor="start">4 steps: +0.30 → +0.87</text>
+<rect x="472" y="168" width="196" height="104" rx="6" fill="#ffffff" stroke="#b04a4a" stroke-width="1.5"/>
+<text x="484.0" y="190.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="start" font-weight="600">6  The price</text>
+<text x="658.0" y="190.0" font-family="Noto Sans" font-size="10" fill="#999" text-anchor="end">10.5–10.6</text>
+<text x="484.0" y="214.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">no cheap log-probability;</text>
+<text x="484.0" y="230.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">weight the regression</text>
+<text x="484.0" y="256.0" font-family="Noto Sans" font-size="11" fill="#b0703a" text-anchor="start">one chunk: 3,600 passes</text>
+<line x1="210" y1="74.0" x2="238" y2="74.0" stroke="#666" stroke-width="1.5" marker-end="url(#g10f1arr)"/>
+<line x1="440" y1="74.0" x2="468" y2="74.0" stroke="#666" stroke-width="1.5" marker-end="url(#g10f1arr)"/>
+<line x1="210" y1="220.0" x2="238" y2="220.0" stroke="#666" stroke-width="1.5" marker-end="url(#g10f1arr)"/>
+<line x1="440" y1="220.0" x2="468" y2="220.0" stroke="#666" stroke-width="1.5" marker-end="url(#g10f1arr)"/>
+<path d="M570.0,128 L570.0,147.0 L110.0,147.0 L110.0,166" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#g10f1arr)"/>
+</svg>
+<figcaption>Figure 10.1 — The whole chapter on one page. The top row is the idea: a bending road, a straight line, and the regression that learns it. The bottom row is what follows: crossing lines, a short sampling loop, and the price in log-probability. The orange line in each box is the mug number you will compute in that section.</figcaption>
+</figure>
+
+<p class="symbols">Symbols in this chapter. New: \(u\) flow time (0 at the draw, 1 at the action) · \(a^u\) the point on a line at flow time \(u\) · \(v_\theta\) the network’s arrow. Reused: \(a\) an action · \(z\) the noise draw · \(\hat a\) the guess of the finished action · \(o\) the observation.</p>
+
+<p class="takeaway">Join noise to demos by straight lines, learn the average arrow by regression, follow it in about ten steps, and give up the log-probability in exchange.</p>
+
+<!-- ============================================================ 10.1 -->
+<h2>10.1 The same goal, a straighter road</h2>
+
+<p>Chapter 9 in three sentences. A network learns to guess the noise hidden in a noisy action. Sampling walks from pure noise back to a clean action in many small steps. DDIM, a second sampler for the same network, cut that walk to about ten network calls.</p>
+
+<p>Here is what we want: few network calls per chunk, and the simplest possible step between them. Every call costs time inside a control loop, and every extra rule is one more thing to configure wrong.</p>
+
+<p>The simplest step is Section 8.5’s: find the direction where you are, and hold it to the end of the step. Can it walk Chapter 9’s road? Follow one pair: the draw −0.5 and the right swing +1.0. This pair will run through the whole chapter.</p>
+
+<p>Mix the pair Chapter 9’s way. At its three noise levels the mix sits at −0.20, +0.20 and +0.82 (Section 9.1). Then it reaches the demo, +1.0.</p>
+
+<p>A straight road between the same two ends would pass −0.08, +0.40 and +0.94 at those levels. Chapter 9’s road lags below the straight one, then catches up steeply near the end: it bends upward, because Chapter 9 picks its two shares so that their squares add to 1.</p>
+
+<p>Now take three plain steps along the bent road, each covering one third of the share. A step’s direction is how fast the mix climbs as the share grows. Measure it with a small nudge of the share where the step starts, then hold it to the end of the step. Watch where the third step lands.</p>
+
+<pre class="calc">Chapter 9's road: direction = how fast the mix climbs as the share grows
+  share 0:      mix = −0.500
+  share 0.01:   noise share 0.99995 (the squares add to 1)
+                mix = 0.01 × 1.0 + 0.99995 × (−0.5) = −0.490
+  climb 0.010 for a nudge of 0.01, so the direction is 1.00
+  the same nudge at shares 1/3 and 2/3 gives 1.18 and 1.45
+three plain steps, each holding its starting direction:
+  step 1:  1.00 ÷ 3 = 0.333     −0.500 + 0.333 = −0.167
+  step 2:  1.18 ÷ 3 = 0.393     −0.167 + 0.393 = +0.226
+  step 3:  1.45 ÷ 3 = 0.483     +0.226 + 0.483 = +0.709    (demo +1.0)</pre>
+
+<p>The plain steps land at +0.71, well short of +1.0. The first direction, 1.00, is flatter than the straight road’s 1.5, because at first the noise share barely shrinks below 1. Later it collapses, the road turns upward during each step, and a step that holds its starting direction cannot follow a turn. Figure 10.2 shows both roads.</p>
+
+<p>This is not what Section 9.3 did. Chapter 9’s re-mix stays on the bent road by rebuilding the point from the mix at every level; for this one pair it would land exactly on +1.0. That bookkeeping is the price. A plain step that holds its direction, the kind Section 8.5’s machine takes, misses (+0.71).</p>
+
+<figure>
+<svg viewBox="0 0 680 272" width="680" xmlns="http://www.w3.org/2000/svg">
+<rect x="60" y="100.0" width="250" height="120.0" fill="#b04a4a" fill-opacity="0.08"/>
+<text x="306.0" y="113.0" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="end">mug</text>
+<line x1="60" y1="230.0" x2="310" y2="230.0" stroke="#666" stroke-width="1"/>
+<line x1="60" y1="230.0" x2="60" y2="35.0" stroke="#666" stroke-width="1"/>
+<line x1="56" y1="220.0" x2="60" y2="220.0" stroke="#666" stroke-width="1"/>
+<text x="53.0" y="223.5" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">−0.6</text>
+<line x1="56" y1="160.0" x2="60" y2="160.0" stroke="#666" stroke-width="1"/>
+<text x="53.0" y="163.5" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">0</text>
+<line x1="56" y1="100.0" x2="60" y2="100.0" stroke="#666" stroke-width="1"/>
+<text x="53.0" y="103.5" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">+0.6</text>
+<line x1="56" y1="40.0" x2="60" y2="40.0" stroke="#666" stroke-width="1"/>
+<text x="53.0" y="43.5" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">+1.2</text>
+<line x1="60" y1="60.0" x2="310" y2="60.0" stroke="#bbb" stroke-width="1" stroke-dasharray="3 3"/>
+<text x="60.0" y="20.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="start" font-weight="600">Chapter 9’s mix: squares of the shares add to 1</text>
+<text x="60.0" y="245.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">0</text>
+<text x="310.0" y="245.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">1</text>
+<text x="185.0" y="259.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">share of the demo in the mix →</text>
+<circle cx="310.0" cy="60.0" r="5" fill="#4a8a5c"/>
+<text x="302.0" y="52.0" font-family="Noto Sans" font-size="10" fill="#4a8a5c" text-anchor="end">demo +1.0</text>
+<circle cx="60.0" cy="210.0" r="4" fill="#b0703a"/>
+<text x="68.0" y="224.0" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="start">draw −0.5</text>
+<polyline points="60.0,210.0 61.2,209.5 62.5,209.0 63.8,208.5 65.0,208.0 66.2,207.5 67.5,207.0 68.8,206.5 70.0,206.0 71.2,205.4 72.5,204.9 73.8,204.4 75.0,203.9 76.2,203.4 77.5,202.9 78.8,202.4 80.0,201.8 81.2,201.3 82.5,200.8 83.8,200.3 85.0,199.7 86.2,199.2 87.5,198.7 88.8,198.2 90.0,197.6 91.2,197.1 92.5,196.6 93.8,196.0 95.0,195.5 96.2,195.0 97.5,194.4 98.8,193.9 100.0,193.4 101.2,192.8 102.5,192.3 103.8,191.7 105.0,191.2 106.2,190.6 107.5,190.1 108.8,189.5 110.0,189.0 111.2,188.4 112.5,187.9 113.8,187.3 115.0,186.8 116.2,186.2 117.5,185.7 118.8,185.1 120.0,184.5 121.2,184.0 122.5,183.4 123.8,182.8 125.0,182.3 126.2,181.7 127.5,181.1 128.8,180.6 130.0,180.0 131.2,179.4 132.5,178.9 133.8,178.3 135.0,177.7 136.2,177.1 137.5,176.5 138.8,176.0 140.0,175.4 141.2,174.8 142.5,174.2 143.8,173.6 145.0,173.0 146.2,172.4 147.5,171.8 148.8,171.2 150.0,170.6 151.2,170.1 152.5,169.5 153.8,168.9 155.0,168.2 156.2,167.6 157.5,167.0 158.8,166.4 160.0,165.8 161.2,165.2 162.5,164.6 163.8,164.0 165.0,163.4 166.2,162.8 167.5,162.1 168.8,161.5 170.0,160.9 171.2,160.3 172.5,159.7 173.8,159.0 175.0,158.4 176.2,157.8 177.5,157.1 178.8,156.5 180.0,155.9 181.2,155.2 182.5,154.6 183.8,153.9 185.0,153.3 186.2,152.7 187.5,152.0 188.8,151.4 190.0,150.7 191.2,150.1 192.5,149.4 193.8,148.7 195.0,148.1 196.2,147.4 197.5,146.8 198.8,146.1 200.0,145.4 201.2,144.8 202.5,144.1 203.8,143.4 205.0,142.7 206.2,142.1 207.5,141.4 208.8,140.7 210.0,140.0 211.2,139.3 212.5,138.6 213.8,137.9 215.0,137.2 216.2,136.5 217.5,135.8 218.8,135.1 220.0,134.4 221.2,133.7 222.5,133.0 223.8,132.3 225.0,131.6 226.2,130.8 227.5,130.1 228.8,129.4 230.0,128.7 231.2,127.9 232.5,127.2 233.8,126.5 235.0,125.7 236.2,125.0 237.5,124.2 238.8,123.5 240.0,122.7 241.2,121.9 242.5,121.2 243.8,120.4 245.0,119.6 246.2,118.9 247.5,118.1 248.8,117.3 250.0,116.5 251.2,115.7 252.5,114.9 253.8,114.1 255.0,113.3 256.2,112.5 257.5,111.7 258.8,110.8 260.0,110.0 261.2,109.2 262.5,108.3 263.8,107.5 265.0,106.6 266.2,105.8 267.5,104.9 268.8,104.0 270.0,103.1 271.2,102.2 272.5,101.3 273.8,100.4 275.0,99.5 276.2,98.6 277.5,97.7 278.8,96.7 280.0,95.7 281.2,94.8 282.5,93.8 283.8,92.8 285.0,91.8 286.2,90.8 287.5,89.7 288.8,88.7 290.0,87.6 291.2,86.5 292.5,85.4 293.8,84.2 295.0,83.1 296.2,81.9 297.5,80.6 298.8,79.3 300.0,78.0 301.2,76.6 302.5,75.2 303.8,73.6 305.0,71.9 306.2,70.1 307.5,68.1 308.8,65.5 310.0,60.0" fill="none" stroke="#9db8d2" stroke-width="3"/>
+<circle cx="130.0" cy="180.0" r="3.5" fill="#fff" stroke="#666" stroke-width="1.5"/>
+<text x="124.0" y="174.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">−0.20</text>
+<circle cx="210.0" cy="140.0" r="3.5" fill="#fff" stroke="#666" stroke-width="1.5"/>
+<text x="204.0" y="134.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">+0.20</text>
+<circle cx="300.0" cy="78.0" r="3.5" fill="#fff" stroke="#666" stroke-width="1.5"/>
+<text x="292.0" y="80.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">+0.82</text>
+<polyline points="60.0,210.0 143.3,176.7 226.7,137.4 310.0,89.2" fill="none" stroke="#b04a4a" stroke-width="1.6" stroke-dasharray="6 4"/>
+<circle cx="143.3" cy="176.7" r="3" fill="#b04a4a"/>
+<circle cx="226.7" cy="137.4" r="3" fill="#b04a4a"/>
+<path d="M305.0,84.2 L315.0,94.2 M305.0,94.2 L315.0,84.2" stroke="#b04a4a" stroke-width="2"/>
+<text x="319.0" y="93.2" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="start">+0.71</text>
+<text x="70.0" y="45.0" font-family="Noto Sans" font-size="11" fill="#b04a4a" text-anchor="start">3 plain steps miss</text>
+<rect x="400" y="100.0" width="250" height="120.0" fill="#b04a4a" fill-opacity="0.08"/>
+<text x="646.0" y="113.0" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="end">mug</text>
+<line x1="400" y1="230.0" x2="650" y2="230.0" stroke="#666" stroke-width="1"/>
+<line x1="400" y1="230.0" x2="400" y2="35.0" stroke="#666" stroke-width="1"/>
+<line x1="396" y1="220.0" x2="400" y2="220.0" stroke="#666" stroke-width="1"/>
+<text x="393.0" y="223.5" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">−0.6</text>
+<line x1="396" y1="160.0" x2="400" y2="160.0" stroke="#666" stroke-width="1"/>
+<text x="393.0" y="163.5" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">0</text>
+<line x1="396" y1="100.0" x2="400" y2="100.0" stroke="#666" stroke-width="1"/>
+<text x="393.0" y="103.5" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">+0.6</text>
+<line x1="396" y1="40.0" x2="400" y2="40.0" stroke="#666" stroke-width="1"/>
+<text x="393.0" y="43.5" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">+1.2</text>
+<line x1="400" y1="60.0" x2="650" y2="60.0" stroke="#bbb" stroke-width="1" stroke-dasharray="3 3"/>
+<text x="400.0" y="20.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="start" font-weight="600">This chapter’s mix: the shares add to 1</text>
+<text x="400.0" y="245.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">0</text>
+<text x="650.0" y="245.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">1</text>
+<text x="525.0" y="259.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">share of the demo in the mix →</text>
+<circle cx="650.0" cy="60.0" r="5" fill="#4a8a5c"/>
+<text x="642.0" y="52.0" font-family="Noto Sans" font-size="10" fill="#4a8a5c" text-anchor="end">demo +1.0</text>
+<circle cx="400.0" cy="210.0" r="4" fill="#b0703a"/>
+<text x="408.0" y="224.0" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="start">draw −0.5</text>
+<polyline points="400.0,210.0 650.0,60.0" fill="none" stroke="#4a8a5c" stroke-width="2.5"/>
+<circle cx="483.3" cy="160.0" r="4" fill="#4a8a5c"/>
+<text x="491.3" y="172.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="start">0.0</text>
+<circle cx="566.7" cy="110.0" r="4" fill="#4a8a5c"/>
+<text x="574.7" y="122.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="start">+0.5</text>
+<text x="410.0" y="45.0" font-family="Noto Sans" font-size="11" fill="#4a8a5c" text-anchor="start">3 plain steps land exactly</text>
+</svg>
+<figcaption>Figure 10.2 — The same draw (−0.5) and demo (+1.0), mixed two ways. Left: Chapter 9’s shares have squares that add to 1, so the road bends through its three noise levels (hollow dots), and three plain steps that hold their starting direction (red dashes and dots) land at +0.71. Chapter 9’s re-mix would stay on the curve. Right: this chapter’s shares add to 1, so the road is straight and the same three plain steps land exactly on the demo.</figcaption>
+</figure>
+
+<p>Flow matching takes the other way out: make the road straight, so that the plain step is enough. Mix with two shares that add to 1, so the point is (1 − share) × draw + share × demo. The block takes the same three plain steps on it.</p>
+
+<pre class="calc">this chapter's mix: (1 − share) × draw + share × demo   (the shares add to 1)
+  direction everywhere: 1.0 − (−0.5) = 1.5;   a third of it: 1.5 ÷ 3 = 0.5
+  three plain steps:  −0.5 → 0.0 → +0.5 → +1.0   exactly</pre>
+
+<p>Each step climbs by 0.5, and the direction never changes, so the third step lands on the demo with no bookkeeping at all.</p>
+
+<p>The share now has a name. Papers call it <strong>flow time</strong>, and this book writes it \(u\). Flow time 0 is the draw, and flow time 1 is the demo. Think of it as “how far along the line you are”.</p>
+
+<p>Why does the fix work? A big step goes wrong only if the direction changes during the step. On a straight road walked at constant speed, it never does. So a big step is not approximately right but exactly right, however big it is.</p>
+
+<p>An analogy, with its limit: you drive to a town 60 km away. On a straight highway one glance is enough: point the car, set the cruise control, and arrive. On a mountain road of switchbacks, a handful of glances puts you in a ditch; you must look constantly. Chapter 9’s road is the switchbacks; flow matching’s is the highway.</p>
+
+<p>Where the analogy breaks: a real highway exists before you drive on it. Here the road is the network’s learned arrows. Where training lines cross, those arrows bend a little (Section 10.3), so this highway still needs about ten glances, not one.</p>
+
+<p class="takeaway">For one draw and one demo, a plain step lands exactly on a straight road and misses on a bent one; Section 10.3 shows what averaging many pairs does to that.</p>
+
+<!-- ============================================================ 10.2 -->
+<h2>10.2 Training: one line, one arrow</h2>
+
+<p>We need a training signal for “which way, and how fast”, built from nothing but demos and noise.</p>
+
+<p>The obvious try is to train a network to map each draw straight to its demo. A draw says nothing about which demo it was paired with, so the network learns their average, 0.0, in the mug (Section 8.4).</p>
+
+<p>The fix is to stop asking for the destination in one go. Ask instead for the direction at the point where you are, take a small step, and ask again.</p>
+
+<p>At flow time 0 the point is just the draw, so the first direction still aims at the average, as the obvious try did. But after a step or two the point has drifted toward one side, and from there it does carry information about where you are heading. Section 10.3 shows this on the mug, and Section 10.4 shows what happens if you skip the re-asking.</p>
+
+<p>Build the line for our pair, the draw −0.5 and the demo +1.0. It is the green line on the right of Figure 10.2. The draw is Section 8.4’s noise draw. The block walks along the line in quarters of flow time; watch the gaps between the points.</p>
+
+<pre class="calc">point = (1 − flow time) × draw + flow time × demo        draw −0.5, demo +1.0
+  flow time 0.00:  1.00 × (−0.5) + 0.00 × 1.0 = −0.500 + 0.000 = −0.500
+  flow time 0.25:  0.75 × (−0.5) + 0.25 × 1.0 = −0.375 + 0.250 = −0.125
+  flow time 0.50:  0.50 × (−0.5) + 0.50 × 1.0 = −0.250 + 0.500 = +0.250
+  flow time 0.75:  0.25 × (−0.5) + 0.75 × 1.0 = −0.125 + 0.750 = +0.625
+  flow time 1.00:  0.00 × (−0.5) + 1.00 × 1.0 = +0.000 + 1.000 = +1.000
+each quarter of flow time moves the point 0.375:   0.375 ÷ 0.25 = 1.5
+demo minus draw:   1.0 − (−0.5) = 1.5</pre>
+
+<p>Every gap is the same, 0.375 per quarter, so the point moves at a constant speed of 1.5. That speed is exactly demo minus draw. Call it <strong>the line’s arrow</strong>: it says which way and how fast, and it is the same at every point of the line.</p>
+
+<p>One bridge to Chapter 8. Flow time is Section 8.5’s noise level run backwards: flow time 0.25 is noise level 0.75.</p>
+
+<p>Now the training rule. Pick a demo, a draw and a flow time, and compute the point. Ask the network for an arrow there, and grade it by its squared gap from the line’s arrow. In symbols:</p>
+
+<div class="key-eq">\[ \text{loss} \;=\; \Big(\, \underbrace{v_\theta(a^u, u, o)}_{\text{network's arrow}} \;-\; \underbrace{(a - z)}_{\text{the line's arrow}} \,\Big)^2 , \qquad \underbrace{a^u = (1-u)\,z + u\,a}_{\text{the point on the line}} \]</div>
+
+<div class="box plain"><div class="box-title">Reading it aloud</div>
+<p>\(v_\theta(a^u, u, o)\) is the network. It reads three things: the point on the line, the flow time and the observation. It answers with one arrow.</p>
+<p>\(a - z\) is the line’s own arrow, demo minus draw, and the square is the squared gap. For a whole chunk, square each of the 360 differences and add them up.</p>
+<p>On our line at flow time 0.5, the point is 0.25 and the target is 1.5. There is only one mug observation, so \(o\) never changes in this chapter.</p>
+</div>
+
+<p>Here is one training step, by hand. Take our line at flow time 0.5, where the point is 0.25. Notice that this point sits inside the mug band. That is harmless: in-between points are never executed, only the end of sampling is.</p>
+
+<pre class="calc">input:    point 0.25, flow time 0.5, the observation
+target:   the line's arrow, 1.5
+output:   1.1   (a half-trained network)
+gap      = 1.1 − 1.5 = −0.4
+loss     = (−0.4)² = 0.16
+gradient = 2 × gap = 2 × (−0.4) = −0.8   (gap² changes at a rate of 2 × gap)</pre>
+
+<p>The gradient is negative, so a gradient step pushes the output up, toward 1.5. Hold that thought: this output will never reach 1.5. Section 10.3 says why.</p>
+
+<p>In code, one training step is six lines. For a LeHome chunk, the demo is 30 × 12 numbers instead of one, and nothing else changes.</p>
+
+<pre class="code"># one training step
+o, a = batch                           # observation; demo chunk (30 x 12 numbers in LeHome)
+z = normal(0, 1, a.shape)              # the noise draw
+u = uniform(0, 1, (batch_size, 1, 1))  # one FLOW time per sample; not the robot's clock
+a_u = (1 - u) * z + u * a              # the point on the line
+loss = mse(v_theta(a_u, u, o), a - z)  # predict the line's arrow
+loss.backward(); opt.step()</pre>
+
+<p>Why is this easy? It is ordinary supervised regression: an input, a target, a squared error, with the observation as one more input (Section 9.5). There is no likelihood to compute and no noise schedule to tune. Why it also generates swings rather than the mug is Section 10.3’s question.</p>
+
+<div class="box pitfall"><div class="box-title">Pitfalls</div>
+<p><strong>Flow time is not the robot’s clock.</strong> The whole sweep from flow time 0 to 1 runs inside one control decision. The robot never sees it, and nothing is ever discounted over it. If you catch yourself raising a discount to the power of flow time, stop.</p>
+<p><strong>One flow time per sample, not per batch.</strong> A shared flow time trains one slice of the line per update: right on average, but far noisier.</p>
+<p><strong>Papers and code disagree about which end is noise.</strong> Find the line that mixes noise and action, and read the direction from it. Section 10.4’s rig box shows code that runs backwards.</p>
+</div>
+
+<p class="takeaway">Training is regression: from a point on a draw-to-demo line, predict that line’s constant arrow.</p>
+
+<!-- ============================================================ 10.3 -->
+<h2>10.3 When lines cross</h2>
+
+<p>This is the heart of the chapter, so we go slowly. The network gets one input, a point and a flow time, and must give one answer. So every point needs exactly one arrow.</p>
+
+<p>Here is the objection. Exactly six training lines pass through the point 0.25 at flow time 0.5, one per demo: for each demo, only one draw puts its line there. Figure 10.3 shows them. Our line from Section 10.2 is one of them, the one heading to +1.0.</p>
+
+<p>Where did each line start? Work backwards from the point. This is Section 9.2’s needed draw, with signal share 0.5 and noise share 0.5. Here it is for the demo −1.2, one move per line.</p>
+
+<pre class="calc">point = 0.5 × draw + 0.5 × demo
+0.25  = 0.5 × draw + 0.5 × (−1.2)
+0.25  = 0.5 × draw − 0.60
+0.85  = 0.5 × draw
+draw  = 0.85 ÷ 0.5 = +1.7
+its arrow:  demo − draw = −1.2 − 1.7 = −2.9</pre>
+
+<p>To reach the left swing −1.2 by the end, a line through this point must have started at +1.7 and must run at −2.9. The table further down does the same for all six demos. Their arrows run from −2.9 to +1.9: one input, six targets.</p>
+
+<figure>
+<svg viewBox="0 0 680 300" width="680" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="g10f3arr" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,1 L12,6 L0,11 z" fill="#333"/></marker></defs>
+<rect x="110" y="117.0" width="470" height="66.0" fill="#b04a4a" fill-opacity="0.08"/>
+<text x="116.0" y="130.0" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="start">mug</text>
+<line x1="110" y1="238.0" x2="580" y2="194.0" stroke="#ddd" stroke-width="1"/>
+<line x1="110" y1="150.0" x2="580" y2="216.0" stroke="#ddd" stroke-width="1"/>
+<line x1="110" y1="117.0" x2="580" y2="84.0" stroke="#ddd" stroke-width="1"/>
+<line x1="110" y1="89.5" x2="580" y2="106.0" stroke="#ddd" stroke-width="1"/>
+<line x1="110" y1="40.0" x2="580" y2="95.0" stroke="#ddd" stroke-width="1"/>
+<line x1="110" y1="254.5" x2="580" y2="205.0" stroke="#ddd" stroke-width="1"/>
+<line x1="110" y1="62.0" x2="580" y2="84.0" stroke="#ddd" stroke-width="1"/>
+<line x1="110" y1="216.0" x2="580" y2="194.0" stroke="#ddd" stroke-width="1"/>
+<line x1="110" y1="56.5" x2="580" y2="216.0" stroke="#4878a8" stroke-width="1.3" stroke-opacity="0.85"/>
+<circle cx="580" cy="216.0" r="5" fill="#4878a8"/>
+<text x="104.0" y="60.0" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="end">+1.7</text>
+<text x="590.0" y="219.5" font-family="Noto Sans" font-size="10" fill="#4878a8" text-anchor="start">−1.2</text>
+<line x1="110" y1="67.5" x2="580" y2="205.0" stroke="#4878a8" stroke-width="1.6" stroke-opacity="0.85"/>
+<circle cx="580" cy="205.0" r="5" fill="#4878a8"/>
+<text x="104.0" y="71.0" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="end">+1.5</text>
+<text x="590.0" y="208.5" font-family="Noto Sans" font-size="10" fill="#4878a8" text-anchor="start">−1.0</text>
+<line x1="110" y1="78.5" x2="580" y2="194.0" stroke="#4878a8" stroke-width="1.9" stroke-opacity="0.85"/>
+<circle cx="580" cy="194.0" r="5" fill="#4878a8"/>
+<text x="104.0" y="82.0" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="end">+1.3</text>
+<text x="590.0" y="197.5" font-family="Noto Sans" font-size="10" fill="#4878a8" text-anchor="start">−0.8</text>
+<line x1="110" y1="166.5" x2="580" y2="106.0" stroke="#4a8a5c" stroke-width="3.5" stroke-opacity="0.85"/>
+<circle cx="580" cy="106.0" r="5" fill="#4a8a5c"/>
+<text x="104.0" y="170.0" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="end">−0.3</text>
+<text x="590.0" y="109.5" font-family="Noto Sans" font-size="10" fill="#4a8a5c" text-anchor="start">+0.8</text>
+<line x1="110" y1="177.5" x2="580" y2="95.0" stroke="#4a8a5c" stroke-width="3.2" stroke-opacity="0.85"/>
+<circle cx="580" cy="95.0" r="5" fill="#4a8a5c"/>
+<text x="104.0" y="181.0" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="end">−0.5</text>
+<text x="590.0" y="98.5" font-family="Noto Sans" font-size="10" fill="#4a8a5c" text-anchor="start">+1.0</text>
+<line x1="110" y1="188.5" x2="580" y2="84.0" stroke="#4a8a5c" stroke-width="2.9" stroke-opacity="0.85"/>
+<circle cx="580" cy="84.0" r="5" fill="#4a8a5c"/>
+<text x="104.0" y="192.0" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="end">−0.7</text>
+<text x="590.0" y="87.5" font-family="Noto Sans" font-size="10" fill="#4a8a5c" text-anchor="start">+1.2</text>
+<line x1="575" y1="117.0" x2="580" y2="117.0" stroke="#666" stroke-width="1"/>
+<text x="572.0" y="128.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">+0.6</text>
+<line x1="575" y1="150.0" x2="580" y2="150.0" stroke="#666" stroke-width="1"/>
+<text x="572.0" y="153.5" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">0</text>
+<line x1="575" y1="183.0" x2="580" y2="183.0" stroke="#666" stroke-width="1"/>
+<text x="572.0" y="179.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">−0.6</text>
+<line x1="345.0" y1="36" x2="345.0" y2="128.2" stroke="#bbb" stroke-width="1" stroke-dasharray="4 3"/>
+<line x1="345.0" y1="166.2" x2="345.0" y2="262" stroke="#bbb" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="345.0" y="278.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">flow time 0.5</text>
+<circle cx="345.0" cy="136.25" r="5" fill="#fff" stroke="#333" stroke-width="2"/>
+<line x1="351.0" y1="135.97" x2="439.0" y2="131.79" stroke="#333" stroke-width="3" marker-end="url(#g10f3arr)"/>
+<text x="441.0" y="150.8" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">average arrow 0.41</text>
+<text x="345.0" y="159.2" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">point 0.25</text>
+<text x="110.0" y="22.0" font-family="Noto Sans" font-size="11" fill="#b0703a" text-anchor="middle">draws (flow time 0)</text>
+<text x="580.0" y="22.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">demos (flow time 1)</text>
+<text x="110.0" y="278.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">0</text>
+<text x="580.0" y="278.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">1</text>
+<text x="345.0" y="293.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">flow time →</text>
+</svg>
+<figcaption>Figure 10.3 — Six training lines pass through the same point: action 0.25 at flow time 0.5, one line to each demo (gray: other training lines, which miss this point). Each wants a different arrow, from −2.9 to +1.9; thicker lines started from more plausible draws. The network can give only one answer here, and squared error makes it the weighted average, 0.41: a gentle push to the right.</figcaption>
+</figure>
+
+<p>What does regression do with conflicting targets? It picks their average, as Section 8.2 showed for actions.</p>
+
+<p>Here is the check for arrows, with two of the six lines. The line to +1.0 wants 1.5. The line to −1.0 started from the draw +1.5. So it wants −1.0 − 1.5 = −2.5.</p>
+
+<pre class="calc">two targets, 1.5 and −2.5;   loss = the average squared gap
+  answer +1.5:  ((1.5 − 1.5)² + (1.5 + 2.5)²) ÷ 2    = (0 + 16) ÷ 2     = 8.00
+  answer  0.0:  ((0 − 1.5)² + (0 + 2.5)²) ÷ 2        = (2.25 + 6.25) ÷ 2 = 4.25
+  answer −0.5:  ((−0.5 − 1.5)² + (−0.5 + 2.5)²) ÷ 2  = (4 + 4) ÷ 2      = 4.00 ←
+  answer −1.0:  ((−1.0 − 1.5)² + (−1.0 + 2.5)²) ÷ 2  = (6.25 + 2.25) ÷ 2 = 4.25</pre>
+
+<p>The lowest loss sits at −0.5, exactly the average of 1.5 and −2.5. Giving either line what it wants costs far more.</p>
+
+<p>But the six lines are not equally common. A line is as common as its draw is plausible. That is Section 9.2’s plausibility: the bell’s height at that draw, scaled so that a draw of 0 gets 1.</p>
+
+<p>The lines to the right swings needed ordinary draws near zero. The lines to the left swings needed unusual draws near +1.5. So the average is a weighted one.</p>
+
+<p>The table does all six lines. Read its last two columns: the first gives the averaged arrow, and the second gives the guess you will need for the key equation below.</p>
+
+<table class="tbl">
+<tr><th>Demo</th><th>Needed draw<br>(0.25 − 0.5 × demo) ÷ 0.5</th><th>Plausibility<br>e<sup>−draw²/2</sup></th><th>Line’s arrow<br>demo − draw</th><th>Plausibility<br>× arrow</th><th>Plausibility<br>× demo</th></tr>
+<tr><td>−1.2</td><td>+1.7</td><td>0.2357</td><td>−2.9</td><td>−0.6835</td><td>−0.2828</td></tr>
+<tr><td>−1.0</td><td>+1.5</td><td>0.3247</td><td>−2.5</td><td>−0.8118</td><td>−0.3247</td></tr>
+<tr><td>−0.8</td><td>+1.3</td><td>0.4296</td><td>−2.1</td><td>−0.9022</td><td>−0.3437</td></tr>
+<tr><td>+0.8</td><td>−0.3</td><td>0.9560</td><td>+1.1</td><td>+1.0516</td><td>+0.7648</td></tr>
+<tr><td>+1.0</td><td>−0.5</td><td>0.8825</td><td>+1.5</td><td>+1.3238</td><td>+0.8825</td></tr>
+<tr><td>+1.2</td><td>−0.7</td><td>0.7827</td><td>+1.9</td><td>+1.4871</td><td>+0.9392</td></tr>
+<tr><td><strong>Sum</strong></td><td></td><td><strong>3.6112</strong></td><td></td><td><strong>+1.4650</strong></td><td><strong>+1.6353</strong></td></tr>
+</table>
+
+<p>Divide the weighted arrows by the total weight to get the averaged arrow. The block also measures how much of the weight heads right.</p>
+
+<pre class="calc">averaged arrow = (sum of plausibility × arrow) ÷ (sum of plausibility)
+               = 1.4650 ÷ 3.6112 = 0.4057  ≈ 0.41
+heading right = (0.9560 + 0.8825 + 0.7827) ÷ 3.6112 = 2.6212 ÷ 3.6112 = 0.73</pre>
+
+<p>So the network learns 0.41 at this point: a gentle push to the right, because 73% of the weight heads right.</p>
+
+<p>Now close the hook from Section 10.2. Our training line wanted 1.5 here, and the half-trained network said 1.1. Over all six lines, 1.1 is too high, so training pushes it down. It settles at 0.41, never at 1.5.</p>
+
+<p>Your alarm should ring at this point. Averaging is Chapter 8’s disease: the Gaussian averaged two good swings into the mug. Are we doing it again?</p>
+
+<p>No, and the difference is the whole chapter. The Gaussian averages final actions, once, and executes the average. Here we average arrows at one point. Then we take a small step, and the average is decided again at the new point.</p>
+
+<p>Look at one line again, the one to −1.2. From the point 0.25 it still has to travel −1.45, and it has half a unit of flow time left. So its arrow is −1.45 ÷ 0.5 = −2.9, the table’s value.</p>
+
+<p>Every line works this way: its arrow is its demo’s remaining distance divided by the flow time left. All six share the same point and the same time left; only the demo differs. So averaging the arrows is the same as averaging the demos, and the plausibility-weighted average of the demos is Section 9.2’s guess.</p>
+
+<p>That gives a shorter way to say what the averaged arrow is. It aims at your current best guess of the finished action, at the speed that gets you there by flow time 1. In symbols:</p>
+
+<div class="key-eq">\[ \underbrace{v_\theta(a^u, u, o)}_{\text{what training settles on}} \;\approx\; \frac{\overbrace{\hat a - a^u}^{\text{distance still to go}}}{\underbrace{1-u}_{\text{flow time left}}} \]
+<p>where \(\hat a\) is the guess: Section 9.2’s plausibility-weighted average of the demos.</p></div>
+
+<div class="box plain"><div class="box-title">Reading it aloud</div>
+<p>Top: the distance still to go. Bottom: the flow time left. Distance over time is the speed that arrives on time.</p>
+<p>At our point the guess comes from the table’s last column:</p>
+<pre class="calc">guess    = 1.6353 ÷ 3.6112 = 0.453
+distance = 0.453 − 0.25 = 0.203
+arrow    = 0.203 ÷ 0.5 = 0.406
+           the table's 0.4057: the same number, not a coincidence</pre>
+<p>At flow time 0 the point is the draw itself, so every demo needed that same draw and all six are equally plausible. The guess is the plain average, 0.0, and every arrow aims at the middle of the mug. You move only one step toward it before asking again.</p>
+</div>
+
+<p>An analogy, with its limit: a taxi must arrive at exactly 1:00, but the address is one of six. Every few minutes the driver aims at the likely-weighted middle of the possible addresses, at the speed that arrives on time. At first that middle is downtown, where nobody lives. But the taxi re-aims every few minutes, and by then the possible addresses have thinned: those across town can no longer be reached by 1:00 at any sensible speed.</p>
+
+<p>Where the analogy breaks: a real taxi gets new messages along the way. This one gets none; its own position is its only clue to which addresses are still plausible.</p>
+
+<p>Does re-aiming really keep samples out of the mug? Figure 10.4 follows the averaged arrows exactly.</p>
+
+<figure>
+<svg viewBox="0 0 680 300" width="680" xmlns="http://www.w3.org/2000/svg">
+<rect x="130" y="114.4" width="450" height="67.2" fill="#b04a4a" fill-opacity="0.08"/>
+<text x="548.0" y="139.0" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="end">mug</text>
+<polyline points="115.4,254.4 114.6,251.6 113.7,248.8 112.8,246.0 111.7,243.2 110.7,240.4 109.5,237.6 108.4,234.8 107.1,232.0 105.8,229.2 104.5,226.4 103.1,223.6 101.7,220.8 100.2,218.0 98.7,215.2 97.2,212.4 95.6,209.6 94.0,206.8 92.5,204.0 90.9,201.2 89.3,198.4 87.8,195.6 86.2,192.8 84.7,190.0 83.3,187.2 81.9,184.4 80.6,181.6 79.3,178.8 78.1,176.0 77.0,173.2 76.0,170.4 75.1,167.6 74.3,164.8 73.6,162.0 73.0,159.2 72.6,156.4 72.3,153.6 72.1,150.8 72.0,148.0 72.1,145.2 72.3,142.4 72.6,139.6 73.0,136.8 73.6,134.0 74.3,131.2 75.1,128.4 76.0,125.6 77.0,122.8 78.1,120.0 79.3,117.2 80.6,114.4 81.9,111.6 83.3,108.8 84.7,106.0 86.2,103.2 87.8,100.4 89.3,97.6 90.9,94.8 92.5,92.0 94.0,89.2 95.6,86.4 97.2,83.6 98.7,80.8 100.2,78.0 101.7,75.2 103.1,72.4 104.5,69.6 105.8,66.8 107.1,64.0 108.4,61.2 109.5,58.4 110.7,55.6 111.7,52.8 112.8,50.0 113.7,47.2 114.6,44.4 115.4,41.6" fill="none" stroke="#b0703a" stroke-width="1.2"/>
+<line x1="124" y1="41.6" x2="124" y2="254.4" stroke="#b0703a" stroke-width="1"/>
+<line x1="91.4" y1="202.2" x2="134" y2="202.2" stroke="#b0703a" stroke-width="1" stroke-dasharray="3 2"/>
+<line x1="76.6" y1="172.1" x2="134" y2="172.1" stroke="#b0703a" stroke-width="1" stroke-dasharray="3 2"/>
+<line x1="72.0" y1="148.0" x2="134" y2="148.0" stroke="#b0703a" stroke-width="1" stroke-dasharray="3 2"/>
+<line x1="76.6" y1="123.9" x2="134" y2="123.9" stroke="#b0703a" stroke-width="1" stroke-dasharray="3 2"/>
+<line x1="91.4" y1="93.8" x2="134" y2="93.8" stroke="#b0703a" stroke-width="1" stroke-dasharray="3 2"/>
+<text x="98.0" y="30.0" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="middle">draws, in sixths</text>
+<polyline points="130.0,248.8 141.2,246.3 152.5,243.9 163.8,241.6 175.0,239.3 186.2,237.1 197.5,235.0 208.8,233.0 220.0,231.2 231.2,229.4 242.5,227.8 253.8,226.2 265.0,224.8 276.2,223.6 287.5,222.4 298.8,221.4 310.0,220.4 321.2,219.6 332.5,218.8 343.8,218.2 355.0,217.5 366.2,216.9 377.5,216.4 388.8,215.8 400.0,215.3 411.2,214.8 422.5,214.3 433.8,213.9 445.0,213.5 456.2,213.1 467.5,212.8 478.8,212.6 490.0,212.4 501.2,212.4 512.5,212.4 523.8,212.6 535.0,213.0 546.2,213.5 557.5,214.0 568.8,214.6 580.0,215.2" fill="none" stroke="#4878a8" stroke-width="1.2" stroke-dasharray="4 3" stroke-opacity="0.6"/>
+<polyline points="130.0,215.2 141.2,213.5 152.5,211.9 163.8,210.4 175.0,208.9 186.2,207.4 197.5,206.0 208.8,204.7 220.0,203.5 231.2,202.3 242.5,201.3 253.8,200.3 265.0,199.4 276.2,198.7 287.5,198.1 298.8,197.6 310.0,197.3 321.2,197.1 332.5,197.0 343.8,197.1 355.0,197.2 366.2,197.5 377.5,197.8 388.8,198.2 400.0,198.6 411.2,199.1 422.5,199.5 433.8,200.0 445.0,200.5 456.2,201.0 467.5,201.6 478.8,202.2 490.0,202.8 501.2,203.6 512.5,204.5 523.8,205.5 535.0,206.7 546.2,208.3 557.5,210.4 568.8,212.8 580.0,215.2" fill="none" stroke="#4878a8" stroke-width="1.2" stroke-dasharray="4 3" stroke-opacity="0.6"/>
+<polyline points="130.0,187.2 141.2,186.2 152.5,185.3 163.8,184.4 175.0,183.5 186.2,182.7 197.5,181.9 208.8,181.1 220.0,180.4 231.2,179.7 242.5,179.1 253.8,178.6 265.0,178.1 276.2,177.7 287.5,177.4 298.8,177.2 310.0,177.2 321.2,177.3 332.5,177.5 343.8,177.9 355.0,178.5 366.2,179.3 377.5,180.3 388.8,181.4 400.0,182.6 411.2,183.9 422.5,185.2 433.8,186.6 445.0,187.9 456.2,189.3 467.5,190.6 478.8,192.0 490.0,193.3 501.2,194.7 512.5,196.1 523.8,197.5 535.0,198.9 546.2,200.3 557.5,201.5 568.8,202.8 580.0,204.0" fill="none" stroke="#4878a8" stroke-width="1.2" stroke-dasharray="4 3" stroke-opacity="0.6"/>
+<polyline points="130.0,176.0 141.2,175.3 152.5,174.6 163.8,174.0 175.0,173.4 186.2,172.8 197.5,172.2 208.8,171.6 220.0,171.1 231.2,170.7 242.5,170.2 253.8,169.8 265.0,169.5 276.2,169.2 287.5,169.0 298.8,168.9 310.0,168.9 321.2,169.0 332.5,169.3 343.8,169.7 355.0,170.3 366.2,171.2 377.5,172.2 388.8,173.5 400.0,175.0 411.2,176.6 422.5,178.3 433.8,180.1 445.0,181.8 456.2,183.6 467.5,185.3 478.8,187.0 490.0,188.7 501.2,190.4 512.5,191.9 523.8,193.4 535.0,194.8 546.2,196.3 557.5,198.3 568.8,201.1 580.0,204.0" fill="none" stroke="#4878a8" stroke-width="2.2" stroke-dasharray="5 3" stroke-opacity="0.95"/>
+<polyline points="130.0,162.0 141.2,161.7 152.5,161.3 163.8,161.0 175.0,160.7 186.2,160.4 197.5,160.1 208.8,159.8 220.0,159.6 231.2,159.3 242.5,159.1 253.8,158.9 265.0,158.8 276.2,158.6 287.5,158.5 298.8,158.5 310.0,158.5 321.2,158.6 332.5,158.8 343.8,159.0 355.0,159.4 366.2,160.0 377.5,160.8 388.8,161.9 400.0,163.3 411.2,165.1 422.5,167.2 433.8,169.5 445.0,171.8 456.2,174.3 467.5,176.6 478.8,179.0 490.0,181.2 501.2,183.4 512.5,185.4 523.8,187.3 535.0,189.0 546.2,190.3 557.5,191.2 568.8,192.0 580.0,192.8" fill="none" stroke="#4878a8" stroke-width="1.2" stroke-dasharray="4 3" stroke-opacity="0.6"/>
+<polyline points="130.0,131.2 141.2,131.6 152.5,132.0 163.8,132.4 175.0,132.8 186.2,133.1 197.5,133.5 208.8,133.8 220.0,134.1 231.2,134.4 242.5,134.7 253.8,134.9 265.0,135.1 276.2,135.2 287.5,135.4 298.8,135.4 310.0,135.4 321.2,135.3 332.5,135.1 343.8,134.8 355.0,134.3 366.2,133.7 377.5,132.8 388.8,131.6 400.0,130.1 411.2,128.3 422.5,126.2 433.8,124.0 445.0,121.8 456.2,119.5 467.5,117.3 478.8,115.1 490.0,113.0 501.2,111.0 512.5,109.1 523.8,107.3 535.0,105.8 546.2,104.6 557.5,103.9 568.8,103.6 580.0,103.2" fill="none" stroke="#4a8a5c" stroke-width="1.2" stroke-dasharray="4 3" stroke-opacity="0.6"/>
+<polyline points="130.0,108.8 141.2,109.8 152.5,110.7 163.8,111.6 175.0,112.5 186.2,113.3 197.5,114.1 208.8,114.9 220.0,115.6 231.2,116.3 242.5,116.9 253.8,117.4 265.0,117.9 276.2,118.3 287.5,118.6 298.8,118.8 310.0,118.8 321.2,118.7 332.5,118.5 343.8,118.1 355.0,117.5 366.2,116.7 377.5,115.7 388.8,114.6 400.0,113.4 411.2,112.1 422.5,110.8 433.8,109.4 445.0,108.1 456.2,106.7 467.5,105.4 478.8,104.0 490.0,102.7 501.2,101.3 512.5,99.9 523.8,98.5 535.0,97.1 546.2,95.7 557.5,94.5 568.8,93.2 580.0,92.0" fill="none" stroke="#4a8a5c" stroke-width="1.2" stroke-dasharray="4 3" stroke-opacity="0.6"/>
+<polyline points="130.0,80.8 141.2,82.5 152.5,84.1 163.8,85.6 175.0,87.1 186.2,88.6 197.5,90.0 208.8,91.3 220.0,92.5 231.2,93.7 242.5,94.7 253.8,95.7 265.0,96.6 276.2,97.3 287.5,97.9 298.8,98.4 310.0,98.7 321.2,98.9 332.5,99.0 343.8,98.9 355.0,98.8 366.2,98.5 377.5,98.2 388.8,97.8 400.0,97.4 411.2,96.9 422.5,96.5 433.8,96.0 445.0,95.5 456.2,95.0 467.5,94.4 478.8,93.8 490.0,93.2 501.2,92.4 512.5,91.5 523.8,90.5 535.0,89.3 546.2,87.7 557.5,85.6 568.8,83.2 580.0,80.8" fill="none" stroke="#4a8a5c" stroke-width="1.2" stroke-dasharray="4 3" stroke-opacity="0.6"/>
+<polyline points="130.0,47.2 141.2,49.7 152.5,52.1 163.8,54.4 175.0,56.7 186.2,58.9 197.5,61.0 208.8,63.0 220.0,64.8 231.2,66.6 242.5,68.2 253.8,69.8 265.0,71.2 276.2,72.4 287.5,73.6 298.8,74.6 310.0,75.6 321.2,76.4 332.5,77.2 343.8,77.8 355.0,78.5 366.2,79.1 377.5,79.6 388.8,80.2 400.0,80.7 411.2,81.2 422.5,81.7 433.8,82.1 445.0,82.5 456.2,82.9 467.5,83.2 478.8,83.4 490.0,83.6 501.2,83.6 512.5,83.6 523.8,83.4 535.0,83.0 546.2,82.5 557.5,82.0 568.8,81.4 580.0,80.8" fill="none" stroke="#4a8a5c" stroke-width="1.2" stroke-dasharray="4 3" stroke-opacity="0.6"/>
+<polyline points="130.0,131.2 242.5,135.4 355.0,137.7 467.5,133.2 580.0,99.3" fill="none" stroke="#4a8a5c" stroke-width="2"/>
+<circle cx="130.0" cy="131.2" r="4" fill="#4a8a5c"/>
+<circle cx="242.5" cy="135.4" r="4" fill="#4a8a5c"/>
+<circle cx="355.0" cy="137.7" r="4" fill="#4a8a5c"/>
+<circle cx="467.5" cy="133.2" r="4" fill="#4a8a5c"/>
+<text x="265.0" y="152.2" font-family="Noto Sans" font-size="10" fill="#4a8a5c" text-anchor="start">4 big steps from +0.30 land at +0.87</text>
+<text x="179.5" y="263.0" font-family="Noto Sans" font-size="10" fill="#4878a8" text-anchor="start">the draw −0.5 ends at −1.0, not at its training line’s +1.0</text>
+<line x1="188.5" y1="253" x2="197.5" y2="175.2" stroke="#4878a8" stroke-width="1"/>
+<circle cx="580" cy="215.2" r="5" fill="#4878a8"/>
+<text x="590.0" y="218.7" font-family="Noto Sans" font-size="10" fill="#4878a8" text-anchor="start">−1.2</text>
+<circle cx="580" cy="204.0" r="5" fill="#4878a8"/>
+<text x="590.0" y="207.5" font-family="Noto Sans" font-size="10" fill="#4878a8" text-anchor="start">−1.0</text>
+<circle cx="580" cy="192.8" r="5" fill="#4878a8"/>
+<text x="590.0" y="196.3" font-family="Noto Sans" font-size="10" fill="#4878a8" text-anchor="start">−0.8</text>
+<circle cx="580" cy="103.2" r="5" fill="#4a8a5c"/>
+<text x="590.0" y="106.7" font-family="Noto Sans" font-size="10" fill="#4a8a5c" text-anchor="start">+0.8</text>
+<circle cx="580" cy="92.0" r="5" fill="#4a8a5c"/>
+<text x="590.0" y="95.5" font-family="Noto Sans" font-size="10" fill="#4a8a5c" text-anchor="start">+1.0</text>
+<circle cx="580" cy="80.8" r="5" fill="#4a8a5c"/>
+<text x="590.0" y="84.3" font-family="Noto Sans" font-size="10" fill="#4a8a5c" text-anchor="start">+1.2</text>
+<line x1="575" y1="114.4" x2="580" y2="114.4" stroke="#666" stroke-width="1"/>
+<text x="572.0" y="125.4" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">+0.6</text>
+<line x1="575" y1="148.0" x2="580" y2="148.0" stroke="#666" stroke-width="1"/>
+<text x="572.0" y="151.5" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">0</text>
+<line x1="575" y1="181.6" x2="580" y2="181.6" stroke="#666" stroke-width="1"/>
+<text x="572.0" y="177.6" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">−0.6</text>
+<circle cx="580.0" cy="99.3" r="3" fill="#fff" stroke="#4a8a5c" stroke-width="1.5"/>
+<text x="580.0" y="30.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">demos</text>
+<text x="130.0" y="280.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">0</text>
+<text x="580.0" y="280.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">1</text>
+<text x="355.0" y="280.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">flow time →</text>
+</svg>
+<figcaption>Figure 10.4 — The averaged arrows, followed exactly from nine draws (dashed, colored by landing side), lean toward the middle and then commit to a demo, never the mug. Paths never cross, so each sixth of the bell of draws (orange ticks) ends on its own demo. Solid green: Section 10.4’s four big steps from +0.30; the white ring marks their landing, +0.87.</figcaption>
+</figure>
+
+<p>Every path first leans toward the middle, because early guesses sit near the average. Then the guess commits. As flow time grows, a demo on the far side would need a bigger and bigger draw to reach your point, so its plausibility collapses (Section 9.2). The block checks this on the solid green run, one step from the end.</p>
+
+<pre class="calc">the solid green run at flow time 0.75 sits at +0.264
+point = 0.25 × draw + 0.75 × demo
+draw  = (point − 0.75 × demo) ÷ 0.25     (subtract, then divide, as for −1.2)
+  left swing −1.0:   (0.264 + 0.750) ÷ 0.25 = +4.06    plausibility 0.0003
+  right swing +0.8:  (0.264 − 0.600) ÷ 0.25 = −1.34    plausibility 0.41</pre>
+
+<p>The left swings have dropped out of the average. The guess is now a right swing, and the path follows it to a demo.</p>
+
+<p>Paths never cross: if two ever met, they would share a point and a flow time, get the same arrow from then on, and travel together. So they keep their order, and each sixth of the bell of draws ends on its own demo. Followed exactly, the averaged arrows put one sixth of the samples on each demo and none in the mug.</p>
+
+<p>Now find the path that starts at −0.5. Its training line went to +1.0. The averaged arrows take it to −1.0 instead, a left swing.</p>
+
+<p>Why −1.0? The bell’s sixths split at 0 and at ±0.43 and ±0.97. The draw −0.5 lies between −0.97 and −0.43: the second sixth from the bottom, so it lands on the second demo from the bottom. Four big steps take it to −0.91, close to the same place.</p>
+
+<p>That is the deepest point of the chapter, in one line. Sampling does not replay the training lines. It sorts the noise.</p>
+
+<div class="box deeper"><div class="box-title">If you want the why: the averaged arrow<span class="opt-tag">&middot; optional, safe to skip</span></div>
+<p>Rewrite one line’s arrow in terms of the point:</p>
+<pre class="calc">point = (1 − u) z + u a
+point − u a = (1 − u) z                        subtract u a
+z = (point − u a) ÷ (1 − u)                    divide: the needed draw
+a − z = a − (point − u a) ÷ (1 − u)            replace z
+a − z = ((1 − u) a − point + u a) ÷ (1 − u)    common bottom
+a − z = (a − point) ÷ (1 − u)                  (1 − u) a + u a = a
+mug:   (1.0 − 0.25) ÷ 0.5 = 1.5</pre>
+<p>Averaging over the lines through a point averages only the demo, which gives the key equation above. That the averaged arrows carry the bell exactly onto the demos is a theorem (Field Guide §10.3).</p>
+</div>
+
+<p class="takeaway">The network learns the average arrow through each point; followed in small steps, those arrows still split the noise into the two clusters.</p>
+
+<!-- ============================================================ 10.4 -->
+<h2>10.4 Sampling: a short for-loop</h2>
+
+<p>We want to get from a fresh draw to an action in as few network calls as possible.</p>
+
+<p>The loop is short. Start at a draw, at flow time 0. Ask the network for the arrow where you are. Move one step’s worth along it, and repeat until flow time 1.</p>
+
+<p>You have run this loop before. Section 8.5 called it “move part of the way toward the guess”: a quarter of the gap with four steps left, a third with three, and so on.</p>
+
+<p>Here is the same run from the draw +0.30, the solid green dots of Figure 10.4, with one new column: the arrow. The guesses are the perfect network’s: Section 9.2’s weighted average at each point, as in Section 8.5. The second-to-last column is Chapter 8’s move, the gap divided by the steps left.</p>
+
+<table class="tbl">
+<tr><th>Step</th><th>Flow time</th><th>Point</th><th>Guess</th><th>Arrow = (guess − point)<br>÷ flow time left</th><th>Move =<br>0.25 × arrow</th><th>Chapter 8’s move =<br>gap ÷ steps left</th><th>Next point</th></tr>
+<tr><td>1</td><td>0</td><td>+0.300</td><td>0.000</td><td>(0.000 − 0.300) ÷ 1.00 = −0.300</td><td>−0.075</td><td>−0.300 ÷ 4 = −0.075</td><td>+0.225</td></tr>
+<tr><td>2</td><td>0.25</td><td>+0.225</td><td>+0.102</td><td>(0.102 − 0.225) ÷ 0.75 = −0.164</td><td>−0.041</td><td>−0.123 ÷ 3 = −0.041</td><td>+0.184</td></tr>
+<tr><td>3</td><td>0.5</td><td>+0.184</td><td>+0.344</td><td>(0.344 − 0.184) ÷ 0.50 = +0.320</td><td>+0.080</td><td>+0.160 ÷ 2 = +0.080</td><td>+0.264</td></tr>
+<tr><td>4</td><td>0.75</td><td>+0.264</td><td>+0.869</td><td>(0.869 − 0.264) ÷ 0.25 = +2.420</td><td>+0.605</td><td>+0.605 ÷ 1 = +0.605</td><td>+0.869</td></tr>
+</table>
+
+<p>Notice row 4: the last step lands exactly on the guess, because the time left is one step. And watch the guess column climb from 0.00 to 0.34 to 0.87. That is the commitment of Figure 10.4, one row at a time.</p>
+
+<p>The two move columns agree in every row, and not by luck:</p>
+
+<pre class="calc">move           = 0.25 × arrow = 0.25 × gap ÷ flow time left
+flow time left = steps left × 0.25
+so move        = 0.25 × gap ÷ (steps left × 0.25) = gap ÷ steps left</pre>
+
+<p>The moves are identical. Chapter 8’s machine was a flow-matching sampler all along; this chapter adds the arrow, and shows that a network can learn it by plain regression. The run lands at +0.87, a right swing. Followed exactly, the same draw would land at +0.80.</p>
+
+<p>Each move has a name: an <strong>Euler step</strong>, the simplest way to follow arrows. In symbols:</p>
+
+<div class="key-eq">\[ \underbrace{a^{u+\text{step}}}_{\text{next point}} \;=\; \underbrace{a^u}_{\text{where you are}} \;+\; \underbrace{\text{step}}_{1 \div \text{number of steps}} \times \underbrace{v_\theta(a^u, u, o)}_{\text{arrow here}} \]</div>
+
+<div class="box plain"><div class="box-title">Reading it aloud</div>
+<p>\(a^u\) is where you are at flow time \(u\). The network’s arrow \(v_\theta\) says which way and how fast, given the point, the flow time and the observation (the side input of Section 9.5).</p>
+<p>The step is one over the number of steps: with four steps, 0.25 of flow time. In the table’s first row, the arrow −0.30 times the step 0.25 gives the move −0.075. That is Chapter 8’s first move, a quarter of the gap, exactly.</p>
+<p>For a real chunk, read \(a^u\) as the whole chunk, 360 numbers in one long list. Nothing in the formula changes.</p>
+</div>
+
+<p>In code, the whole sampler is four lines:</p>
+
+<pre class="code"># sampling: a few Euler steps
+a = normal(0, 1, chunk_shape)          # flow time 0: the draw
+for i in range(num_steps):             # num_steps = 10 in pi0, pi0.5 and LeHome
+    a = a + (1 / num_steps) * v_theta(a, i / num_steps, o)
+return a                               # flow time 1: the chunk to execute</pre>
+
+<div class="box jargon"><div class="box-title">Words you will hear</div>
+<p><strong>Velocity field</strong> (or vector field): the network \(v_\theta\), an arrow for every point and flow time.</p>
+<p><strong>ODE</strong> (ordinary differential equation): a rule of the form “the rate of change is this function of where you are”. Sampling a flow policy solves one.</p>
+<p><strong>Euler step:</strong> the simplest ODE solver, new point = point + step × arrow.</p>
+<p><strong>NFE</strong> (number of function evaluations): network calls per sample. Ten Euler steps are 10 NFEs.</p>
+<p><strong>Conditional flow matching (CFM):</strong> the name of this chapter’s loss. “Conditional” because each target arrow is computed for one known demo.</p>
+<p><strong>Interpolant:</strong> the point on the line between draw and demo; code calls it <span class="mono">x_t</span>.</p>
+</div>
+
+<p>Here is a tempting shortcut. The training lines are straight, so one step should do. It does not. With one step, every draw lands on 0.0, the Gaussian’s mean, inside the mug (Figure 10.5, left).</p>
+
+<p>This is Section 10.2’s obvious try again: one question, asked at the draw. At flow time 0 the point is pure noise, so the guess is the plain average of the demos, 0.0 (Section 10.3). The arrow aims there, and a single step goes all the way.</p>
+
+<figure>
+<svg viewBox="0 0 680 272" width="680" xmlns="http://www.w3.org/2000/svg">
+<text x="20.0" y="20.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="start" font-weight="600">One giant step</text>
+<rect x="44" y="105.0" width="216" height="66.0" fill="#b04a4a" fill-opacity="0.08"/>
+<text x="50.0" y="144.0" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="start">mug</text>
+<line x1="260" y1="62" x2="260" y2="214" stroke="#666" stroke-width="1"/>
+<line x1="260" y1="105.0" x2="264" y2="105.0" stroke="#666" stroke-width="1"/>
+<text x="267.0" y="108.5" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="start">+0.6</text>
+<line x1="260" y1="138.0" x2="264" y2="138.0" stroke="#666" stroke-width="1"/>
+<text x="267.0" y="141.5" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="start">0</text>
+<line x1="260" y1="171.0" x2="264" y2="171.0" stroke="#666" stroke-width="1"/>
+<text x="267.0" y="174.5" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="start">−0.6</text>
+<line x1="44" y1="237.0" x2="234" y2="138.0" stroke="#b04a4a" stroke-width="1.4" stroke-dasharray="5 3"/>
+<circle cx="44" cy="237.0" r="4" fill="#b0703a"/>
+<text x="37.0" y="240.5" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="end">−1.8</text>
+<line x1="44" y1="204.0" x2="234" y2="138.0" stroke="#b04a4a" stroke-width="1.4" stroke-dasharray="5 3"/>
+<circle cx="44" cy="204.0" r="4" fill="#b0703a"/>
+<text x="37.0" y="207.5" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="end">−1.2</text>
+<line x1="44" y1="165.5" x2="234" y2="138.0" stroke="#b04a4a" stroke-width="1.4" stroke-dasharray="5 3"/>
+<circle cx="44" cy="165.5" r="4" fill="#b0703a"/>
+<text x="37.0" y="169.0" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="end">−0.5</text>
+<line x1="44" y1="121.5" x2="234" y2="138.0" stroke="#b04a4a" stroke-width="1.4" stroke-dasharray="5 3"/>
+<circle cx="44" cy="121.5" r="4" fill="#b0703a"/>
+<text x="37.0" y="125.0" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="end">+0.3</text>
+<line x1="44" y1="99.5" x2="234" y2="138.0" stroke="#b04a4a" stroke-width="1.4" stroke-dasharray="5 3"/>
+<circle cx="44" cy="99.5" r="4" fill="#b0703a"/>
+<text x="37.0" y="103.0" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="end">+0.7</text>
+<line x1="44" y1="39.0" x2="234" y2="138.0" stroke="#b04a4a" stroke-width="1.4" stroke-dasharray="5 3"/>
+<circle cx="44" cy="39.0" r="4" fill="#b0703a"/>
+<text x="37.0" y="42.5" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="end">+1.8</text>
+<circle cx="234" cy="138.0" r="5" fill="#b04a4a"/>
+<text x="220.0" y="50.0" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="end">every draw → 0.0</text>
+<line x1="222" y1="55" x2="232" y2="130.0" stroke="#b04a4a" stroke-width="1"/>
+<circle cx="250" cy="204.0" r="4.5" fill="#4878a8" fill-opacity="0.85"/>
+<circle cx="250" cy="193.0" r="4.5" fill="#4878a8" fill-opacity="0.85"/>
+<circle cx="250" cy="182.0" r="4.5" fill="#4878a8" fill-opacity="0.85"/>
+<circle cx="250" cy="94.0" r="4.5" fill="#4a8a5c" fill-opacity="0.85"/>
+<circle cx="250" cy="83.0" r="4.5" fill="#4a8a5c" fill-opacity="0.85"/>
+<circle cx="250" cy="72.0" r="4.5" fill="#4a8a5c" fill-opacity="0.85"/>
+<text x="254.0" y="54.2" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">demos</text>
+<text x="52.0" y="36.0" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="start">draws</text>
+<text x="44.0" y="256.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">flow time 0</text>
+<text x="234.0" y="256.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">flow time 1</text>
+<text x="310.0" y="20.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="start" font-weight="600">Share of samples that end in the mug (%)</text>
+<line x1="310" y1="228" x2="662" y2="228" stroke="#666" stroke-width="1"/>
+<rect x="334" y="68.0" width="24" height="160.0" fill="#4a8a5c"/>
+<text x="346.0" y="64.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">100</text>
+<rect x="358" y="68.0" width="24" height="160.0" fill="#9db8d2"/>
+<text x="370.0" y="64.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">100</text>
+<text x="358.0" y="242.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">1</text>
+<rect x="392" y="144.7" width="24" height="83.3" fill="#4a8a5c"/>
+<text x="404.0" y="140.7" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">52.1</text>
+<rect x="416" y="144.0" width="24" height="84.0" fill="#9db8d2"/>
+<text x="428.0" y="140.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">52.5</text>
+<text x="416.0" y="242.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">2</text>
+<rect x="450" y="197.6" width="24" height="30.4" fill="#4a8a5c"/>
+<text x="462.0" y="193.6" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">19.0</text>
+<rect x="474" y="192.8" width="24" height="35.2" fill="#9db8d2"/>
+<text x="486.0" y="188.8" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">22.0</text>
+<text x="474.0" y="242.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">3</text>
+<rect x="508" y="215.8" width="24" height="12.2" fill="#4a8a5c"/>
+<text x="520.0" y="211.8" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">7.6</text>
+<rect x="532" y="210.8" width="24" height="17.2" fill="#9db8d2"/>
+<text x="544.0" y="206.8" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">10.8</text>
+<text x="532.0" y="242.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">4</text>
+<rect x="566" y="223.1" width="24" height="4.9" fill="#4a8a5c"/>
+<text x="578.0" y="219.1" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">3.0</text>
+<rect x="590" y="219.2" width="24" height="8.8" fill="#9db8d2"/>
+<text x="602.0" y="215.2" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">5.5</text>
+<text x="590.0" y="242.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">5</text>
+<rect x="624" y="227.0" width="24" height="1.0" fill="#4a8a5c"/>
+<text x="636.0" y="223.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">0.04</text>
+<rect x="648" y="227.0" width="24" height="1.0" fill="#9db8d2"/>
+<text x="660.0" y="223.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">0.25</text>
+<text x="648.0" y="242.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">10</text>
+<text x="492.0" y="258.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">number of steps</text>
+<line x1="310" y1="156.6" x2="662" y2="156.6" stroke="#333" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="662.0" y="151.6" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="end">one Gaussian: 44.6%</text>
+<rect x="464" y="37" width="12" height="10" fill="#4a8a5c"/>
+<text x="482.0" y="46.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="start">straight road (this chapter)</text>
+<rect x="464" y="53" width="12" height="10" fill="#9db8d2"/>
+<text x="482.0" y="62.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="start">diffusion road (Chapter 9)</text>
+</svg>
+<figcaption>Figure 10.5 — Left: with one step, every draw lands on 0.0, the Gaussian’s mean, inside the mug. Right: same perfect network, same number of steps, and the straight road leaves fewer samples in the mug than the diffusion road. Numbers from Sections 8.5 and 9.4, for a perfect network on the mug with evenly spaced steps; the dashed line is one Gaussian’s 44.6%.</figcaption>
+</figure>
+
+<p>More steps fix this, gradually. Two steps still leave 52.1% of samples in the mug, worse than one Gaussian’s 44.6%. Four leave 7.6%. Ten leave 0.04%, about 4 draws in 10,000 (Section 8.5 has the full table).</p>
+
+<p>Why is two worse than the Gaussian? The second step lands exactly on the guess made at flow time 0.5. From that half-way point the guess still mixes both sides, and it falls inside the mug for any draw between −0.71 and +0.71: 52% of the bell.</p>
+
+<p>How does the straight road compare with diffusion’s? Figure 10.5, right, sets them side by side, both with a perfect network and evenly spaced steps (Section 9.4 has the diffusion numbers).</p>
+
+<p>At four steps the straight road leaves 7.6% in the mug, against 10.8% for diffusion. At ten it leaves 0.04%, against 0.25%. The straight road needs fewer steps for the same result.</p>
+
+<p>The win is real but modest. From two steps on, the straight road is ahead at every count, by about three points at most, and in practice both families settle near ten calls. What flow matching mainly buys is simplicity: one process for training and sampling, a plain regression loss, and a for-loop with no schedule table. The table puts the two families side by side.</p>
+
+<table class="tbl">
+<tr><th></th><th>Diffusion (Chapter 9)</th><th>Flow matching (this chapter)</th></tr>
+<tr><td>The network predicts</td><td>the noise in the mix</td><td>the arrow, demo − draw</td></tr>
+<tr><td>Road from noise to action</td><td>bends (squares of the shares add to 1)</td><td>straight for each pair (shares add to 1), gently bent on average</td></tr>
+<tr><td>Network calls in practice</td><td>100 (DDPM, Section 9.4); about 10 with DDIM</td><td>about 10 Euler steps</td></tr>
+<tr><td>Randomness while sampling</td><td>fresh noise at every DDPM step; none with DDIM</td><td>none after the first draw</td></tr>
+<tr><td>Who uses it</td><td>Diffusion Policy</td><td>π<sub>0</sub>, π<sub>0.5</sub>, π<sup>*</sup><sub>0.6</sub>, LeHome</td></tr>
+</table>
+
+<p>Section 11.3 shows the part of a VLA that runs these ten steps.</p>
+
+<p>One more property, and it matters later. As with DDIM (Section 9.4), after the first draw nothing in the loop is random. Same draw and same observation give the same chunk (up to floating-point rounding).</p>
+
+<p>So all of the policy’s randomness lives in that one draw. That makes it clean to sample several chunks and keep the best one (best-of-N), or to reuse a draw from one control step to the next (Field Guide Chapter 15).</p>
+
+<div class="box lehome"><div class="box-title">In the LeHome solution</div>
+<p>Larchenko’s LeHome policy descends from π<sub>0.5</sub>, and the part of it that outputs actions (Section 11.3’s action expert) is this chapter’s model. Each call emits a chunk of 30 steps × 12 joint changes, 360 numbers in all. That is one second of motion at the 30 Hz simulation rate, produced by 10 Euler steps.</p>
+<p>Two tuned inference knobs act on the draw. A noise temperature (how wide the draw is; unrelated to AWR’s temperature in Section 10.6) is tuned to 0.7–0.9. Best-of-N takes 2–3 draws and keeps the chunk a learned head scores best.</p>
+</div>
+<!-- Sources: lehome-digest.md line 39 (pi0.5 lineage, Gemma-300M flow-matching expert, 30-step 12-dim joint-delta chunks, 1 s at 30 Hz, correlated noise); line 78 (H=30, S=10 Euler steps, noise temperature 0.9/0.7/0.7/0.7, best-of-N 2/3/3/3 scored by the FM-query success head); line 19 (12-dim action, 30 Hz sim). -->
+
+<div class="box rig"><div class="box-title">On your rig</div>
+<p>The LeRobot copy in your hil-serl repo ships this chapter’s model as the <span class="mono">pi0</span> policy, with one twist: its flow time runs backwards. Training mixes <span class="mono">time * noise + (1 - time) * actions</span>, so time 1 is noise and time 0 is the action.</p>
+<p>The target arrow is <span class="mono">noise - actions</span>. The sampler walks from time 1 back to time 0 in <span class="mono">num_inference_steps = 10</span> steps, for chunks of <span class="mono">chunk_size = 50</span>. Same model, mirrored; pi05 and SmolVLA share the loop.</p>
+<p>An evening’s experiment: fine-tune SmolVLA on your cube demos, fix one observation and one draw, and sweep the step count from 1 to 20. With one step, expect roughly your demos’ average.</p>
+</div>
+<!-- Sources (verified from file, vendored LeRobot at /mnt/Storage/projects/hil-serl/vendor/lerobot/src/lerobot, HEAD 4cec234f):
+     policies/pi0/modeling_pi0.py:594-596  x_t = time_expanded * noise + (1 - time_expanded) * actions ; u_t = noise - actions
+     policies/common/flow_matching.py:19-21  loop shared by pi0, pi05, smolvla, eo1
+     policies/common/flow_matching.py:72  "from t=1 (noise) to t=0 (actions)"; :96 dt = -1.0 / num_steps; :117 x_t = x_t + dt * v_t
+     policies/pi0/configuration_pi0.py:36 chunk_size 50; :44 num_inference_steps 10; :45-48 Beta(1.5, 1) * 0.999 + 0.001 time sampling -->
+
+<p class="takeaway">Sampling is a for-loop of a few Euler steps: one step lands on the average, about ten land on a demo, and the only randomness is the first draw.</p>
+
+<!-- ============================================================ 10.5 -->
+<h2>10.5 Why log-probability dies here</h2>
+
+<p>Every learner in Chapters 1–7 needs one number per action: how likely the policy was to take it.</p>
+
+<div class="box reminder"><div class="box-title">Quick reminder: log-probability</div>
+<p>The log of that number is the log-probability; for a Gaussian it is one formula of the mean and the width. PPO divides the new policy’s probability of each taken action by the old one’s and clips that ratio (Section 12.1 works it on the mug). SAC subtracts the log-probability as its entropy bonus. Both need it for every action, at every update, with its gradient.</p>
+</div>
+
+<p>Here is what we want: that number for a flow policy’s chunk.</p>
+
+<p>The obvious try is to read it off, as for a Gaussian. Section 8.6’s bell says how likely any action is with one formula. For the action 0.87 it gives a log-density of −1.30, in one line. A flow policy has no such formula; it has a for-loop.</p>
+
+<p>So what would it take? Start in one number, with the run from +0.30 that landed at 0.87.</p>
+
+<p>The key fact is that probability is conserved. Take a tiny interval of draws around +0.30, 0.01 wide. Whatever probability it holds, it still holds after the steps move it.</p>
+
+<p>So if the steps squeeze the interval narrower, the density there must go up. If they stretch it wider, the density goes down. Figure 10.6, left, follows the interval through the four steps.</p>
+
+<p>Each step widens or narrows the interval by its own factor, its <strong>stretch</strong>. The stretch depends on the arrow’s <strong>slope</strong>: how much the arrow changes per unit move of the point. To see how, take two draws 0.01 apart, at the interval’s two ends, and push both through step 1.</p>
+
+<pre class="calc">step 1, flow time 0: the guess is 0.0, so each arrow is minus its point
+  draw 0.295:  arrow −0.295,  next 0.295 + 0.25 × (−0.295) = 0.22125
+  draw 0.305:  arrow −0.305,  next 0.305 + 0.25 × (−0.305) = 0.22875
+  gap 0.0100 → 0.0075
+the arrows differ by slope × gap, and here the slope is −1:
+  new gap = old gap + 0.25 × slope × old gap
+          = old gap × (1 + 0.25 × slope)
+          = 0.0100 × (1 − 0.25) = 0.0100 × 0.75</pre>
+
+<p>The factor 1 + 0.25 × slope is the step’s stretch. At flow time 0 the slope is exactly −1, so step 1 shrinks the interval to three quarters of its width.</p>
+
+<p>Steps 2–4 work the same way. Their slopes come from nudging the point 0.001 each way and asking the perfect network again; a real network gets them from a backward pass.</p>
+
+<p>The block also needs the bell’s true height at the draw: its density. That is not quite Section 10.3’s plausibility, which was scaled so that a draw of 0 gets 1; dividing by about 2.51 undoes the scaling. An average never needed it, because the scale cancels, but a density does. Watch the last column.</p>
+
+<pre class="calc">step | at     | arrow's slope | stretch = 1 + 0.25 × slope | width (thousandths)
+  1  | +0.300 | −1.000        | 1 − 0.250 = 0.750          | 10.0 → 7.5
+  2  | +0.225 | −0.734        | 1 − 0.184 = 0.816          |  7.5 → 6.1
+  3  | +0.184 | +1.449        | 1 + 0.362 = 1.362          |  6.1 → 8.3
+  4  | +0.264 | −2.641        | 1 − 0.660 = 0.340          |  8.3 → 2.8
+total stretch = 0.750 × 0.816 × 1.362 × 0.340 = 0.2834
+bell's true height at 0.30 (its density) = 0.9560 ÷ 2.5066 = 0.3814
+density at 0.869 = 0.3814 ÷ 0.2834 = 1.35</pre>
+
+<p>Step 3 widens the interval: near flow time 0.5 the guess is swinging from the middle to the right, so nearby points get pulled apart. Step 4 squeezes it hard onto the demo.</p>
+
+<p>The interval ends at 0.28 of its width, so the density rises from 0.38 to 1.35. A brute-force check agrees: four million draws pushed through the same four steps give 1.35 too.</p>
+
+<p>Section 8.6 said that asking how likely a flow policy’s action is means multiplying stretches. Here they are, counted. Papers take logs, which turns the division into a subtraction. For a real chunk logs also keep the numbers sane: a product of hundreds of small factors would underflow, and a sum of logs does not.</p>
+
+<div class="eq">\[ \log \text{density}(\text{action}) \;=\; \underbrace{\log \text{bell}(z)}_{\text{the draw}} \;-\; \sum_{\text{steps}} \log \big(\underbrace{1 + \text{slope}\times\text{step}}_{\text{stretch of one step}}\big) \]</div>
+
+<pre class="calc">log of the bell's height:       log 0.3814 = −0.964
+sum of the four log-stretches:  log 0.2834 = −1.261
+log-density = −0.964 − (−1.261) = +0.297,  and e^0.297 = 1.35, as before</pre>
+
+<p>One warning: take the slopes from the learned arrows along the sampler’s own steps (the solid green chords of Figure 10.4). A training line’s arrow, demo minus draw, never changes along the line. It would report a stretch of 1 every step and a wrong density.</p>
+
+<p>An analogy, with its limit: roll a lump of dough, and a patch stretched twice as wide ends up half as thick. To know the thickness at one spot, you must know how much every pass of the pin stretched that spot. Where it breaks: dough is one sheet you can measure afterwards. A policy leaves no sheet, so you must replay every pass for every action you check.</p>
+
+<figure>
+<svg viewBox="0 0 680 300" width="680" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="g10f6arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#666"/></marker></defs>
+<text x="16.0" y="20.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="start" font-weight="600">One number: follow a tiny interval</text>
+<text x="222.0" y="40.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">width, in thousandths</text>
+<rect x="147.0" y="51" width="150.0" height="14" rx="3" fill="#f8efe8" stroke="#b0703a" stroke-width="1.2"/>
+<text x="16.0" y="62.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="start">draws near +0.30</text>
+<text x="303.0" y="62.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="start">10.0</text>
+<text x="222.0" y="82.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">× 0.75</text>
+<rect x="165.7" y="91" width="112.5" height="14" rx="3" fill="#ecf5ee" stroke="#4a8a5c" stroke-width="1.2"/>
+<text x="16.0" y="102.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="start">after step 1</text>
+<text x="284.3" y="102.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="start">7.5</text>
+<text x="222.0" y="122.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">× 0.82</text>
+<rect x="176.1" y="131" width="91.8" height="14" rx="3" fill="#ecf5ee" stroke="#4a8a5c" stroke-width="1.2"/>
+<text x="16.0" y="142.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="start">after step 2</text>
+<text x="273.9" y="142.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="start">6.1</text>
+<text x="222.0" y="162.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">× 1.36</text>
+<rect x="159.4" y="171" width="125.1" height="14" rx="3" fill="#ecf5ee" stroke="#4a8a5c" stroke-width="1.2"/>
+<text x="16.0" y="182.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="start">after step 3</text>
+<text x="290.6" y="182.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="start">8.3</text>
+<text x="222.0" y="202.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">× 0.34</text>
+<rect x="200.7" y="211" width="42.5" height="14" rx="3" fill="#ecf5ee" stroke="#4a8a5c" stroke-width="1.2"/>
+<text x="16.0" y="222.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="start">lands near +0.87</text>
+<text x="249.3" y="222.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="start">2.8</text>
+<text x="16.0" y="256.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">total stretch 0.28: density 0.38 → 1.35</text>
+<text x="16.0" y="273.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="start">0.38 = the bell’s true height at +0.30</text>
+<text x="16.0" y="289.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="start">one slope per step: four extra passes</text>
+<text x="348.0" y="20.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="start" font-weight="600">A real chunk: 360 numbers</text>
+<rect x="348" y="36" width="320" height="42" rx="6" fill="#eaf1f8" stroke="#9db8d2" stroke-width="1.5"/>
+<text x="360.0" y="53.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">each step: a 360 × 360 table of slopes</text>
+<text x="360.0" y="69.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">one row per backward pass: 360 passes</text>
+<line x1="508.0" y1="79" x2="508.0" y2="90" stroke="#666" stroke-width="1.5" marker-end="url(#g10f6arr)"/>
+<rect x="348" y="92" width="320" height="42" rx="6" fill="#eaf1f8" stroke="#9db8d2" stroke-width="1.5"/>
+<text x="360.0" y="109.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">× 10 steps = 3,600 passes</text>
+<text x="360.0" y="125.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">for one log-probability (Gaussian: one formula)</text>
+<line x1="508.0" y1="135" x2="508.0" y2="146" stroke="#666" stroke-width="1.5" marker-end="url(#g10f6arr)"/>
+<rect x="348" y="148" width="320" height="42" rx="6" fill="#eaf1f8" stroke="#9db8d2" stroke-width="1.5"/>
+<text x="360.0" y="165.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">× 11 (once when collected + 10 epochs)</text>
+<text x="360.0" y="181.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">= 39,600 per chunk, per update (Gaussian: 11)</text>
+<rect x="348" y="210" width="320" height="48" rx="6" fill="#fff" stroke="#b04a4a" stroke-width="1.5"/>
+<text x="360.0" y="230.0" font-family="Noto Sans" font-size="11" fill="#b04a4a" text-anchor="start">and PPO’s per-step ratio inside a chunk</text>
+<text x="360.0" y="247.0" font-family="Noto Sans" font-size="11" fill="#b04a4a" text-anchor="start">does not exist at all</text>
+</svg>
+<figcaption>Figure 10.6 — What one log-probability costs. Left: in the mug, four steps squeeze an interval of draws to 0.28 of its width, so the density rises from 0.38 to 1.35, at one slope per step. Right: for a real chunk, each step’s slopes form a 360 × 360 table, and one PPO update costs 39,600 passes per chunk.</figcaption>
+</figure>
+
+<p>In one number, the bill was four slopes: one extra backward pass per step. Now scale it to a LeHome chunk of 30 steps × 12 joints, 360 numbers (Section 8.3).</p>
+
+<p>In 360 numbers, the stretch becomes a volume change: how much a tiny box of draws grows or shrinks in one step. Each step’s slope becomes a table, 360 × 360: how every output number moves when every input number is nudged. One backward pass reads one row of that table, so reading it takes 360 passes per step. (With small steps only the 360 diagonal entries matter, each number’s response to its own nudge, but you still need all 360 rows to collect them.)</p>
+
+<p>First, you need the draw. You could store the one you used when sampling, but after every update PPO asks how likely the old chunk is under the new network, which reaches that chunk from a different draw. So each check first runs the new network’s steps backward to find it. Then every step costs its 360 passes, and a Gaussian would need one formula.</p>
+
+<p>PPO needs the log-probability once when the chunk is collected and once per epoch. This edition uses SB3’s default of 10 epochs, your rover’s setting; Field Guide §10.6 uses 4. The block adds up the bill.</p>
+
+<pre class="calc">one log-probability:  360 passes per step × 10 steps = 3,600 passes
+                      (Gaussian: one formula)
+per PPO update:       1 when collected + 1 per epoch × 10 epochs = 11 of them
+one PPO update:       11 × 3,600 = 39,600 passes per chunk
+                      (Gaussian: 11 formulas)</pre>
+
+<p>On top of that, every one of those passes must itself be differentiated, because PPO needs the gradient.</p>
+
+<p>Even a paid bill leaves PPO short: it wants one ratio per timestep, but a chunk is drawn once as 360 numbers, so its seventh action alone has no probability at all (Section 12.2). LeHome’s report puts it bluntly: PPO-style log-probability gradients “don’t transfer cleanly to flow-matching VLAs”.</p>
+
+<div class="box rig"><div class="box-title">On your rig</div>
+<p>Your SAC actor already does stretch accounting, in its easiest form. It samples a Gaussian over 3 end-effector moves and squashes each through tanh, which squeezes space near ±1. Its log-probability subtracts a one-line closed-form correction per dimension (the log of tanh’s slope): three numbers, no network passes.</p>
+<p>Each update reads that log-probability three times (Section 8.1), once to tune SAC’s entropy temperature. A flow policy would need a correction at each of 10 steps, for 360 numbers that all affect each other. That is why HIL-SERL keeps a small Gaussian actor.</p>
+</div>
+<!-- Sources: hil-serl-rig-digest.md section 3 (tanh correction 2(log 2 - x - softplus(-2x)), 3 continuous dims); section 2 (predict_action_chunk raises); "What this means" bullet, Ch 6 rig anchor (backup, actor loss, temperature loss). lehome-digest.md line 55 (the quote). -->
+
+<p class="takeaway">Asking how likely a flow policy’s chunk is means tracking stretches step by step: thousands of passes for a real chunk, and no per-step ratio for PPO at all.</p>
+
+<!-- ============================================================ 10.6 -->
+<h2>10.6 What survives</h2>
+
+<p>We still want to improve the policy with rewards. What is left to work with?</p>
+
+<div class="box reminder"><div class="box-title">Quick reminder: AWR’s weights</div>
+<p>An action’s advantage is how much better it did than the policy usually does in that state (Chapter 1; Chapter 3 estimates it with GAE). AWR (Chapter 4) is behavior cloning with one weight per sample: e raised to the advantage divided by a temperature. Better-than-usual actions weigh more than 1, worse ones less than 1. Nothing else in the loss changes.</p>
+</div>
+
+<p>Look again at the training loss of Section 10.2. It is a squared error per sample. Nothing in it evaluates a density, and nothing couples one sample to another. So you can multiply each sample’s loss by its own weight:</p>
+
+<div class="eq">\[ \text{loss} \;=\; \text{weight} \times \big( v_\theta(a^u, u, o) - (a - z) \big)^2, \qquad \text{weight} = e^{\,\text{advantage}\,/\,\text{temperature}} \]</div>
+
+<p>Try it on the mug. Suppose a critic has scored the six demos, and take each score as that demo’s advantage; these are toy scores, and Section 13.1 tells their story. Use temperature 1, LeHome’s setting for this weight, so each weight is e raised to the advantage.</p>
+
+<pre class="calc">demo                 −1.2   −1.0   −0.8   +0.8   +1.0   +1.2
+advantage (score)    −0.9   −0.2   +0.1   +0.6   +1.8   +0.3
+weight               0.41   0.82   1.11   1.82   6.05   1.35   sum 11.55 (unrounded)
+share of the weight  3.5%   7.1%   9.6%  15.8%  52.4%  11.7%   right swings: 80%</pre>
+
+<p>A weight of 6.05 counts the demo +1.0 as if it appeared six times in the data. Retrain the flow on the weighted loss and follow it exactly: now 80% of samples go right, and 52% land on +1.0.</p>
+
+<p>The bell of draws is now split 20/80 between the sides. So the draw −0.5, which used to become the left swing −1.0, now falls on the right side and becomes +0.8. The draw +0.30 moves from +0.8 to +1.0.</p>
+
+<p>No log-probability was computed anywhere. Section 12.3 works this out in full, including the version LeHome actually uses: the weighting moves into the sampler that picks training frames.</p>
+
+<p>There is a second route: condition instead of weighting. It comes from π<sup>*</sup><sub>0.6</sub>, Physical Intelligence’s newest model in the π family, met properly in Section 11.5. π<sup>*</sup><sub>0.6</sub> adds a literal piece of text to the policy’s input, “Advantage: positive” or “Advantage: negative”. It trains on all the data and at test time asks for “positive”: still the same squared-error regression, with one more input, and no density. That is RECAP: Section 13.3 feeds the tag in as an input, and Section 13.5 mixes two arrows to push harder.</p>
+
+<p>Notice the pattern, because it holds for the rest of the book. Every later method touches the loss or the sampler, never the density. LeHome improves its policy only through these two survivors, and nothing in its pipeline evaluates a log-probability.</p>
+<!-- Sources: pi-models-digest.md line 60 (advantage as a literal text token); lehome-digest.md lines 55-57 (log-prob gradients do not transfer; AWR through the sampler, P proportional to e^clip(A,-2,2); RECAP-style advantage token). -->
+
+<p class="takeaway">Densities are gone, but the loss is still a regression, and regressions can be weighted or conditioned.</p>
+
+<!-- ============================================================ end -->
+<div class="box checkpoint"><div class="box-title">Checkpoint</div>
+<ul>
+<li>Using Figure 10.2, explain why three plain steps land exactly on a straight road and miss on a bent one, and what Chapter 9’s re-mix does instead. (Section 10.1)</li>
+<li>From the draw −0.5, the demo +1.0 and flow time 0.5, compute the point and the line’s arrow, and say what flow time is not. (Section 10.2)</li>
+<li>Explain what the network learns where six lines cross, why it equals (guess − point) ÷ (flow time left), and why averaging arrows is not the Gaussian’s mistake. (Section 10.3)</li>
+<li>Read Section 8.5’s four-step run from +0.30 as Euler steps, and explain why one step lands every draw on 0.0. (Section 10.4)</li>
+<li>Explain how stretches give a log-probability, and why a 360-number chunk makes one cost 3,600 passes and a PPO update 39,600. (Section 10.5)</li>
+<li>Name the two ways to improve a flow policy without a log-probability. (Section 10.6)</li>
+</ul>
+</div>
+
+<div class="box jargon"><div class="box-title">When you open the papers and the code</div>
+<p><strong>Letters.</strong> Papers write flow time as t, which collides with the robot’s clock; π<sub>0</sub> writes τ. Papers write ε for our draw z.</p>
+<p><strong>Direction.</strong> Papers and code differ on which end is noise. LeRobot’s pi0 puts noise at time 1 (Section 10.4’s rig box). Read the mixing line first.</p>
+<p><strong>Flow-time sampling.</strong> π<sub>0</sub> and LeRobot do not draw flow time uniformly. They use a Beta(1.5, 1) curve, which in LeRobot’s direction favors the noisy end.</p>
+<p><strong>CNF, probability-flow ODE.</strong> A continuous normalizing flow is this model family; flow matching trains one without computing its likelihood. Chapter 9’s DDIM also solves an ODE, which is why the two families are cousins.</p>
+<p><strong>Reflow, OT-CFM.</strong> Two ways to un-cross the lines so that fewer steps suffice.</p>
+<p><strong>Divergence, Hutchinson estimator.</strong> The diagonal sum of Section 10.5’s slope table, and a cheap but noisy random estimate of it.</p>
+</div>
+
+<p><strong>Go deeper.</strong> Field Guide §10.3 has the crossing argument and its theorem, and §10.6 has the full log-probability bill. Papers: <em>Flow Matching for Generative Modeling</em> (Lipman et al., 2023) and <em>π<sub>0</sub>: A Vision-Language-Action Flow Model for General Robot Control</em> (Black et al., 2024).</p>
+
+<p><strong>Next.</strong> Chapter 11 puts this flow policy inside a vision-language-action model: the part that reads the camera and the instruction runs once, and a small action expert runs these ten Euler steps.</p>
+
+</section>

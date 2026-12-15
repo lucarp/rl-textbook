@@ -1,0 +1,721 @@
+<section class="chapter" id="gch12">
+<h1>Chapter 12 &mdash; PPO versus VLA-RL: the two worlds side by side</h1>
+
+<h2>The chapter in one page</h2>
+
+<p>This chapter adds almost no new machinery. It puts two things you already have side by side: PPO from Chapter 3, and the flow policy from Chapter 10. If PPO felt heavy, that is fine. You need only one idea from it here, and Section 12.1 re-teaches it on the mug.</p>
+
+<p>Open the papers behind &pi;<sub>0.5</sub>, behind &pi;<sup>*</sup><sub>0.6</sub> and its RECAP recipe, or behind the LeHome winner, and PPO is gone. There is no ratio, no clip, no entropy bonus, and no batch thrown away after use. The reason is one missing number. PPO’s update needs to know how likely the policy was to take the action it took, and a flow policy cannot cheaply say.</p>
+
+<p>The two that add RL on top of the &pi;<sub>0.5</sub> line, &pi;<sup>*</sup><sub>0.6</sub> and the LeHome winner, keep the part that does not need that number: the advantage. LeHome feeds it to plain imitation: copy every logged action, more often the better it went. &pi;<sup>*</sup><sub>0.6</sub> hands it over as a tag instead; that is Chapter 13. Imitation works because it needs only a direction, “make this action more likely”, and the flow-matching loss already gives one.</p>
+
+<p>There is a price. The policy can only reshuffle what it already does, so exploration has to come from the data and from how you sample. We follow one mug attempt through both worlds: the arm swings to +0.8, around the mug’s body, and grasps the mug. Figure 12.1 is the whole chapter.</p>
+
+<figure>
+<svg viewBox="0 0 700 318" width="700" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Chapter map: one attempt, two updates"><defs><marker id="g12f1arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#666"/></marker></defs>
+<rect x="190.0" y="6.0" width="320.0" height="46.0" rx="6" fill="#ecf5ee" stroke="#4a8a5c"/>
+<text x="350.0" y="25.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="bold">One attempt: swing to +0.8, grasped</text>
+<text x="350.0" y="43.0" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="middle">better than usual: advantage +0.5</text>
+<line x1="285.0" y1="52.0" x2="185.0" y2="88.0" stroke="#666" stroke-width="1.3" marker-end="url(#g12f1arr)"/>
+<line x1="415.0" y1="52.0" x2="515.0" y2="88.0" stroke="#666" stroke-width="1.3" marker-end="url(#g12f1arr)"/>
+<text x="175.0" y="106.0" font-family="Noto Sans" font-size="13" fill="#333" text-anchor="middle" font-weight="bold">PPO world: Gaussian policy</text>
+<text x="525.0" y="106.0" font-family="Noto Sans" font-size="13" fill="#333" text-anchor="middle" font-weight="bold">VLA-RL world: flow policy</text>
+<rect x="20.0" y="116.0" width="310.0" height="42.0" rx="6" fill="#f4f7f9" stroke="#9db8d2"/>
+<text x="175.0" y="134.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">Ask: how likely was +0.8, before and after?</text>
+<text x="175.0" y="150.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">Section 12.1</text>
+<rect x="370.0" y="116.0" width="310.0" height="42.0" rx="6" fill="#b04a4a" fill-opacity="0.08" stroke="#b04a4a" stroke-dasharray="5 3"/>
+<text x="525.0" y="134.0" font-family="Noto Sans" font-size="11" fill="#b04a4a" text-anchor="middle">Ask: how likely was +0.8?</text>
+<text x="525.0" y="150.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">no cheap answer (Section 12.2)</text>
+<line x1="656.0" y1="124.0" x2="670.0" y2="140.0" stroke="#b04a4a" stroke-width="1.6"/>
+<line x1="670.0" y1="124.0" x2="656.0" y2="140.0" stroke="#b04a4a" stroke-width="1.6"/>
+<line x1="175.0" y1="158.0" x2="175.0" y2="168.0" stroke="#666" stroke-width="1.3" marker-end="url(#g12f1arr)"/>
+<line x1="525.0" y1="158.0" x2="525.0" y2="168.0" stroke="#666" stroke-width="1.3" marker-end="url(#g12f1arr)"/>
+<rect x="20.0" y="170.0" width="310.0" height="42.0" rx="6" fill="#f4f7f9" stroke="#9db8d2"/>
+<text x="175.0" y="188.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">heights 0.29, then 0.33: ratio 1.15</text>
+<text x="175.0" y="204.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">for a Gaussian, one line of code</text>
+<rect x="370.0" y="170.0" width="310.0" height="42.0" rx="6" fill="#f4f7f9" stroke="#9db8d2"/>
+<text x="525.0" y="188.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">Instead: weight = exp(advantage ÷ 0.5) = 2.72</text>
+<text x="525.0" y="204.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">Section 12.3</text>
+<line x1="175.0" y1="212.0" x2="175.0" y2="222.0" stroke="#666" stroke-width="1.3" marker-end="url(#g12f1arr)"/>
+<line x1="525.0" y1="212.0" x2="525.0" y2="222.0" stroke="#666" stroke-width="1.3" marker-end="url(#g12f1arr)"/>
+<rect x="20.0" y="224.0" width="310.0" height="42.0" rx="6" fill="#f4f7f9" stroke="#9db8d2"/>
+<text x="175.0" y="242.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">inside the window 0.8 to 1.2: raise +0.8</text>
+<text x="175.0" y="258.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">needs a probability, twice</text>
+<rect x="370.0" y="224.0" width="310.0" height="42.0" rx="6" fill="#f4f7f9" stroke="#9db8d2"/>
+<text x="525.0" y="242.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">Copy +0.8 louder: 2.72 × its squared miss</text>
+<text x="525.0" y="258.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">a direction, never a probability</text>
+<rect x="20.0" y="276.0" width="660.0" height="38.0" rx="6" fill="#f4f7f9" stroke="#9db8d2"/>
+<text x="350.0" y="292.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">Consequences (Sections 12.4, 12.5): PPO throws each batch away and runs in lockstep;</text>
+<text x="350.0" y="307.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">VLA-RL keeps every episode in a pool, never waits, and explores weakly.</text>
+</svg>
+<figcaption>Figure 12.1 &mdash; The whole chapter as one attempt and two updates: both worlds agree on the top box, the same swing and the same advantage. They part at the first question, because the left column needs the policy’s probability of +0.8 and the right column never asks for it. Colors in this chapter: green marks an attempt that cleared the mug; red marks one that hit it, or a step that cannot be done.</figcaption>
+</figure>
+
+<p class="symbols">Symbols in this chapter. New: \(\pi_\text{old}(a)\) and \(\pi_\text{new}(a)\), how likely the old and the new policy are to take an action (the height of the bell there); \(\rho\), the ratio of the two; \(A\), the advantage; \(w\), the imitation weight, how loudly to copy one recorded action. Reused: \(a\) the action and \(z\) the noise draw (Chapter 8); \(v\) the network’s arrow (Chapter 10’s \(v_\theta\)).</p>
+
+<p class="takeaway">One missing number, how likely the policy was to take its own action, explains almost every difference in this chapter.</p>
+
+<h2>12.1 What PPO’s update eats</h2>
+
+<p>The arm tried a swing to +0.8, and it worked: the swing went around the mug’s body, and the arm grasped the mug. We want the policy to do this more often. But we do not want it to lurch there in one update. Chapter 3 (PPO) spent a whole chapter on why one big step can wreck a policy.</p>
+
+<p>In this section the policy is Chapter 8’s single Gaussian: a bell centered at 0.0 with a wobble of about 1.01 (Section 8.2). About 44.6% of its swings land in the mug. The swing to +0.8 was one of the others.</p>
+
+<p>Was +0.8 better than usual? Give a grasp a reward of 1 and a collision 0. Both worlds in this chapter share one critic, and it puts the usual outcome from this starting view at 0.5. (The Gaussian itself would clear the mug about 55% of the time, Section 8.2; both worlds get the critic’s 0.5 so that only the update rule differs.)</p>
+
+<p>An advantage is what happened minus what usually happens; Section 11.5 built it from the success head. For this grasp it is 1 &minus; 0.5 = +0.5. A collision would have advantage 0 &minus; 0.5 = &minus;0.5.</p>
+
+<p>How should an update use the +0.5? PPO’s own answer works well for a Gaussian. Measure how much more likely the updated policy is to swing to +0.8, and let the advantage push that up, but only a little.</p>
+
+<div class="box reminder"><div class="box-title">Quick reminder: PPO’s ratio</div>
+<p>PPO reuses one batch of experience for several gradient steps, so it must track how far the policy has moved since collecting it. For each recorded action, it divides how likely the new policy is to take it by how likely the old policy was.</p>
+<p>That quotient is the ratio: 1.0 if nothing changed. For a continuous action, “how likely” is the bell’s height there. A height is not a probability, but a ratio of heights says how many times more likely the action became; that is all PPO uses. PPO stops rewarding moves that take the ratio outside a window, 0.8 to 1.2, so no update has a reason to move far.</p>
+</div>
+
+<p>Let us measure it. Suppose one gradient step moves the bell’s center from 0.0 to 0.2, and a second step moves it to 0.4. The real step size depends on the learning rate, so treat these as illustrations. Watch the height at +0.8.</p>
+
+<p>A bell’s height at any action is its peak times exp(&minus;distance&sup2; &divide; twice the variance). The three bells share one wobble, so they share one peak: 1 &divide; (wobble &times; square root of 2&pi;), about 0.39. The table does the rest.</p>
+
+<table class="tbl">
+<tr><th>bell’s center</th><th>distance to +0.8</th><th>distance&sup2; &divide; 2.0533 (twice the variance)</th><th>exp(&minus;that)</th><th>height: peak 0.3937 &times; that</th><th>ratio: height &divide; 0.2883</th></tr>
+<tr><td>0.0 (old)</td><td>0.8</td><td>0.64 &divide; 2.0533 = 0.3117</td><td>0.7322</td><td>0.2883</td><td>1</td></tr>
+<tr><td>0.2 (one step)</td><td>0.6</td><td>0.36 &divide; 2.0533 = 0.1753</td><td>0.8392</td><td>0.3304</td><td>1.146 (inside)</td></tr>
+<tr><td>0.4 (two steps)</td><td>0.4</td><td>0.16 &divide; 2.0533 = 0.0779</td><td>0.9251</td><td>0.3642</td><td>1.263 (outside)</td></tr>
+</table>
+
+<p>The height grows from 0.29 to 0.33, then to 0.36. So the ratio is 1.15 after one step and 1.26 after two. Figure 12.2 shows both: the heights on the left, and the ratio against the bell’s center on the right.</p>
+
+<figure>
+<svg viewBox="0 0 700 290" width="700" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two bells and the ratio">
+<text x="185.0" y="18.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="bold">How likely was +0.8? Read the height.</text>
+<rect x="150.2" y="44" width="69.6" height="206" fill="#b04a4a" fill-opacity="0.08"/>
+<text x="185.0" y="240.0" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="middle">mug</text>
+<path d="M 40.0,240.6 L 42.9,239.4 L 45.8,238.1 L 48.7,236.6 L 51.6,235.0 L 54.5,233.3 L 57.4,231.4 L 60.3,229.3 L 63.2,227.0 L 66.1,224.6 L 69.0,221.9 L 71.9,219.1 L 74.8,216.1 L 77.7,212.8 L 80.6,209.4 L 83.5,205.7 L 86.4,201.8 L 89.3,197.7 L 92.2,193.4 L 95.1,188.9 L 98.0,184.2 L 100.9,179.3 L 103.8,174.2 L 106.7,169.0 L 109.6,163.6 L 112.5,158.0 L 115.4,152.4 L 118.3,146.6 L 121.2,140.8 L 124.1,134.9 L 127.0,129.0 L 129.9,123.2 L 132.8,117.3 L 135.7,111.5 L 138.6,105.9 L 141.5,100.3 L 144.4,94.9 L 147.3,89.7 L 150.2,84.8 L 153.1,80.1 L 156.0,75.7 L 158.9,71.6 L 161.8,67.9 L 164.7,64.5 L 167.6,61.6 L 170.5,59.0 L 173.4,56.9 L 176.3,55.3 L 179.2,54.1 L 182.1,53.4 L 185.0,53.1 L 187.9,53.4 L 190.8,54.1 L 193.7,55.3 L 196.6,56.9 L 199.5,59.0 L 202.4,61.6 L 205.3,64.5 L 208.2,67.9 L 211.1,71.6 L 214.0,75.7 L 216.9,80.1 L 219.8,84.8 L 222.7,89.7 L 225.6,94.9 L 228.5,100.3 L 231.4,105.9 L 234.3,111.5 L 237.2,117.3 L 240.1,123.2 L 243.0,129.0 L 245.9,134.9 L 248.8,140.8 L 251.7,146.6 L 254.6,152.4 L 257.5,158.0 L 260.4,163.6 L 263.3,169.0 L 266.2,174.2 L 269.1,179.3 L 272.0,184.2 L 274.9,188.9 L 277.8,193.4 L 280.7,197.7 L 283.6,201.8 L 286.5,205.7 L 289.4,209.4 L 292.3,212.8 L 295.2,216.1 L 298.1,219.1 L 301.0,221.9 L 303.9,224.6 L 306.8,227.0 L 309.7,229.3 L 312.6,231.4 L 315.5,233.3 L 318.4,235.0 L 321.3,236.6 L 324.2,238.1 L 327.1,239.4 L 330.0,240.6" fill="none" stroke="#9db8d2" stroke-width="2"/>
+<path d="M 40.0,244.3 L 42.9,243.6 L 45.8,242.7 L 48.7,241.7 L 51.6,240.6 L 54.5,239.4 L 57.4,238.1 L 60.3,236.6 L 63.2,235.0 L 66.1,233.3 L 69.0,231.4 L 71.9,229.3 L 74.8,227.0 L 77.7,224.6 L 80.6,221.9 L 83.5,219.1 L 86.4,216.1 L 89.3,212.8 L 92.2,209.4 L 95.1,205.7 L 98.0,201.8 L 100.9,197.7 L 103.8,193.4 L 106.7,188.9 L 109.6,184.2 L 112.5,179.3 L 115.4,174.2 L 118.3,169.0 L 121.2,163.6 L 124.1,158.0 L 127.0,152.4 L 129.9,146.6 L 132.8,140.8 L 135.7,134.9 L 138.6,129.0 L 141.5,123.2 L 144.4,117.3 L 147.3,111.5 L 150.2,105.9 L 153.1,100.3 L 156.0,94.9 L 158.9,89.7 L 161.8,84.8 L 164.7,80.1 L 167.6,75.7 L 170.5,71.6 L 173.4,67.9 L 176.3,64.5 L 179.2,61.6 L 182.1,59.0 L 185.0,56.9 L 187.9,55.3 L 190.8,54.1 L 193.7,53.4 L 196.6,53.1 L 199.5,53.4 L 202.4,54.1 L 205.3,55.3 L 208.2,56.9 L 211.1,59.0 L 214.0,61.6 L 216.9,64.5 L 219.8,67.9 L 222.7,71.6 L 225.6,75.7 L 228.5,80.1 L 231.4,84.8 L 234.3,89.7 L 237.2,94.9 L 240.1,100.3 L 243.0,105.9 L 245.9,111.5 L 248.8,117.3 L 251.7,123.2 L 254.6,129.0 L 257.5,134.9 L 260.4,140.8 L 263.3,146.6 L 266.2,152.4 L 269.1,158.0 L 272.0,163.6 L 274.9,169.0 L 277.8,174.2 L 280.7,179.3 L 283.6,184.2 L 286.5,188.9 L 289.4,193.4 L 292.3,197.7 L 295.2,201.8 L 298.1,205.7 L 301.0,209.4 L 303.9,212.8 L 306.8,216.1 L 309.7,219.1 L 312.6,221.9 L 315.5,224.6 L 318.4,227.0 L 321.3,229.3 L 324.2,231.4 L 327.1,233.3 L 330.0,235.0" fill="none" stroke="#333" stroke-width="1.5"/>
+<path d="M 40.0,246.7 L 42.9,246.2 L 45.8,245.7 L 48.7,245.0 L 51.6,244.3 L 54.5,243.6 L 57.4,242.7 L 60.3,241.7 L 63.2,240.6 L 66.1,239.4 L 69.0,238.1 L 71.9,236.6 L 74.8,235.0 L 77.7,233.3 L 80.6,231.4 L 83.5,229.3 L 86.4,227.0 L 89.3,224.6 L 92.2,221.9 L 95.1,219.1 L 98.0,216.1 L 100.9,212.8 L 103.8,209.4 L 106.7,205.7 L 109.6,201.8 L 112.5,197.7 L 115.4,193.4 L 118.3,188.9 L 121.2,184.2 L 124.1,179.3 L 127.0,174.2 L 129.9,169.0 L 132.8,163.6 L 135.7,158.0 L 138.6,152.4 L 141.5,146.6 L 144.4,140.8 L 147.3,134.9 L 150.2,129.0 L 153.1,123.2 L 156.0,117.3 L 158.9,111.5 L 161.8,105.9 L 164.7,100.3 L 167.6,94.9 L 170.5,89.7 L 173.4,84.8 L 176.3,80.1 L 179.2,75.7 L 182.1,71.6 L 185.0,67.9 L 187.9,64.5 L 190.8,61.6 L 193.7,59.0 L 196.6,56.9 L 199.5,55.3 L 202.4,54.1 L 205.3,53.4 L 208.2,53.1 L 211.1,53.4 L 214.0,54.1 L 216.9,55.3 L 219.8,56.9 L 222.7,59.0 L 225.6,61.6 L 228.5,64.5 L 231.4,67.9 L 234.3,71.6 L 237.2,75.7 L 240.1,80.1 L 243.0,84.8 L 245.9,89.7 L 248.8,94.9 L 251.7,100.3 L 254.6,105.9 L 257.5,111.5 L 260.4,117.3 L 263.3,123.2 L 266.2,129.0 L 269.1,134.9 L 272.0,140.8 L 274.9,146.6 L 277.8,152.4 L 280.7,158.0 L 283.6,163.6 L 286.5,169.0 L 289.4,174.2 L 292.3,179.3 L 295.2,184.2 L 298.1,188.9 L 301.0,193.4 L 303.9,197.7 L 306.8,201.8 L 309.7,205.7 L 312.6,209.4 L 315.5,212.8 L 318.4,216.1 L 321.3,219.1 L 324.2,221.9 L 327.1,224.6 L 330.0,227.0" fill="none" stroke="#333" stroke-width="1.5" stroke-dasharray="5 3"/>
+<line x1="40.0" y1="250.0" x2="330.0" y2="250.0" stroke="#666"/>
+<line x1="69.0" y1="250.0" x2="69.0" y2="254.0" stroke="#666"/>
+<text x="69.0" y="265.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">−2</text>
+<line x1="115.4" y1="250.0" x2="115.4" y2="254.0" stroke="#666"/>
+<text x="115.4" y="265.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">−1.2</text>
+<line x1="150.2" y1="250.0" x2="150.2" y2="254.0" stroke="#666"/>
+<text x="150.2" y="265.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">−0.6</text>
+<line x1="185.0" y1="250.0" x2="185.0" y2="254.0" stroke="#666"/>
+<text x="185.0" y="265.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">0</text>
+<line x1="219.8" y1="250.0" x2="219.8" y2="254.0" stroke="#666"/>
+<text x="219.8" y="265.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">+0.6</text>
+<line x1="254.6" y1="250.0" x2="254.6" y2="254.0" stroke="#666"/>
+<text x="254.6" y="265.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">+1.2</text>
+<line x1="301.0" y1="250.0" x2="301.0" y2="254.0" stroke="#666"/>
+<text x="301.0" y="265.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">+2</text>
+<text x="185.0" y="282.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">action</text>
+<line x1="231.4" y1="250.0" x2="231.4" y2="62.0" stroke="#4a8a5c" stroke-dasharray="3 3" stroke-width="1.2"/>
+<text x="236.4" y="244.0" font-family="Noto Sans" font-size="10" fill="#4a8a5c" text-anchor="start">+0.8 (taken)</text>
+<circle cx="231.4" cy="105.9" r="4" fill="#9db8d2"/>
+<circle cx="231.4" cy="84.8" r="4" fill="#333"/>
+<circle cx="231.4" cy="67.9" r="4" fill="#fff" stroke="#333" stroke-width="1.5"/>
+<text x="44.0" y="40.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="start">height at +0.8:</text>
+<line x1="44.0" y1="50.0" x2="60.0" y2="50.0" stroke="#9db8d2" stroke-width="2"/>
+<text x="64.0" y="54.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="start">old 0.2883</text>
+<line x1="44.0" y1="64.0" x2="60.0" y2="64.0" stroke="#333" stroke-width="1.5"/>
+<text x="64.0" y="68.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="start">1 step 0.3304</text>
+<line x1="44.0" y1="78.0" x2="60.0" y2="78.0" stroke="#333" stroke-width="1.5" stroke-dasharray="5 3"/>
+<text x="64.0" y="82.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="start">2 steps 0.3642</text>
+<text x="540.0" y="18.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="bold">The ratio as the center moves right</text>
+<rect x="410" y="116.7" width="260" height="133.3" fill="#9db8d2" fill-opacity="0.22"/>
+<text x="612.0" y="240.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">window 0.8 to 1.2</text>
+<line x1="410.0" y1="250.0" x2="670.0" y2="250.0" stroke="#666"/>
+<line x1="410.0" y1="50.0" x2="410.0" y2="250.0" stroke="#666"/>
+<line x1="406.0" y1="250.0" x2="410.0" y2="250.0" stroke="#666"/>
+<text x="402.0" y="254.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">0.8</text>
+<line x1="406.0" y1="183.3" x2="410.0" y2="183.3" stroke="#666"/>
+<text x="402.0" y="187.3" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">1.0</text>
+<line x1="406.0" y1="116.7" x2="410.0" y2="116.7" stroke="#666"/>
+<text x="402.0" y="120.7" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">1.2</text>
+<line x1="406.0" y1="50.0" x2="410.0" y2="50.0" stroke="#666"/>
+<text x="402.0" y="54.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">1.4</text>
+<line x1="410.0" y1="250.0" x2="410.0" y2="254.0" stroke="#666"/>
+<text x="410.0" y="265.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">0</text>
+<line x1="496.7" y1="250.0" x2="496.7" y2="254.0" stroke="#666"/>
+<text x="496.7" y="265.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">0.2</text>
+<line x1="583.3" y1="250.0" x2="583.3" y2="254.0" stroke="#666"/>
+<text x="583.3" y="265.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">0.4</text>
+<line x1="670.0" y1="250.0" x2="670.0" y2="254.0" stroke="#666"/>
+<text x="670.0" y="265.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">0.6</text>
+<text x="540.0" y="282.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">center of the bell</text>
+<path d="M 410.0,183.3 L 414.3,180.7 L 418.7,178.2 L 423.0,175.6 L 427.3,173.0 L 431.7,170.5 L 436.0,168.0 L 440.3,165.5 L 444.7,163.0 L 449.0,160.5 L 453.3,158.1 L 457.7,155.6 L 462.0,153.2 L 466.3,150.8 L 470.7,148.4 L 475.0,146.1 L 479.3,143.8 L 483.7,141.4 L 488.0,139.1 L 492.3,136.9 L 496.7,134.6 L 501.0,132.4 L 505.3,130.2 L 509.7,128.0 L 514.0,125.9 L 518.3,123.8 L 522.7,121.7 L 527.0,119.6 L 531.3,117.6 L 535.7,115.6 L 540.0,113.6 L 544.3,111.7 L 548.7,109.7 L 553.0,107.9 L 557.3,106.0 L 561.7,104.2 L 566.0,102.4 L 570.3,100.6 L 574.7,98.9 L 579.0,97.2 L 583.3,95.6 L 587.7,93.9 L 592.0,92.3 L 596.3,90.8 L 600.7,89.3 L 605.0,87.8 L 609.3,86.3 L 613.7,84.9 L 618.0,83.6 L 622.3,82.2 L 626.7,80.9 L 631.0,79.7 L 635.3,78.5 L 639.7,77.3 L 644.0,76.2 L 648.3,75.1 L 652.7,74.0 L 657.0,73.0 L 661.3,72.0 L 665.7,71.1 L 670.0,70.2" fill="none" stroke="#333" stroke-width="1.6"/>
+<line x1="533.3" y1="116.7" x2="670.0" y2="116.7" stroke="#b04a4a" stroke-dasharray="5 3" stroke-width="1.4"/>
+<text x="612.0" y="130.7" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="middle">objective capped above 1.2</text>
+<circle cx="496.7" cy="134.6" r="4" fill="#333"/>
+<text x="504.7" y="150.6" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="start">1.15: inside, still pulling</text>
+<circle cx="583.3" cy="95.6" r="4" fill="#b04a4a"/>
+<text x="575.3" y="89.6" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="end">1.26: outside</text>
+</svg>
+<figcaption>Figure 12.2 &mdash; Left: the old bell and the bell after one and after two steps, with the height each gives the swing to +0.8. Right: new height over old as the center moves right. After one step the ratio, 1.15, is inside the window and the swing still pulls; after two steps it is 1.26, past the window, so PPO caps this swing’s term in the objective and it stops pulling.</figcaption>
+</figure>
+
+<p>PPO does not reward the ratio for growing without limit: it allows a window from 0.8 to 1.2, a 20% move either way. Inside the window, a good action keeps pulling its probability up. Once its ratio leaves the window in the direction it asked for, PPO caps that action’s term in the objective, and the action stops pulling. The ratio itself can still drift, as the 1.26 shows.</p>
+
+<p>Here is that rule as PPO writes it, with the window’s numbers filled in.</p>
+
+<div class="key-eq">
+\[ \begin{aligned}
+\underbrace{\rho}_{\text{ratio}} &= \frac{\pi_\text{new}(a)}{\pi_\text{old}(a)} \\[6pt]
+\text{PPO's objective} &= \min\Big(\underbrace{\rho\,A}_{\text{as asked}},\;\; \underbrace{\operatorname{clip}(\rho,\,0.8,\,1.2)\,A}_{\text{capped at the window}}\Big)
+\end{aligned} \]
+</div>
+
+<div class="box plain"><div class="box-title">Reading it aloud</div>
+<p>\(\rho\) is the ratio: \(\pi_\text{new}(a)\), how likely the new policy is to take the recorded swing, divided by \(\pi_\text{old}(a)\), how likely the old one was. For +0.8 after one step it is 1.15. \(A\) is the advantage, +0.5.</p>
+<p>The first term, \(\rho A\), is the ratio times the advantage, about 0.57 here. PPO climbs this objective, so with a positive advantage it climbs by raising the ratio, the height at +0.8. The second term caps the ratio to the window first. After one step nothing needs capping, so it also gives 0.57.</p>
+<p>After two steps the ratio is 1.26, and the first term grows to 0.63. The capped term is only 1.2 &times; 0.5 = 0.60, and the min picks it. That term is flat.</p>
+</div>
+
+<p>The table runs both steps. Watch the last two columns.</p>
+
+<table class="tbl">
+<tr><th></th><th>ratio</th><th>as asked: ratio &times; 0.5</th><th>capped: window first, then &times; 0.5</th><th>the min</th><th>still pulling?</th></tr>
+<tr><td>after one step</td><td>1.146</td><td>0.573</td><td>1.146 &times; 0.5 = 0.573</td><td>0.573</td><td>yes</td></tr>
+<tr><td>after two steps</td><td>1.263</td><td>0.632</td><td>1.200 &times; 0.5 = 0.600</td><td>0.600</td><td>no: the capped term is flat</td></tr>
+</table>
+
+<p>Why does a capped term stop the pull? After step two this swing’s term is 0.60, and it stays 0.60 for any small change of the policy that keeps the ratio above 1.2. A term that does not change has no slope, so this swing adds nothing more to the update. The ratio crosses 1.2 when the center reaches about 0.28.</p>
+
+<p>In code, PPO does not divide heights. It stores their logarithms, called log-probabilities, because an action made of many numbers multiplies many small heights, and adding logs is safer than multiplying tiny numbers. Division becomes subtraction: PPO subtracts the two logs and exponentiates the difference. Here is the same ratio, computed PPO’s way.</p>
+
+<pre class="calc">log-height = log(peak) &minus; distance&sup2; &divide; 2.0533
+log(peak)  = log(0.39374) = &minus;0.9321     the same for all three bells: one wobble
+
+old, center 0.0:    &minus;0.9321 &minus; 0.3117 = &minus;1.2438
+new, center 0.2:    &minus;0.9321 &minus; 0.1753 = &minus;1.1074
+difference:         &minus;1.1074 &minus; (&minus;1.2438) = 0.1364     the two &minus;0.9321s cancel
+ratio = exp(0.1364) = 1.146                            same as 0.3304 &divide; 0.2883</pre>
+
+<p>The difference of logs gives the same 1.146 as the division of heights. As a formula, it is one line.</p>
+
+\[ \rho = \exp\big(\log \pi_\text{new}(a) - \log \pi_\text{old}(a)\big) \]
+
+<p>For a Gaussian, the log-probability is one line of torch, <span class="mono">log_prob()</span>. PPO stores the old value when it collects the batch. Then it recomputes the new value in each of its epochs.</p>
+
+<p>Why does this work for a Gaussian? The ratio tells PPO how far it has moved for this one action. The window stops it after a 20% move in the direction asked. Keep repeating, and PPO slides the whole bell to one side, and narrows it, until most of it clears the mug, giving up the other swing (Chapter 8’s lesson).</p>
+
+<p>Every number in this section needed one thing: the height of the policy’s bell at the action it took, before and after the update. Hold on to that.</p>
+
+<p class="takeaway">PPO’s update is built on one number per action: how likely the policy was to take it, before and after the update.</p>
+
+<h2>12.2 Why a flow policy cannot answer</h2>
+
+<p>Now give the same attempt to the flow policy of Chapter 10. It can represent both swings, so once well trained its samples go around the mug on either side instead of into it. We want the same careful update for it.</p>
+
+<p>The obvious try is to port PPO. Keep the loop, swap the Gaussian for the flow policy, and compute the ratio for +0.8. Three things go wrong, and any one of them is enough.</p>
+
+<p><strong>Failure 1: a sampler, not a formula.</strong> A Gaussian is a formula: hand it +0.8 and it returns a height. A flow policy is a sampler: a noise draw, then 10 steps to an action.</p>
+
+<p>Section 10.5 counted what “how likely was +0.8?” costs a sampler: run the steps backward to find the draw, adding up each step’s stretch. For a LeHome chunk of 360 numbers, one log-probability takes 3,600 backward passes, and one PPO update 39,600 per chunk, against 11 formulas for a Gaussian (Figure 10.6). Section 8.4’s stamping machine has no inspector, and Section 10.5’s dough must be re-rolled, pass by pass, for every action you check.</p>
+
+<p>One problem survives any budget: PPO’s ratio is per time step, but a flow policy draws its whole chunk at once and never defines how likely the seventh action is on its own. That ratio is not expensive; it does not exist.</p>
+
+<p><strong>Failure 2: the cheap estimate is too noisy for the window.</strong> A cheaper, randomized shortcut estimates the stretch with a few passes. But the difference of its two log-probabilities wobbles by about &plusmn;0.7 from one run to the next. PPO exponentiates that difference.</p>
+
+<p>At the low end, exp(&minus;0.7) = 0.50. At the high end, exp(+0.7) = 2.01. So a policy that has not moved at all, true ratio 1.0, could read 0.50 on one run and 2.01 on the next.</p>
+
+<p>The window is 0.8 to 1.2, a span of 0.4. The noise spans about 1.5, which is 3.8 times wider. Figure 12.3 puts the two side by side.</p>
+
+<figure>
+<svg viewBox="0 0 700 164" width="700" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Window versus noise">
+<text x="350.0" y="18.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="bold">PPO’s window versus a cheap estimate’s wobble</text>
+<rect x="91.1" y="34.0" width="488.9" height="28.0" rx="6" fill="#f8efe8" stroke="#b0703a"/>
+<text x="335.6" y="52.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">cheap estimate, wobble ±0.7: ratio anywhere from 0.50 to 2.01</text>
+<rect x="188.9" y="74.0" width="128.9" height="28.0" rx="6" fill="#f4f7f9" stroke="#9db8d2"/>
+<text x="253.3" y="92.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">window 0.8 to 1.2</text>
+<line x1="60.0" y1="118.0" x2="640.0" y2="118.0" stroke="#666"/>
+<line x1="92.2" y1="114.0" x2="92.2" y2="122.0" stroke="#666"/>
+<text x="92.2" y="134.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">0.5</text>
+<line x1="253.3" y1="114.0" x2="253.3" y2="122.0" stroke="#666"/>
+<text x="253.3" y="134.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">1.0</text>
+<line x1="414.4" y1="114.0" x2="414.4" y2="122.0" stroke="#666"/>
+<text x="414.4" y="134.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">1.5</text>
+<line x1="575.6" y1="114.0" x2="575.6" y2="122.0" stroke="#666"/>
+<text x="575.6" y="134.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">2.0</text>
+<text x="648.0" y="122.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="start">ratio</text>
+<path d="M 247.3 104 L 259.3 104 L 253.3 114 z" fill="#333"/>
+<text x="253.3" y="154.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">a policy that has not moved: true ratio 1.0</text>
+</svg>
+<figcaption>Figure 12.3 &mdash; PPO’s window is 0.4 wide. With a wobble of &plusmn;0.7, even a policy that has not moved (true ratio 1.0, the triangle) reads anywhere from 0.50 to 2.01 (orange). The mug’s real move, from 1.0 to 1.15, drowns in that noise.</figcaption>
+</figure>
+
+<p>The noise would not nudge the update; it would choose it. Worse, each single estimate looks reasonable in a debugger, so nothing warns you.</p>
+
+<p><strong>Failure 3: even a free log-probability would push off the road.</strong> Suppose the exact number cost nothing. A third problem remains, and it has nothing to do with cost. Half of any policy gradient is push-away: for a worse-than-usual action, the update lowers that action’s probability.</p>
+
+<p>For a Gaussian, pushing away is harmless. The bell slides, and it is still a bell. For a chunk generator, the sensible chunks lie on a thin band of smooth, reachable motions, and most directions “away” from one chunk leave that band.</p>
+
+<p>And push-away says only “not here”. It never says “go there”. Lowering the failed chunk’s probability moves the output along whatever direction is steepest for the network, and nothing ties that direction to the band.</p>
+
+<figure>
+<svg viewBox="0 0 700 320" width="700" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Pushing away from a failed chunk"><defs><marker id="g12f4arrk" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="#333"/></marker><marker id="g12f4arrr" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="#b04a4a"/></marker></defs>
+<rect x="52" y="14" width="270" height="270" fill="none" stroke="#ccc"/>
+<rect x="119.5" y="14.0" width="135.0" height="270.0" fill="#b04a4a" fill-opacity="0.08"/>
+<rect x="52.0" y="81.5" width="270.0" height="135.0" fill="#b04a4a" fill-opacity="0.08"/>
+<polygon points="52.0,284.0 74.5,284.0 322.0,36.5 322.0,14.0 299.5,14.0 52.0,261.5" fill="#9db8d2" fill-opacity="0.35" stroke="#9db8d2"/>
+<text x="187.0" y="278.0" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="middle">in the mug at step 1</text>
+<text x="318.0" y="211.0" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="end">in the mug at step 2</text>
+<line x1="52.0" y1="284.0" x2="52.0" y2="288.0" stroke="#999"/>
+<text x="52.0" y="299.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">−1.2</text>
+<line x1="48.0" y1="284.0" x2="52.0" y2="284.0" stroke="#999"/>
+<text x="45.0" y="288.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">−1.2</text>
+<line x1="119.5" y1="284.0" x2="119.5" y2="288.0" stroke="#999"/>
+<text x="119.5" y="299.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">−0.6</text>
+<line x1="48.0" y1="216.5" x2="52.0" y2="216.5" stroke="#999"/>
+<text x="45.0" y="220.5" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">−0.6</text>
+<line x1="187.0" y1="284.0" x2="187.0" y2="288.0" stroke="#999"/>
+<text x="187.0" y="299.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">0</text>
+<line x1="48.0" y1="149.0" x2="52.0" y2="149.0" stroke="#999"/>
+<text x="45.0" y="153.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">0</text>
+<line x1="254.5" y1="284.0" x2="254.5" y2="288.0" stroke="#999"/>
+<text x="254.5" y="299.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">+0.6</text>
+<line x1="48.0" y1="81.5" x2="52.0" y2="81.5" stroke="#999"/>
+<text x="45.0" y="85.5" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">+0.6</text>
+<line x1="322.0" y1="284.0" x2="322.0" y2="288.0" stroke="#999"/>
+<text x="322.0" y="299.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">+1.2</text>
+<line x1="48.0" y1="14.0" x2="52.0" y2="14.0" stroke="#999"/>
+<text x="45.0" y="18.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">+1.2</text>
+<text x="187.0" y="315.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">first step’s angle</text>
+<text x="12.0" y="149.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle" transform="rotate(-90 12 149.0)">second step’s angle</text>
+<line x1="239.0" y1="104.0" x2="265.8" y2="104.0" stroke="#b04a4a" stroke-width="1.4" marker-end="url(#g12f4arrr)"/>
+<line x1="236.9" y1="99.1" x2="255.9" y2="80.1" stroke="#333" stroke-width="1.4" marker-end="url(#g12f4arrk)"/>
+<line x1="232.0" y1="97.0" x2="232.0" y2="70.2" stroke="#b04a4a" stroke-width="1.4" marker-end="url(#g12f4arrr)"/>
+<line x1="227.1" y1="99.1" x2="208.1" y2="80.1" stroke="#b04a4a" stroke-width="1.4" marker-end="url(#g12f4arrr)"/>
+<line x1="225.0" y1="104.0" x2="198.3" y2="104.0" stroke="#b04a4a" stroke-width="1.4" marker-end="url(#g12f4arrr)"/>
+<line x1="227.1" y1="108.9" x2="208.1" y2="127.9" stroke="#333" stroke-width="1.4" marker-end="url(#g12f4arrk)"/>
+<line x1="232.0" y1="111.0" x2="232.0" y2="137.7" stroke="#b04a4a" stroke-width="1.4" marker-end="url(#g12f4arrr)"/>
+<line x1="236.9" y1="108.9" x2="255.9" y2="127.9" stroke="#b04a4a" stroke-width="1.4" marker-end="url(#g12f4arrr)"/>
+<circle cx="74.5" cy="261.5" r="5" fill="#4a8a5c"/>
+<circle cx="277.0" cy="59.0" r="5" fill="#4a8a5c"/>
+<circle cx="299.5" cy="36.5" r="5" fill="#4a8a5c"/>
+<circle cx="232.0" cy="104.0" r="5" fill="#b04a4a"/>
+<circle cx="255.9" cy="127.9" r="5" fill="none" stroke="#b04a4a" stroke-width="1.4"/>
+<text x="259.0" y="146.0" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="start">(+0.61, +0.19)</text>
+<text x="342.0" y="36.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="start" font-weight="bold">Pushing away from a failure</text>
+<text x="342.0" y="60.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">Each dot is a two-step chunk: (first, second angle).</text>
+<text x="342.0" y="78.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">Green: recorded successes. Red: the +0.4 swing,</text>
+<text x="342.0" y="96.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">held for two steps; it hit the mug.</text>
+<text x="342.0" y="114.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">Shaded cross: either step in the mug, as in Figure 8.5.</text>
+<text x="342.0" y="138.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">Blue band: smooth chunks, where the angle</text>
+<text x="342.0" y="156.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">changes by at most 0.2 between steps.</text>
+<text x="342.0" y="180.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">Push the failure 0.3 away in 8 directions:</text>
+<text x="342.0" y="198.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">2 arrows stay on the band (dark); 6 leave it (red).</text>
+<text x="342.0" y="222.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">Example: the push down and right lands on</text>
+<text x="342.0" y="240.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">(+0.61, +0.19): it clears the mug, then swerves back.</text>
+<text x="342.0" y="264.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">Weighted imitation only pulls toward recorded</text>
+<text x="342.0" y="282.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="start">chunks, and recorded chunks lie on the band.</text>
+</svg>
+<figcaption>Figure 12.4 &mdash; A two-step version of the mug, drawn like Figure 8.5: the shaded cross is where either step hits the mug. Pulling toward the recorded successes stays on the blue band of smooth motions; pushing away from the failed chunk leaves it in 6 of 8 directions. A real chunk has 360 numbers, so its band is far thinner still.</figcaption>
+</figure>
+
+<p>Figure 12.4 shrinks a chunk to two numbers: the swing angle at step one and at step two. The shaded cross, as in Figure 8.5, is where either step hits the mug. A swing to +0.4 fails, and held for two steps it sits at (+0.4, +0.4). Push it 0.3 away in eight directions, and only 2 of them stay smooth.</p>
+
+<p>Look at the push down and to the right, marked by the hollow circle. It lands on (+0.61, +0.19), still inside the shaded cross. The first step just clears the mug, and the second swerves back into it. That is not a different sensible motion; it is an incoherent one.</p>
+
+<p>LeHome’s report boils these failures down to two reasons. Log-probability policy gradients do not transfer cleanly to flow policies. And push-away shoves the predictions off the narrow set of sensible actions.</p>
+
+<p>So log-probabilities are off the table, and with them everything that uses one: the ratio and its clip, the KL penalty (a charge on how far the policy moved), and the entropy bonus. GRPO, a critic-free PPO variant (see the box below), goes too. What is left is what a flow policy is very good at: being told what to imitate.</p>
+
+<div class="box jargon"><div class="box-title">Words you will hear</div>
+<p><strong>On-policy, off-policy.</strong> On-policy updates use only data from the current policy (PPO). Off-policy updates may use data from any policy: an old checkpoint, a human, a script (SAC, AWR, VLA-RL).</p>
+<p><strong>Likelihood.</strong> How likely the model makes a recorded action; “intractable” means too costly to compute exactly.</p>
+<p><strong>Policy gradient.</strong> An update that scales the change in an action’s log-probability by its advantage: REINFORCE, PPO, GRPO.</p>
+<p><strong>GRPO.</strong> PPO without a critic: each rollout’s reward is compared with the average of a group of sibling rollouts.</p>
+<p><strong>Trust region.</strong> A cap on how far one update may move the policy; PPO’s clip is a cheap stand-in.</p>
+<p><strong>Push-away.</strong> The half of a policy gradient that lowers a worse-than-usual action’s probability.</p>
+</div>
+
+<p class="takeaway">A flow policy cannot say cheaply or steadily how likely its actions were, and even a free answer would push chunks off the road; so every ratio-based update is off the table.</p>
+
+<h2>12.3 The replacement: imitate, louder for the good ones</h2>
+
+<p>We want to use the advantage without ever asking “how likely”. To see how, we need more than one attempt. Early in fine-tuning, the flow policy made six attempts on the real arm, all from the same starting view. These are the chapter’s <em>six attempts on the arm</em>.</p>
+
+<p>They come from a real, half-trained network, together with the real arm’s imprecision. They do not come from the perfect network of Chapters 8&ndash;10, which almost never hits the mug. Closing that gap is RL’s job.</p>
+
+<table class="tbl">
+<tr><th>swing</th><th>&minus;1.0</th><th>&minus;0.5</th><th>+0.2</th><th>+0.4</th><th>+0.8</th><th>+1.0</th></tr>
+<tr><td>outcome</td><td>grasped</td><td>hit the mug</td><td>hit the mug</td><td>hit the mug</td><td>grasped</td><td>grasped</td></tr>
+<tr><td>reward</td><td>1</td><td>0</td><td>0</td><td>0</td><td>1</td><td>1</td></tr>
+<tr><td>advantage (reward &minus; 0.5)</td><td>+0.5</td><td>&minus;0.5</td><td>&minus;0.5</td><td>&minus;0.5</td><td>+0.5</td><td>+0.5</td></tr>
+</table>
+
+<p>Three swings cleared the mug, because they stayed outside the band from &minus;0.6 to +0.6. Three hit it. The usual outcome is 3 of 6, the critic’s 0.5 again. So every success has advantage +0.5 and every failure &minus;0.5.</p>
+
+<p><strong>Obvious try 1: plain cloning.</strong> Copy all six equally. Each attempt is drawn a sixth of the time, so half of what the policy copies hits the mug. It learns to repeat its past self, failures included, and does not improve.</p>
+
+<p><strong>Obvious try 2: copy only the successes.</strong> Throw the three failures away and copy the rest. This does improve the policy, but it discards half the data, and every robot episode cost real time. These two tries are the two ends of one knob.</p>
+
+<p>Why keep a failure at all, even quietly? On the one-number mug, a failure is all bad moment. But a real failed episode is mostly sensible motion, the reach and the approach, with one bad moment. Dropping it drops those good frames too.</p>
+
+<p>And copying three attempts alone narrows the policy onto them. A small weight on the rest keeps it near all its data; the box at the end of this section says why.</p>
+
+<p><strong>The fix: AWR.</strong> Chapter 4 (AWR) put a knob between those two ends: the temperature in its weight.</p>
+
+<div class="box reminder"><div class="box-title">Quick reminder: AWR’s temperature</div>
+<p>AWR’s temperature is the weight’s sharpness. A small temperature makes better-than-usual actions win by far. A large one flattens every weight toward 1, which is plain cloning again.</p>
+</div>
+
+<p>Section 10.6 previewed this weight on the critic’s scores at temperature 1; here it is on the arm’s attempts at 0.5.</p>
+
+<div class="key-eq">
+\[ \underbrace{w}_{\text{imitation weight}} \;=\; \exp\Big(\underbrace{A}_{\text{advantage}} \;\big/\; \underbrace{\text{temperature}}_{\text{the knob}}\Big) \]
+</div>
+
+<div class="box plain"><div class="box-title">Reading it aloud</div>
+<p>\(w\) is how loudly to copy one recorded action, and exp means “e to the power”. \(A\) is that action’s advantage. The temperature sets how sharply good beats bad; this chapter uses 0.5.</p>
+<p>For a success, the advantage over the temperature is 0.5 &divide; 0.5 = 1. So its weight is e, about 2.72. For a failure the exponent is &minus;1, so its weight is 1/e, about 0.37. Neither is zero and neither is negative: a failure is copied quietly, never pushed away.</p>
+</div>
+
+<p>Now turn the weights into shares. If the trainer draws attempts for copying in proportion to their weights, each attempt’s share of the draws is its weight divided by the total.</p>
+
+<pre class="calc">success (advantage +0.5):  w = exp(+0.5 &divide; 0.5) = exp(+1) = 2.718
+failure (advantage &minus;0.5):  w = exp(&minus;0.5 &divide; 0.5) = exp(&minus;1) = 0.368
+
+all six together:   3 &times; 2.718 + 3 &times; 0.368 = 8.154 + 1.104 = 9.258
+one success:        2.718 &divide; 9.258 = 0.294      29.4% of the draws
+one failure:        0.368 &divide; 9.258 = 0.040       4.0% of the draws
+three successes:    8.154 &divide; 9.258 = 0.881      88.1% of the draws
+in 1,000 draws: each success about 294 times, each failure about 40 times
+plain cloning, for comparison: every attempt 1 &divide; 6 = 16.7%</pre>
+
+<p>The three successes now get 88.1% of the draws, against 50% under plain cloning. Each failure still gets 4.0%: copied quietly, not thrown away. A success is copied about 7.4 times as loudly as a failure. Figure 12.5 shows the whole range of the knob.</p>
+
+<figure>
+<svg viewBox="0 0 700 256" width="700" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The temperature knob">
+<text x="350.0" y="16.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="bold">Share of draws that go to the three successes</text>
+<rect x="90.0" y="26.0" width="10.0" height="10.0" rx="2" fill="#ecf5ee" stroke="#4a8a5c"/>
+<text x="105.0" y="35.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="start">successes (advantage +0.5)</text>
+<rect x="270" y="26" width="10" height="10" rx="2" fill="#b04a4a" fill-opacity="0.15" stroke="#b04a4a"/>
+<text x="285.0" y="35.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="start">failures (advantage −0.5)</text>
+<rect x="90" y="130.0" width="50" height="80.0" fill="#ecf5ee" stroke="#4a8a5c"/>
+<rect x="90" y="50" width="50" height="80.0" fill="#b04a4a" fill-opacity="0.15" stroke="#b04a4a"/>
+<text x="115.0" y="148.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">50.0%</text>
+<text x="115.0" y="94.0" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="middle">50.0%</text>
+<text x="115.0" y="228.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">∞</text>
+<text x="115.0" y="246.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">plain cloning</text>
+<rect x="185" y="110.4" width="50" height="99.6" fill="#ecf5ee" stroke="#4a8a5c"/>
+<rect x="185" y="50" width="50" height="60.4" fill="#b04a4a" fill-opacity="0.15" stroke="#b04a4a"/>
+<text x="210.0" y="128.4" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">62.2%</text>
+<text x="210.0" y="84.2" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="middle">37.8%</text>
+<text x="210.0" y="228.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">2</text>
+<rect x="280" y="93.0" width="50" height="117.0" fill="#ecf5ee" stroke="#4a8a5c"/>
+<rect x="280" y="50" width="50" height="43.0" fill="#b04a4a" fill-opacity="0.15" stroke="#b04a4a"/>
+<text x="305.0" y="111.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">73.1%</text>
+<text x="305.0" y="75.5" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="middle">26.9%</text>
+<text x="305.0" y="228.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">1</text>
+<text x="305.0" y="246.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">LeHome uses 1</text>
+<rect x="375" y="69.1" width="50" height="140.9" fill="#ecf5ee" stroke="#4a8a5c"/>
+<rect x="375" y="50" width="50" height="19.1" fill="#b04a4a" fill-opacity="0.15" stroke="#b04a4a"/>
+<text x="400.0" y="87.1" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">88.1%</text>
+<text x="400.0" y="63.5" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="middle">11.9%</text>
+<text x="400.0" y="228.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">0.5</text>
+<text x="400.0" y="246.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">this chapter</text>
+<rect x="470" y="52.9" width="50" height="157.1" fill="#ecf5ee" stroke="#4a8a5c"/>
+<rect x="470" y="50" width="50" height="2.9" fill="#b04a4a" fill-opacity="0.15" stroke="#b04a4a"/>
+<text x="495.0" y="70.9" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">98.2%</text>
+<text x="495.0" y="45.0" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="middle">1.8%</text>
+<text x="495.0" y="228.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">0.25</text>
+<rect x="565" y="50.0" width="50" height="160.0" fill="#ecf5ee" stroke="#4a8a5c"/>
+<text x="590.0" y="68.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">100%</text>
+<text x="590.0" y="45.0" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="middle">0%</text>
+<text x="590.0" y="228.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">→ 0</text>
+<text x="590.0" y="246.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">keep only successes</text>
+<text x="80.0" y="228.0" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="end">temperature</text>
+</svg>
+<figcaption>Figure 12.5 &mdash; The temperature is a sharpness knob for the six attempts on the arm. At the left end it is plain cloning, with successes and failures copied equally; at the right end only successes are copied. At 0.5, this chapter’s setting, the three successes get 88.1% of the draws and each failure still gets 4.0%.</figcaption>
+</figure>
+
+<p>Wait: Chapter 4 (AWR) wrote its goal as “make each logged action more likely, weighted”. Read literally, that means computing the log-probability of the recorded action. That is the very number Section 12.2 just declared unaffordable. It looks like we have walked in a circle.</p>
+
+<p>We have not, and the reason is the most important idea in this chapter. The optimizer never reads a loss’s value. It reads only the loss’s slope: which way to move the network’s parameters, and how hard.</p>
+
+<p>PPO’s ratio is different. PPO’s objective is built out of the probability itself: it divides it, clips it, and compares it with 0.8 and 1.2. So the objective’s slope needs the probability too, and the slope of a number you cannot afford is no cheaper than the number.</p>
+
+<p>Imitation is not tied to one formula. Any loss whose slope makes the recorded action more likely will do. A ratio needs the number; imitation needs only a direction.</p>
+
+<p>Flow matching already supplies that direction. Section 10.2 trained the flow policy one straight line at a time, from a noise draw to a recorded action. Pick a flow time, take the point that far along the line, and ask the network for an arrow there. Measure its squared miss from the line’s arrow, action minus draw.</p>
+
+<p>Lowering that squared miss makes the recorded action more likely, because the learned arrows, followed from a draw, carry it to the recorded actions (Section 10.3). So weight it: multiply each attempt’s squared miss by its imitation weight. This is Section 10.6’s weighted loss, now worked by hand.</p>
+
+<div class="key-eq">
+\[ \text{loss} \;=\; \underbrace{w}_{\text{how loudly}} \times \Big(\underbrace{v}_{\text{network's arrow}} - \underbrace{(a - z)}_{\text{the line's arrow}}\Big)^2 \]
+</div>
+
+<div class="box plain"><div class="box-title">Reading it aloud</div>
+<p>\(v\) is the network’s arrow at the point. \(a - z\) is the line’s arrow, from the draw \(z\) to the recorded action \(a\) (Section 10.2). \(w\) is the weight from the equation before.</p>
+<p>For the +0.8 swing, take the draw &minus;0.5 and flow time 0.5, the same as Section 10.2’s line; only the attempt differs. The point is +0.15 and the line’s arrow is 1.3. A half-trained network outputs 1.0, so the miss is &minus;0.3.</p>
+<p>The squared miss is 0.09; times 2.72, the loss is about 0.24. No probability appears anywhere.</p>
+</div>
+
+<p>Now set the success next to a failure. The +0.4 swing hit the mug. Give it the same draw and flow time, and a network output that misses by the same &minus;0.3.</p>
+
+<p>The calc needs one rule from calculus: the slope of miss&sup2; is 2 &times; miss. So the slope of the weighted loss, as the output changes, is 2 &times; weight &times; miss. Watch the last two lines.</p>
+
+<pre class="calc">both attempts: draw −0.5, flow time 0.5 (the same as Section 10.2's line)
+
+                      +0.8 swing (grasped)          +0.4 swing (hit the mug)
+point                 0.5 × (−0.5) + 0.5 × 0.8      0.5 × (−0.5) + 0.5 × 0.4
+                      = −0.25 + 0.40 = +0.15        = −0.25 + 0.20 = −0.05
+line's arrow a − z    0.8 − (−0.5) = 1.3            0.4 − (−0.5) = 0.9
+network's output v    1.0                           0.6
+miss                  1.0 − 1.3 = −0.3              0.6 − 0.9 = −0.3
+squared miss          0.09                          0.09
+weight w              2.718                         0.368
+weighted loss         2.718 × 0.09 = 0.2446         0.368 × 0.09 = 0.0331
+slope = 2 × w × miss  2 × 2.718 × (−0.3) = −1.631   2 × 0.368 × (−0.3) = −0.221
+lowering the loss     output rises toward 1.3       output rises toward 0.9</pre>
+
+<p>Both slopes are negative, so lowering the loss raises both outputs. Each output rises toward its own line’s arrow, 1.3 for the success and 0.9 for the failure. And each of those arrows points at its own recorded swing: the success’s at +0.8, the failure’s at +0.4.</p>
+
+<p>The failure is pulled 7.4 times more gently, exactly the ratio of the weights, because the two misses are equal. Neither is pushed away.</p>
+
+<p>One honest note. The flow-matching loss is not the log-probability with a minus sign in front. It is a different loss whose descent also makes the recorded action more likely. Only the direction was ever needed.</p>
+
+<p>Why does weighted imitation work? Every gradient says “reproduce this recorded action, harder or softer”. So the update never leaves the set of actions already in the data. That is its safety, and Section 12.4 shows it is also its weakness.</p>
+
+<p>The table puts the two updates of the +0.8 swing side by side. It is the chapter so far, in one place.</p>
+
+<table class="tbl">
+<tr><th>One attempt, two updates</th><th>PPO world (Gaussian)</th><th>VLA-RL world (flow policy)</th></tr>
+<tr><td>The attempt</td><td>swing to +0.8, grasped</td><td>the same</td></tr>
+<tr><td>Better than usual?</td><td>advantage +0.5</td><td>the same</td></tr>
+<tr><td>The question the update asks</td><td>how much more likely is +0.8 now?</td><td>how loudly should we copy +0.8?</td></tr>
+<tr><td>The number it computes</td><td>ratio 0.3304 &divide; 0.2883 = 1.146</td><td>weight exp(0.5 &divide; 0.5) = 2.718</td></tr>
+<tr><td>This attempt’s term</td><td>objective min(0.573, 0.573) = 0.573, raised by climbing</td><td>loss 2.718 &times; (1.0 &minus; 1.3)&sup2; = 0.2446, lowered by descent</td></tr>
+<tr><td>Needs a probability?</td><td>yes, two heights</td><td>never</td></tr>
+<tr><td>After a second step</td><td>ratio 1.263, past the window: stops pulling</td><td>keeps pulling until the output reaches 1.3</td></tr>
+</table>
+
+<p>Notice what replaced PPO’s window. Nothing caps the pull, and nothing needs to: it stops at an arrow aimed at a swing the arm really made. So the policy moves toward recorded actions, never past them. Section 12.4 calls this a fence instead of a leash.</p>
+
+<p><strong>Put the weight in the sampler.</strong> Instead of multiplying each loss by its weight, draw attempts in proportion to their weights. Each attempt then gets its weight &divide; 9.26 of the draws, so on average each loss is multiplied by its weight and divided by the same 9.26 for everyone. The learning rate absorbs that one number.</p>
+
+<p>Sampling is also cheaper, because a frame (one recorded time step of an episode) that is never drawn is never loaded. LeHome does exactly this (Section 12.4).</p>
+
+<p>There is a second way to hand the advantage to a flow policy, and it keeps every recorded action at full weight. Tell the policy, as one more input, how good each recorded action was (Chapter 13 uses six demonstrations scored by a critic). Section 13.1 starts there.</p>
+
+<div class="box deeper"><div class="box-title">If you want the why: where the exponential comes from<span class="opt-tag">&middot; optional, safe to skip</span></div>
+<p>Ask for the policy that earns the most advantage, but charge a price for every unit it moves away from the policy that produced the data. The distance is a KL divergence, and the temperature is the price. For one starting view with a few logged actions, the answer has a closed form. Each action’s new probability is its old probability times exp(advantage &divide; temperature), rescaled to sum to 1.</p>
+<p>A network cannot be set to a formula, so you fit it to the logged actions, each weighted by that factor. That is weighted cloning. A high price keeps you near the data; a low one chases the best logged action. Field Guide §4.4 derives it on one grasp.</p>
+</div>
+
+<p class="takeaway">VLA-RL copies every logged action, more often the better it went: it needs a direction to imitate, never a probability.</p>
+
+<h2>12.4 Two loops, and what else changes</h2>
+
+<p>The update decides the shape of the whole training loop. We want the robots, the simulators and the GPU all busy, and we want to use every episode.</p>
+
+<p><strong>The obvious try: PPO’s lockstep loop.</strong> Collect a fresh batch, compute advantages, run the epochs, throw the batch away, repeat. The throw-away is forced. The ratio compares against the exact policy that collected the data, and that policy is gone after a few updates.</p>
+
+<p>The mug shows how fast that happens. After just two steps, the +0.8 swing’s ratio is 1.26, already outside the window. Once its ratio leaves the window, the +0.8 attempt has nothing left to teach PPO. To learn more, PPO needs fresh attempts from the new policy: the batch went stale in two steps.</p>
+
+<p><strong>How it fails at robot scale.</strong> In LeHome an Isaac Sim episode takes about 30 seconds, and the trainer publishes a new checkpoint roughly every 40 minutes. In the time one checkpoint takes, a single simulator finishes about 80 episodes.</p>
+
+<p>Locked together, the simulators would wait 40 minutes while the GPU trains, and then the GPU would wait while they collect. And discarding a 30-second episode after one use is pure waste.</p>
+
+<p><strong>The fix: a pool, and workers that never wait.</strong> Rollout workers run whatever recent checkpoint they have and add their episodes to a pool. Humans and scripts add demonstrations and corrections to the same pool. A DAgger correction is a human taking over the running policy for a moment; the corrected frames join the pool.</p>
+
+<p>Before each round of about 1,000 training steps, the trainer reruns the advantage sum over the whole pool. Then it trains, publishing a checkpoint every 500 steps or so. The pieces talk only through a shared Hugging Face Hub repository. Figure 12.6 draws both loops.</p>
+
+<figure>
+<svg viewBox="0 0 700 318" width="700" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The two loops"><defs><marker id="g12f6arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#666"/></marker></defs>
+<rect x="8" y="28" width="332" height="284" rx="6" fill="none" stroke="#ccc" stroke-dasharray="4 3"/>
+<text x="174.0" y="20.0" font-family="Noto Sans" font-size="13" fill="#333" text-anchor="middle" font-weight="bold">PPO: one lockstep loop</text>
+<rect x="56.0" y="40.0" width="270.0" height="40.0" rx="6" fill="#f4f7f9" stroke="#9db8d2"/>
+<text x="191.0" y="57.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">1. Collect a fresh batch</text>
+<text x="191.0" y="72.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">with the current policy only</text>
+<line x1="191.0" y1="80.0" x2="191.0" y2="92.0" stroke="#666" marker-end="url(#g12f6arr)"/>
+<rect x="56.0" y="94.0" width="270.0" height="40.0" rx="6" fill="#f4f7f9" stroke="#9db8d2"/>
+<text x="191.0" y="111.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">2. Advantages for this batch</text>
+<text x="191.0" y="126.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">GAE, as in Chapter 3 (PPO)</text>
+<line x1="191.0" y1="134.0" x2="191.0" y2="146.0" stroke="#666" marker-end="url(#g12f6arr)"/>
+<rect x="56.0" y="148.0" width="270.0" height="40.0" rx="6" fill="#f4f7f9" stroke="#9db8d2"/>
+<text x="191.0" y="165.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">3. Ten epochs of ratio and clip</text>
+<text x="191.0" y="180.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">needs how likely each action was</text>
+<line x1="191.0" y1="188.0" x2="191.0" y2="200.0" stroke="#666" marker-end="url(#g12f6arr)"/>
+<rect x="56.0" y="202.0" width="270.0" height="40.0" rx="6" fill="#b04a4a" fill-opacity="0.08" stroke="#b04a4a"/>
+<text x="191.0" y="219.0" font-family="Noto Sans" font-size="11" fill="#b04a4a" text-anchor="middle">4. Throw the batch away</text>
+<text x="191.0" y="234.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">its ratios have left 0.8 to 1.2</text>
+<path d="M 191 242 L 191 262 L 32 262 L 32 60 L 52 60" fill="none" stroke="#666" marker-end="url(#g12f6arr)"/>
+<text x="174.0" y="292.0" font-family="Noto Sans" font-size="11" fill="#b04a4a" text-anchor="middle">each box waits for the one before it</text>
+<rect x="358" y="28" width="334" height="284" rx="6" fill="none" stroke="#ccc" stroke-dasharray="4 3"/>
+<text x="525.0" y="20.0" font-family="Noto Sans" font-size="13" fill="#333" text-anchor="middle" font-weight="bold">VLA-RL: a pool and a flywheel</text>
+<rect x="376.0" y="40.0" width="146.0" height="40.0" rx="6" fill="#f4f7f9" stroke="#9db8d2"/>
+<text x="449.0" y="57.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">Rollout workers</text>
+<text x="449.0" y="72.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">any recent checkpoint</text>
+<rect x="534.0" y="40.0" width="146.0" height="40.0" rx="6" fill="#f4f7f9" stroke="#9db8d2"/>
+<text x="607.0" y="57.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">Humans, scripts</text>
+<text x="607.0" y="72.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">demos, corrections</text>
+<rect x="376.0" y="104.0" width="304.0" height="40.0" rx="6" fill="#f4f7f9" stroke="#333"/>
+<text x="528.0" y="121.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">Pool: every episode is kept</text>
+<text x="528.0" y="136.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">older data fades by ×0.98 per round</text>
+<rect x="376.0" y="164.0" width="304.0" height="40.0" rx="6" fill="#f4f7f9" stroke="#9db8d2"/>
+<text x="528.0" y="181.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">Advantages for the whole pool</text>
+<text x="528.0" y="196.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">the same GAE, run offline each round</text>
+<rect x="376.0" y="224.0" width="304.0" height="40.0" rx="6" fill="#f4f7f9" stroke="#9db8d2"/>
+<text x="528.0" y="241.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">Weighted imitation (flow-matching loss)</text>
+<text x="528.0" y="256.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">a new checkpoint every ~500 steps</text>
+<line x1="449.0" y1="80.0" x2="449.0" y2="100.0" stroke="#666" marker-end="url(#g12f6arr)"/>
+<line x1="607.0" y1="80.0" x2="607.0" y2="100.0" stroke="#666" marker-end="url(#g12f6arr)"/>
+<line x1="528.0" y1="144.0" x2="528.0" y2="160.0" stroke="#666" marker-end="url(#g12f6arr)"/>
+<line x1="528.0" y1="204.0" x2="528.0" y2="220.0" stroke="#666" marker-end="url(#g12f6arr)"/>
+<path d="M 376 244 L 366 244 L 366 60 L 372 60" fill="none" stroke="#666" stroke-dasharray="5 4" marker-end="url(#g12f6arr)"/>
+<text x="528.0" y="288.0" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="middle">dashed: nobody waits. LeHome: ~30 s per episode,</text>
+<text x="528.0" y="304.0" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="middle">a new checkpoint about every 40 minutes.</text>
+</svg>
+<figcaption>Figure 12.6 &mdash; The same jobs arranged two ways. On the left every arrow waits for the box before it, and the red box destroys the data, because the ratio needs the exact policy that collected it. On the right the pool decouples everything: the dashed return can be late, and an episode from an old checkpoint or a human is still valid input.</figcaption>
+</figure>
+
+<p><strong>Why it works.</strong> The update never asks which policy collected an attempt, because there is no old probability to compare against. So rollouts from old checkpoints, human corrections and scripted episodes are all valid input.</p>
+
+<p>What does go stale is the usual outcome inside each advantage. The trainer reruns the advantage sum every round, but each episode’s usual-outcome predictions were recorded by the checkpoint that collected it, and are never redone. So old data fades: its share of the draws shrinks by &times;0.98 each round. Field Guide §14.6 shows how LeHome mixes in a cruder, outcome-only advantage for old data.</p>
+
+<p>An analogy for the difference. PPO’s clip is a leash tied to where the policy stood a moment ago: any direction, just not far. Weighted imitation is a fence around the ground the policy already covers: anywhere inside, but nothing outside.</p>
+
+<p>Where the analogy breaks: the fence moves. The policy’s own new rollouts enter the pool, so the fenced ground creeps toward whatever the policy recently managed. That is why these methods drift rather than jump. It is also why LeHome rolled back to earlier checkpoints, three times in its online round, to escape a local optimum the fence had grown around.</p>
+
+<p>The fence is also the weakness: weighted imitation cannot discover a motion its data does not contain. On the mug, suppose all six attempts had hit it. Every reward is 0, so the usual outcome is 0 too. Every advantage is then 0, and every weight is exp(0) = 1.</p>
+
+<p>The update copies six collisions evenly. No weight can create the +0.8 swing that nobody tried. So exploration has to come from somewhere else: new demonstrations, human corrections, and how you sample at inference.</p>
+
+<p>Everything else that changes follows from the update and the loop. The table collects it, in words only.</p>
+
+<table class="tbl">
+<tr><th>What else changes</th><th>PPO</th><th>VLA-RL</th></tr>
+<tr><td>Policy</td><td>a Gaussian, one action per step</td><td>a flow policy, one chunk of actions at a time</td></tr>
+<tr><td>What the update needs</td><td>how likely each action was, old and new</td><td>a recorded action and one advantage</td></tr>
+<tr><td>Data</td><td>a fresh batch, then thrown away</td><td>a pool of every episode from every source</td></tr>
+<tr><td>Staying close</td><td>a leash: the clip keeps it near the last policy</td><td>a fence: it can only copy what is in the data</td></tr>
+<tr><td>The usual outcome</td><td>a separate critic network</td><td>a head on the policy itself (Section 11.5)</td></tr>
+<tr><td>Exploration</td><td>Gaussian noise plus an entropy bonus</td><td>sampling-noise temperature at inference (Section 10.4; not AWR’s temperature), guidance (Section 13.5), best-of-N, human corrections</td></tr>
+<tr><td>Where improvement comes from</td><td>climbing an objective with gradients</td><td>reweighting the data, then asking the model well</td></tr>
+</table>
+
+<div class="box lehome"><div class="box-title">In the LeHome solution</div>
+<p>No log-probability appears anywhere in the winning run. Each frame is drawn with probability proportional to \(e^{\operatorname{clip}(A,\,-2,\,2)}\): the AWR weight at temperature 1, moved into the sampler.</p>
+<p>The clip keeps every advantage between &minus;2 and +2. The heaviest frame then weighs e<sup>2</sup>, the lightest e<sup>&minus;2</sup>. Their ratio is e<sup>4</sup>, about 55.</p>
+<p>The flow-matching loss itself stays a plain, unweighted squared error. The usual outcome comes from the policy’s own success head. And exploration lives at inference, in how each chunk is sampled, not in training.</p>
+</div>
+
+<p class="takeaway">The update never asks who collected the data, so VLA-RL keeps every episode in a pool and never waits; exploration must come from data and inference.</p>
+
+<h2>12.5 What carries over, and when to use which</h2>
+
+<p>You built real instincts on your rover. This section sorts them: which to keep, which to put down, and how to tell which world a new task belongs to.</p>
+
+<p><strong>What carries over unchanged.</strong> First, the problem framing. States, actions, rewards, episodes and discounting mean what they meant.</p>
+
+<p>Second, the advantage as “better than usual”. The question is the same in both worlds; only the consumer changes.</p>
+
+<p>Third, GAE and baselines: the backward sweep that turns rewards into advantages. It runs offline over the pool, once per round, instead of over one fresh batch.</p>
+
+<p>Fourth, reading training curves. That skill matters more here, not less. In an asynchronous loop, a bad checkpoint keeps feeding bad episodes into the pool long after a lockstep loop would have shown you the problem.</p>
+
+<p><strong>What to put down.</strong> The ratio, the clip and per-step log-probabilities go first. The entropy bonus goes too: to get more varied behavior from a flow policy, raise the sampling-noise temperature, ease off guidance (a knob Section 13.5 explains), or add demonstrations.</p>
+
+<p>And the reflex “run more environment steps” is usually your weakest lever. Each robot episode costs real seconds, and a policy that never succeeds only adds attempts whose advantages are all zero, like Section 12.4’s six collisions.</p>
+
+<p>SAC goes as well, and you run SAC. Chapter 6 (SAC) pays the policy for staying random, through an entropy term built from the log-probability of actions it has just sampled. It needs that number at three places in every update (Section 8.1), and a flow policy would need Section 12.2’s backward run at each.</p>
+
+<p><strong>When to use which.</strong> Neither world is better in general. Two facts usually decide for you: what a sample costs, and whether you already have a prior worth keeping.</p>
+
+<p>Reach for the PPO family when the actions are few, the simulator is fast, no prior needs protecting, and the policy must discover new behavior. That is your rover. PPO’s exploration is real exploration.</p>
+
+<p>Reach for weighted imitation plus conditioning when samples are expensive, demonstrations exist, several answers are right, and you start from a pre-trained VLA. That is LeHome, and &pi;<sup>*</sup><sub>0.6</sub>. You accept weak exploration in exchange for stability and the use of every episode you ever collected.</p>
+
+<p>The middle ground is off-policy actor-critic with a small Gaussian, and you already run it. HIL-SERL on your SO-101 keeps a Gaussian head, so SAC gets the exact log-probabilities it needs. What it gives up is the chunk generator and the pre-trained prior. Figure 12.7 puts these questions in order.</p>
+
+<figure>
+<svg viewBox="0 0 700 316" width="700" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="When to use which"><defs><marker id="g12f7arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#666"/></marker></defs>
+<rect x="20.0" y="24.0" width="260.0" height="52.0" rx="6" fill="#fff" stroke="#666"/>
+<text x="150.0" y="46.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">Q1. Do you have a pre-trained</text>
+<text x="150.0" y="62.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">VLA worth keeping?</text>
+<rect x="20.0" y="96.0" width="260.0" height="52.0" rx="6" fill="#fff" stroke="#666"/>
+<text x="150.0" y="118.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">Q2. Do you have demos, and robot</text>
+<text x="150.0" y="134.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">time to explore with?</text>
+<rect x="20.0" y="168.0" width="260.0" height="52.0" rx="6" fill="#fff" stroke="#666"/>
+<text x="150.0" y="190.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">Q3. Are samples cheap, and the</text>
+<text x="150.0" y="206.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">actions few and single-peaked?</text>
+<rect x="360.0" y="24.0" width="320.0" height="52.0" rx="6" fill="#f4f7f9" stroke="#9db8d2"/>
+<text x="520.0" y="45.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle" font-weight="bold">Weighted imitation + conditioning</text>
+<text x="520.0" y="62.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">LeHome, π*0.6 (Chapter 13)</text>
+<rect x="360.0" y="96.0" width="320.0" height="52.0" rx="6" fill="#f4f7f9" stroke="#9db8d2"/>
+<text x="520.0" y="117.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle" font-weight="bold">Middle ground: SAC-style</text>
+<text x="520.0" y="134.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">a small Gaussian: your HIL-SERL arm</text>
+<rect x="360.0" y="168.0" width="320.0" height="52.0" rx="6" fill="#f4f7f9" stroke="#9db8d2"/>
+<text x="520.0" y="189.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle" font-weight="bold">PPO family</text>
+<text x="520.0" y="206.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">your rover (Chapter 3)</text>
+<rect x="20.0" y="240.0" width="260.0" height="48.0" rx="6" fill="#f4f7f9" stroke="#9db8d2"/>
+<text x="150.0" y="261.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle" font-weight="bold">Collect demos first</text>
+<text x="150.0" y="278.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">teleoperation + cloning</text>
+<path d="M 280 50 L 356 50" fill="none" stroke="#666" marker-end="url(#g12f7arr)"/>
+<text x="318.0" y="44.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">yes</text>
+<path d="M 150 76 L 150 92" fill="none" stroke="#666" marker-end="url(#g12f7arr)"/>
+<text x="160.0" y="88.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="start">no</text>
+<path d="M 280 122 L 356 122" fill="none" stroke="#666" marker-end="url(#g12f7arr)"/>
+<text x="318.0" y="116.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">yes</text>
+<path d="M 150 148 L 150 164" fill="none" stroke="#666" marker-end="url(#g12f7arr)"/>
+<text x="160.0" y="160.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="start">no</text>
+<path d="M 280 194 L 356 194" fill="none" stroke="#666" marker-end="url(#g12f7arr)"/>
+<text x="318.0" y="188.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">yes</text>
+<path d="M 150 220 L 150 236" fill="none" stroke="#666" marker-end="url(#g12f7arr)"/>
+<text x="160.0" y="232.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="start">no</text>
+<text x="350.0" y="306.0" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="middle">Sample cost and an existing prior decide this, not taste.</text>
+</svg>
+<figcaption>Figure 12.7 &mdash; A decision order, not a ranking. The first question asks what you already have, not which algorithm you prefer: a pre-trained VLA is an asset PPO cannot use. Your rover and your SO-101 land in different boxes for exactly these reasons.</figcaption>
+</figure>
+
+<p>Each world also fails in its own way. Take a towel fold. PPO explores from scratch, so it needs a hand-written reward at every step. It then exploits that reward, collecting it without ever finishing a fold.</p>
+
+<p>Weighted imitation fails at the fence of its data (Section 12.4). If no episode in the pool folds the towel, no weight will create a fold.</p>
+
+<div class="box pitfall"><div class="box-title">Pitfalls</div>
+<p>PPO reflexes in a weighted-imitation pipeline are not wrong so much as meaningless.</p>
+<ul>
+<li>Tuning the clip, or adding KL early stopping, does nothing: there is no ratio.</li>
+<li>An entropy bonus has nothing to attach to. The diversity knob is the sampling-noise temperature at inference (Section 10.4).</li>
+<li>Normalizing advantages per minibatch hurts when they come from a pool. Say a minibatch draws only two failures, with advantages &minus;0.5 and &minus;0.9. Subtract their mean, &minus;0.7, and the &minus;0.5 failure comes out at +0.2: better than usual, so it is copied louder. Use one global scale instead.</li>
+<li>When a VLA paper says “clip”, it almost always means clipping the advantage before the exponential, not the ratio.</li>
+</ul>
+</div>
+
+<div class="box rig"><div class="box-title">On your rig</div>
+<p>Your projects sit at three points on this comparison. Your rover project, rl-rover, is the pure PPO column: a cheap simulator, a Gaussian head, lockstep batches. Your hil-serl setup on the SO-101 is the middle ground: SAC with a tanh-squashed Gaussian over 3 end-effector moves, plus a 3-way gripper choice.</p>
+<p>Its log-probability is a formula (torch adds the tanh correction), so each of SAC’s uses of it (Section 8.1) is cheap. It emits one action per step, not a chunk. Exploration is you on the gamepad: one cube session was 99.1% human-guided.</p>
+<p>A LeRobot flow-matching policy on the same arm would be the right-hand column: same hardware, a different loop.</p>
+</div>
+
+<p class="takeaway">Advantages, values and GAE carry over; the ratio, the clip and the entropy bonus do not; sample cost and an existing prior pick the world.</p>
+
+<div class="box checkpoint"><div class="box-title">Checkpoint</div>
+<ul>
+<li>Compute PPO’s ratio for the +0.8 swing after one step, and say why a second step stops the pull. (Section 12.1)</li>
+<li>Explain with two numbers why a flow policy cannot give PPO that ratio: 3,600 passes per log-probability, and noise that swings it from 0.50 to 2.01. (Section 12.2)</li>
+<li>Say why weighted imitation never pushes away, and why that is its safety and its weakness. (Sections 12.2 and 12.4)</li>
+<li>Compute the weights and draw shares for the six attempts at temperature 0.5, and say why imitation needs only a direction. (Section 12.3)</li>
+<li>Draw both loops, and say why only VLA-RL keeps old data and never waits. (Section 12.4)</li>
+<li>Place a new task (your cube lift, a quadruped gait, a towel fold) on Figure 12.7 by sample cost and prior. For the towel, name each family’s failure: PPO exploits its hand-written reward; imitation cannot leave its data’s fence. (Section 12.5)</li>
+</ul>
+</div>
+
+<div class="box jargon"><div class="box-title">When you open the papers and the code</div>
+<ul>
+<li>The PPO paper writes the ratio as \(r_t(\theta)\) and calls it the probability ratio; most texts say importance ratio, or importance weight. That r is not a reward. The window is \(1 \pm \epsilon\) with ε = 0.2 (SB3’s <span class="mono">clip_range</span>), an ε unrelated to Chapter 9’s noise. The objective is \(L^\text{CLIP}\) and the advantage \(\hat A_t\).</li>
+<li>AWR papers write the temperature as \(\beta\), which is not Chapter 9’s noise schedule. “Filtered BC” is the temperature-to-zero end: keep only successes.</li>
+<li>A flow’s log-probability brings “change of variables”, “divergence” and the “Hutchinson trace estimator”, the cheap random shortcut (Field Guide §10.6). “The action manifold” is this chapter’s thin band of sensible motions.</li>
+<li>LeHome-isms: “AWR through the sampler”, “staleness”, “damped baseline” (the success head’s guess minus the reward already paid this episode, halved; Field Guide §14.4&ndash;14.5), “GRPO-style segment advantage”, and GAE with discount 0.999 and \(\lambda\) = 0.99.</li>
+<li>Classifier-free guidance and best-of-N are inference-time knobs (Field Guide Chapter 15).</li>
+</ul>
+</div>
+
+<p><strong>Go deeper.</strong> Field Guide §12.3 takes the comparison component by component, with code; §10.6 prices a flow’s log-probability; §4.4 derives AWR on one grasp. For papers, read the AWR paper (Peng et al., 2019) and §2.2&ndash;2.3 of the LeHome report (Larchenko, 2026). The second makes the case against log-probability policy gradients for flow VLAs.</p>
+
+<p><strong>Next.</strong> Chapter 13 takes the second road from Section 12.3. Instead of weighting each recorded action, it tells the flow policy how good each one was, as one more input (Section 13.1).</p>
+
+</section>
