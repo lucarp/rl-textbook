@@ -3,7 +3,7 @@
 
 <p>Chapter 1 left you with an optimization problem: find the parameters \(\theta\) of a policy \(\pi_\theta\) that maximize expected return. This chapter develops the most direct attack anyone has found. Write expected return as a scalar function \(J(\theta)\), estimate its gradient from trajectories you actually sampled, and take a step uphill.</p>
 
-<p>Everything descended from that idea shares one load-bearing assumption. REINFORCE assumes it, actor-critic assumes it, and the PPO you have already run on rl-rover assumes it. We expose that assumption at the very end of the chapter, because it is exactly the assumption that stops holding for the generative policies of Part III. If you take one thing from this chapter, take what the assumption is and why it is invisible in classical deep RL.</p>
+<p>Everything descended from that idea shares one load-bearing assumption. REINFORCE assumes it, the actor-critic of Section 2.5 assumes it, and the PPO you have already run on rl-rover assumes it. We expose that assumption at the very end of the chapter, because it is exactly the assumption that stops holding for the generative policies of Part III. If you take one thing from this chapter, take what the assumption is and why it is invisible in classical deep RL.</p>
 
 <p>This chapter goes slowly on purpose. The derivation in Section 2.2 is where most people first bounce off reinforcement learning &mdash; not because it is hard, but because it is usually presented in four lines with no commentary. We will spend several pages on those four lines.</p>
 
@@ -29,7 +29,7 @@
 
 <p>A motor controller saturates because you commanded more current than the driver can deliver, and the arm undershoots; the path from commanded torque to joint angle runs through firmware you did not write and cannot differentiate. A piece of cloth settles onto a table after you release it, and whether it landed folded or crumpled depends on thousands of contact events between fibers. And on your own SO-101 rig, the success reward is a human deciding the task looked done and pressing a button. None of these has a derivative with respect to your network weights, because none is a mathematical function of your weights at all. They are things that happened in the world.</p>
 
-<p>The usual objection is that differentiable simulators exist &mdash; so why not train in one and backpropagate straight through the physics? Two answers. First, gradients through contact are genuinely pathological, not merely inconvenient. Move a gripper finger one millimeter left and it misses the object entirely, so the gradient of the outcome with respect to finger position is zero. Move it one millimeter right and it makes contact, and the gradient becomes enormous and stiff. The true derivative flips between zero and huge across a knife-edge, which makes it close to useless as a descent direction at any step size you would actually take. Second, a perfect differentiable simulator gives you the gradient of the <em>simulator</em>, and Chapter 14 is a whole chapter on why that is not the gradient of reality.</p>
+<p>The usual objection is that differentiable simulators exist &mdash; so why not train in one and backpropagate straight through the physics? Two answers. First, gradients through contact are genuinely pathological, not merely inconvenient. Move a gripper finger one millimeter left and it misses the object entirely, so the gradient of the outcome with respect to finger position is zero. Move it one millimeter right and it makes contact, and the gradient becomes enormous and stiff. The true derivative flips between zero and huge across a knife-edge, which makes it close to useless as a descent direction at any step size you would actually take. Second, a perfect differentiable simulator gives you the gradient of the <em>simulator</em>, and Chapter 17 is a whole chapter on why that is not the gradient of reality.</p>
 
 <p>Here is the pivot the rest of the chapter turns on. The one thing \(\theta\) genuinely controls is not the reward. It is <em>which trajectories you are likely to sample</em>. Change the weights and you change the probability distribution over episodes; the world then does whatever it does to each episode and hands back numbers. So we will stop trying to differentiate the reward and instead differentiate the sampling distribution. That single change of target is the entire content of the next section, and it is what makes reinforcement learning possible on hardware that no autograd system will ever see inside.</p>
 
@@ -223,7 +223,7 @@ after:   0.2917(1) + 0.3056(2) + 0.4028(9)
 
 <p><strong>The die has no situations.</strong> One dial, rolled repeatedly under identical conditions. A policy must choose differently depending on what it sees, so "the dial" is really a function from observations to distributions, and the network's job is to share what it learns across similar situations. The die captures the credit-assignment mechanism and skips generalization entirely.</p>
 
-<p><strong>The payout is immediate.</strong> You roll, you get paid. In an episode you act ninety times and get one number at the end, and the estimator's honest position is that all ninety actions share the credit equally. Section 2.3 recovers what it can &mdash; an action cannot be responsible for rewards that arrived before it &mdash; but the fundamental difficulty stays, and it is what Chapter 3's advantage estimation and Chapter 11's reward shaping are both built to attack.</p>
+<p><strong>The payout is immediate.</strong> You roll, you get paid. In an episode you act ninety times and get one number at the end, and the estimator's honest position is that all ninety actions share the credit equally. Section 2.3 recovers what it can &mdash; an action cannot be responsible for rewards that arrived before it &mdash; but the fundamental difficulty stays, and it is what Chapter 3's advantage estimation and Chapter 14's reward shaping are both built to attack.</p>
 
 <h2>2.3 REINFORCE and reward-to-go</h2>
 
@@ -250,10 +250,10 @@ For every timestep \(t\) in every episode you collected: look at the action \(a_
 <figure>
 <svg viewBox="0 0 680 262" width="680" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans">
   <defs>
-    <marker id="ch02f1up" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto">
+    <marker id="ch02f2up" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto">
       <path d="M0,1 L8,4.5 L0,8 z" fill="#4a8a5c"/>
     </marker>
-    <marker id="ch02f1dn" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto">
+    <marker id="ch02f2dn" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto">
       <path d="M0,1 L8,4.5 L0,8 z" fill="#b04a4a"/>
     </marker>
   </defs>
@@ -264,15 +264,15 @@ For every timestep \(t\) in every episode you collected: look at the action \(a_
   <path d="M 80 122 C 190 55, 340 38, 556 66" fill="none" stroke="#4a8a5c" stroke-width="2.5"/>
   <circle cx="556" cy="66" r="4" fill="#4a8a5c"/>
   <text x="252" y="38" font-size="12" fill="#333" text-anchor="middle">G = 9.2</text>
-  <line x1="310" y1="82" x2="310" y2="52" stroke="#4a8a5c" stroke-width="2" marker-end="url(#ch02f1up)"/>
+  <line x1="310" y1="82" x2="310" y2="52" stroke="#4a8a5c" stroke-width="2" marker-end="url(#ch02f2up)"/>
   <path d="M 80 132 C 200 122, 390 132, 556 98" fill="none" stroke="#4a8a5c" stroke-width="1.8" stroke-dasharray="7 4"/>
   <circle cx="556" cy="98" r="4" fill="#4a8a5c"/>
   <text x="278" y="114" font-size="12" fill="#333" text-anchor="middle">G = 7.5</text>
-  <line x1="340" y1="158" x2="340" y2="136" stroke="#4a8a5c" stroke-width="2" marker-end="url(#ch02f1up)"/>
+  <line x1="340" y1="158" x2="340" y2="136" stroke="#4a8a5c" stroke-width="2" marker-end="url(#ch02f2up)"/>
   <path d="M 80 138 C 200 196, 360 236, 528 220" fill="none" stroke="#b04a4a" stroke-width="2"/>
   <circle cx="528" cy="220" r="4" fill="#b04a4a"/>
   <text x="258" y="200" font-size="12" fill="#333" text-anchor="middle">G = 0.4</text>
-  <line x1="330" y1="196" x2="330" y2="222" stroke="#b04a4a" stroke-width="2" marker-end="url(#ch02f1dn)"/>
+  <line x1="330" y1="196" x2="330" y2="222" stroke="#b04a4a" stroke-width="2" marker-end="url(#ch02f2dn)"/>
   <text x="425" y="34" font-size="11" fill="#666">log-probability pushed up</text>
   <text x="400" y="248" font-size="11" fill="#666">pushed down (after baseline)</text>
 </svg>
@@ -316,12 +316,12 @@ check: (10.05, 40.20) + (-0.45, 0.40) = (9.60, 40.60)      &lt;- matches above</
 
 <p>Noise averages out, but slowly. The standard error of a sample mean shrinks as \(1/\sqrt{N}\), so shrinking the per-sample noise by a factor of \(k\) buys you the same accuracy with \(k^2\) times fewer samples. Now run that backwards. Treat the 69 above as roughly the factor by which a baseline cuts the noise from batch to batch. It is an estimate, not an identity: 69 is the ratio of two vector lengths in one particular two-episode sample, and the honest version of the claim is that the batch-to-batch spread falls by something of that order. Even taken loosely, \(69^2 \approx 4{,}800\), so without the fix you need something like four or five thousand times as many episodes to see through the noise.</p>
 
-<p>On an Isaac Sim farm with four thousand parallel environments, that is annoying. On your single SO-101 arm it is fatal, and the arithmetic is worth doing out loud. Suppose 100 episodes with a baseline would get you a usable gradient. At perhaps thirty seconds per episode including the reset, that is 3,000 seconds, under an hour. Without the baseline you need \(100 \times 4{,}800 = 480{,}000\) episodes. At the same thirty seconds each that is 14.4 million seconds, or about 167 days: five and a half months of continuous running, resets included, with no failures. Manipulation makes it worse still: with the sparse binary success rewards typical of real tasks (Chapter 11), most episodes return exactly zero and contribute nothing but noise to the average. This is why nobody runs plain REINFORCE on hardware. Figure 2.3 shows the same phenomenon as a picture.</p>
+<p>On an Isaac Sim farm with four thousand parallel environments, that is annoying. On your single SO-101 arm it is fatal, and the arithmetic is worth doing out loud. Suppose 100 episodes with a baseline would get you a usable gradient. At perhaps thirty seconds per episode including the reset, that is 3,000 seconds, under an hour. Without the baseline you need \(100 \times 4{,}800 = 480{,}000\) episodes. At the same thirty seconds each that is 14.4 million seconds, or about 167 days: five and a half months of continuous running, resets included, with no failures. Manipulation makes it worse still: with the sparse binary success rewards typical of real tasks (Chapter 14), most episodes return exactly zero and contribute nothing but noise to the average. This is why nobody runs plain REINFORCE on hardware. Figure 2.3 shows the same phenomenon as a picture.</p>
 
 <figure>
 <svg viewBox="0 0 680 300" width="680" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans">
   <defs>
-    <marker id="ch02f2tick" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto">
+    <marker id="ch02f3tick" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto">
       <path d="M0,1 L7,4 L0,7 z" fill="#666"/>
     </marker>
   </defs>
@@ -343,7 +343,7 @@ check: (10.05, 40.20) + (-0.45, 0.40) = (9.60, 40.60)      &lt;- matches above</
   <circle cx="530" cy="81" r="4" fill="#b0703a"/>
   <circle cx="575" cy="95" r="4" fill="#b0703a"/>
 
-  <line x1="110" y1="124" x2="610" y2="124" stroke="#666" stroke-width="1.4" marker-end="url(#ch02f2tick)"/>
+  <line x1="110" y1="124" x2="610" y2="124" stroke="#666" stroke-width="1.4" marker-end="url(#ch02f3tick)"/>
   <line x1="160" y1="120" x2="160" y2="128" stroke="#666" stroke-width="1"/>
   <line x1="260" y1="120" x2="260" y2="128" stroke="#666" stroke-width="1"/>
   <line x1="360" y1="120" x2="360" y2="128" stroke="#666" stroke-width="1"/>
@@ -375,7 +375,7 @@ check: (10.05, 40.20) + (-0.45, 0.40) = (9.60, 40.60)      &lt;- matches above</
   <circle cx="400" cy="227" r="4" fill="#4a8a5c"/>
   <circle cx="405" cy="241" r="4" fill="#4a8a5c"/>
 
-  <line x1="290" y1="272" x2="470" y2="272" stroke="#666" stroke-width="1.4" marker-end="url(#ch02f2tick)"/>
+  <line x1="290" y1="272" x2="470" y2="272" stroke="#666" stroke-width="1.4" marker-end="url(#ch02f3tick)"/>
   <line x1="325" y1="268" x2="325" y2="276" stroke="#666" stroke-width="1"/>
   <line x1="350" y1="268" x2="350" y2="276" stroke="#666" stroke-width="1"/>
   <line x1="375" y1="268" x2="375" y2="276" stroke="#666" stroke-width="1"/>
@@ -424,7 +424,7 @@ check: (10.05, 40.20) + (-0.45, 0.40) = (9.60, 40.60)      &lt;- matches above</
 The symbol \(\propto\) means "equal up to a positive constant" &mdash; the direction is right, the scale is absorbed into your learning rate. \(d^\pi\) is the discounted state-visitation distribution: how often the current policy actually finds itself in each state, so \(s \sim d^\pi\) means "states drawn from your own rollouts, not from anywhere you like". \(a \sim \pi_\theta\) means the action was sampled by the current policy. \(Q^\pi(s,a)\) is the expected return from taking action \(a\) in state \(s\) and then following \(\pi\). The whole statement: the true gradient is an average, over states you visit and actions you take, of "make this action more likely" scaled by how good the action is.
 </div>
 
-<p>By the baseline argument just proved, \(Q^\pi\) may be replaced by \(A^\pi = Q^\pi - V^\pi\) without changing anything. The theorem's real message is that the exact gradient depends only on value quantities you can <em>learn to estimate</em>. That is the door into actor-critic. One caveat to plant now for Chapter 11: when the value estimate is imperfect, subtracting all of it can inject its errors into your gradient, and a damped baseline \(\alpha V\) with \(\alpha \lt 1\) is sometimes the better control variate.</p>
+<p>By the baseline argument just proved, \(Q^\pi\) may be replaced by \(A^\pi = Q^\pi - V^\pi\) without changing anything. The theorem's real message is that the exact gradient depends only on value quantities you can <em>learn to estimate</em>. That is the door into actor-critic. One caveat to plant now for Chapter 14: when the value estimate is imperfect, subtracting all of it can inject its errors into your gradient, and a damped baseline \(\alpha V\) with \(\alpha \lt 1\) is sometimes the better control variate.</p>
 
 <h3>2.4.5 A second worked example: one REINFORCE update by hand</h3>
 
@@ -483,13 +483,13 @@ critic_loss = ((V_phi(batch.states) - returns)**2).mean()
 <figure>
 <svg viewBox="0 0 680 306" width="680" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans">
   <defs>
-    <marker id="ch02f3arr" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto">
+    <marker id="ch02f4arr" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto">
       <path d="M0,1 L8,4.5 L0,8 z" fill="#666"/>
     </marker>
-    <marker id="ch02f3blu" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto">
+    <marker id="ch02f4blu" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto">
       <path d="M0,1 L8,4.5 L0,8 z" fill="#4878a8"/>
     </marker>
-    <marker id="ch02f3grn" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto">
+    <marker id="ch02f4grn" markerWidth="9" markerHeight="9" refX="4.5" refY="4.5" orient="auto">
       <path d="M0,1 L8,4.5 L0,8 z" fill="#4a8a5c"/>
     </marker>
   </defs>
@@ -519,21 +519,21 @@ critic_loss = ((V_phi(batch.states) - returns)**2).mean()
   <text x="110" y="206" font-size="12" fill="#333" text-anchor="middle">Actor update</text>
   <text x="110" y="224" font-size="10" fill="#666" text-anchor="middle">-log pi(a|s) times Ahat_t</text>
 
-  <line x1="190" y1="66" x2="252" y2="66" stroke="#666" stroke-width="1.6" marker-end="url(#ch02f3arr)"/>
+  <line x1="190" y1="66" x2="252" y2="66" stroke="#666" stroke-width="1.6" marker-end="url(#ch02f4arr)"/>
   <text x="221" y="59" font-size="10" fill="#666" text-anchor="middle">a_t</text>
-  <line x1="260" y1="92" x2="198" y2="92" stroke="#666" stroke-width="1.6" marker-end="url(#ch02f3arr)"/>
+  <line x1="260" y1="92" x2="198" y2="92" stroke="#666" stroke-width="1.6" marker-end="url(#ch02f4arr)"/>
   <text x="229" y="105" font-size="10" fill="#666" text-anchor="middle">s_t</text>
-  <line x1="420" y1="76" x2="482" y2="76" stroke="#666" stroke-width="1.6" marker-end="url(#ch02f3arr)"/>
+  <line x1="420" y1="76" x2="482" y2="76" stroke="#666" stroke-width="1.6" marker-end="url(#ch02f4arr)"/>
   <text x="451" y="69" font-size="10" fill="#666" text-anchor="middle">s_t , r_t</text>
-  <line x1="570" y1="106" x2="570" y2="174" stroke="#666" stroke-width="1.6" marker-end="url(#ch02f3arr)"/>
+  <line x1="570" y1="106" x2="570" y2="174" stroke="#666" stroke-width="1.6" marker-end="url(#ch02f4arr)"/>
   <text x="580" y="144" font-size="10" fill="#666">returns G_t</text>
-  <line x1="486" y1="212" x2="428" y2="212" stroke="#666" stroke-width="1.6" marker-end="url(#ch02f3arr)"/>
+  <line x1="486" y1="212" x2="428" y2="212" stroke="#666" stroke-width="1.6" marker-end="url(#ch02f4arr)"/>
   <text x="457" y="205" font-size="10" fill="#666" text-anchor="middle">V(s_t)</text>
-  <line x1="256" y1="212" x2="198" y2="212" stroke="#666" stroke-width="1.6" marker-end="url(#ch02f3arr)"/>
+  <line x1="256" y1="212" x2="198" y2="212" stroke="#666" stroke-width="1.6" marker-end="url(#ch02f4arr)"/>
   <text x="227" y="205" font-size="10" fill="#666" text-anchor="middle">advantage</text>
-  <line x1="110" y1="178" x2="110" y2="114" stroke="#4878a8" stroke-width="1.8" marker-end="url(#ch02f3blu)"/>
+  <line x1="110" y1="178" x2="110" y2="114" stroke="#4878a8" stroke-width="1.8" marker-end="url(#ch02f4blu)"/>
   <text x="120" y="150" font-size="10" fill="#4878a8">gradient step</text>
-  <line x1="570" y1="272" x2="570" y2="250" stroke="#4a8a5c" stroke-width="1.8" marker-end="url(#ch02f3grn)"/>
+  <line x1="570" y1="272" x2="570" y2="250" stroke="#4a8a5c" stroke-width="1.8" marker-end="url(#ch02f4grn)"/>
   <text x="570" y="290" font-size="10" fill="#4a8a5c" text-anchor="middle">gradient step: fit V_phi to G_t</text>
 </svg>
 <figcaption>Figure 2.4 &mdash; The actor-critic loop, and the two places a gradient exists. Data flows clockwise: the actor acts, the world hands back a state and a reward, transitions are banked, the critic learns to predict returns, the difference becomes an advantage, and the advantage weights the actor's update. Both gradients live entirely inside your own code &mdash; the blue one, which is the only gradient that reaches the policy, and the green one, which is ordinary regression fitting the critic to observed returns. Neither ever crosses into the orange boxes; that is Section 2.1 drawn as a diagram.</figcaption>
@@ -561,16 +561,16 @@ logp.backward()                        # autograd now has grad_theta log pi</pre
 
 <p>The requirement is met so cheaply, in every tutorial and every library, that it becomes invisible. Most people who have trained PPO for a year have never once thought of it as a requirement.</p>
 
-<p>It stops being met in Chapter 5. Modern robot policies emit whole action <strong>chunks</strong> \(a_{t:t+H}\) &mdash; a short block of \(H\) future actions produced in one shot &mdash; by iteratively transforming random noise, and the network learns a denoiser (diffusion, Chapter 6) or a velocity field (flow matching, Chapter 7) rather than a density. No line of code in such a model computes \(\log \pi_\theta(a_{t:t+H} \mid o)\). The likelihood of a generated chunk is buried inside a multi-step integration path, and it has no closed form of the kind a Gaussian hands you for free.</p>
+<p>It stops being met in Chapter 8. Modern robot policies emit whole action <strong>chunks</strong> \(a_{t:t+H}\) &mdash; a short block of \(H\) future actions produced in one shot &mdash; by iteratively transforming random noise, and the network learns a denoiser (diffusion, Chapter 9) or a velocity field (flow matching, Chapter 10) rather than a density. No line of code in such a model computes \(\log \pi_\theta(a_{t:t+H} \mid o)\). The likelihood of a generated chunk is buried inside a multi-step integration path, and it has no closed form of the kind a Gaussian hands you for free.</p>
 
-<p>Be careful how you state this, though, because the strong version &mdash; "the gradient cannot be computed at all" &mdash; is simply false, and you will meet papers that depend on its being false. The likelihood is not unavailable <em>in principle</em>. For a continuous-time flow you can recover it by integrating along the generation path, accumulating the divergence of the velocity field as you go; and there is a live line of work &mdash; you will see it under names like DPPO and Flow-GRPO &mdash; that sidesteps the integral entirely by treating the chain of denoising steps as its own small MDP and running PPO on <em>those</em> steps instead. What is true is that all of these are expensive, high-variance, and nothing like the free lunch a Gaussian gives you. In practice \(\log \pi_\theta\) is off the table, and REINFORCE, actor-critic and PPO stall at the same wall for the same reason.</p>
+<p>Be careful how you state this, though, because the strong version &mdash; "the gradient cannot be computed at all" &mdash; is simply false, and you will meet papers that depend on its being false. The likelihood is not unavailable <em>in principle</em>. For a continuous-time flow you can recover it by integrating along the generation path, accumulating the divergence of the velocity field as you go; and there is a live line of work &mdash; you will see it under names like DPPO and Flow-GRPO &mdash; that sidesteps the integral entirely by treating the chain of denoising steps as its own small MDP and running PPO on <em>those</em> steps instead. What is true is that all of these are expensive, high-variance, and nothing like the free lunch a Gaussian gives you. In practice \(\log \pi_\theta\) is off the table, and REINFORCE, the actor-critic of Section 2.5 and PPO stall at the same wall for the same reason. (Chapter 5 meets an actor-critic that needs no log-probability at all. It needs a sampler it can differentiate through instead, a different wall, which Section 5.5.5 names.)</p>
 
-<p>Tractability is also not the only obstacle, and arguably not the most important one. A policy-gradient update does not just push probability mass toward good actions; it pushes mass <em>away</em> from actions that scored badly. For a generative policy whose whole value is that it has learned a narrow manifold of physically coherent action chunks, pushing away is how you shove its predictions off that manifold and get incoherent motion out the other side. Chapter 9 puts the two worlds side by side, covers both failure modes, and works through which parts of your PPO intuition transfer and which do not.</p>
+<p>Tractability is also not the only obstacle, and arguably not the most important one. A policy-gradient update does not just push probability mass toward good actions; it pushes mass <em>away</em> from actions that scored badly. For a generative policy whose whole value is that it has learned a narrow manifold of physically coherent action chunks, pushing away is how you shove its predictions off that manifold and get incoherent motion out the other side. Chapter 12 puts the two worlds side by side, covers both failure modes, and works through which parts of your PPO intuition transfer and which do not.</p>
 
-<p>What survives the crash is not the estimator but this chapter's central <em>quantity</em>: the advantage. Once you have \(\hat{A}\), you can weight training data by it (Chapter 4), condition the policy on it as an input (Chapter 10), engineer better estimates of it (Chapter 11), and rank candidate action chunks by it at inference time (Chapter 12). Every one of those is a way of doing policy improvement without ever differentiating a log-probability. The estimator is disposable. The advantage is not. That sentence is the thesis of the rest of this book.</p>
+<p>What survives the crash is not the estimator but this chapter's central <em>quantity</em>: the advantage. Once you have \(\hat{A}\), you can weight training data by it (Chapter 4), condition the policy on it as an input (Chapter 13), engineer better estimates of it (Chapter 14), and rank candidate action chunks by it at inference time (Chapter 15). Every one of those is a way of doing policy improvement without ever differentiating a log-probability. The estimator is disposable. The advantage is not. That sentence is the thesis of the rest of this book.</p>
 
 <div class="box lehome"><div class="box-title">In the LeHome solution</div>
-None of this chapter's estimators run on Larchenko's policy. \(\pi_{0.5}\) generates action chunks by flow matching, so \(\log \pi_\theta(a_{t:t+H} \mid o)\) &mdash; the term every equation in this chapter differentiates &mdash; is not something you can cheaply evaluate, and PPO was off the table from the first day (Larchenko, 2026). The chapter's central quantity survives intact, though: his solution estimates advantages with a success-probability value head \(\hat{p}_{succ}\), GAE, and a damped \(\alpha V\) baseline (Chapter 11), then consumes those advantages through AWR weighting (Chapter 4) and RECAP conditioning (Chapter 10).
+None of this chapter's estimators run on Larchenko's policy. \(\pi_{0.5}\) generates action chunks by flow matching, so \(\log \pi_\theta(a_{t:t+H} \mid o)\) &mdash; the term every equation in this chapter differentiates &mdash; is not something you can cheaply evaluate, and PPO was off the table from the first day (Larchenko, 2026). The chapter's central quantity survives intact, though: his solution estimates advantages with a success-probability value head \(\hat{p}_{succ}\), GAE, and a damped \(\alpha V\) baseline (Chapter 14), then consumes those advantages through AWR weighting (Chapter 4) and RECAP conditioning (Chapter 13).
 </div>
 
 <div class="box checkpoint"><div class="box-title">Checkpoint</div>

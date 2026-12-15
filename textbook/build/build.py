@@ -16,16 +16,19 @@ PARTS = {
         "machinery — policy gradients, PPO, advantage estimation — that solves it when "
         "samples are cheap."),
     "ch04-awr-awac.html": ("Part II", "Learning from data you already have",
-        "Real robots make samples expensive. This part rebuilds RL as a weighted "
-        "supervised problem — the form that survives everything that follows."),
-    "ch05-why-gaussian-fails.html": ("Part III", "Generative policies: the new world",
+        "Real robots make samples expensive. This part learns from data you already have "
+        "in two ways: as weighted regression onto logged actions — the form that survives "
+        "everything that follows — and as Q-learning with an actor that climbs the critic, "
+        "the learner your SO-101 runs today."),
+    "ch08-why-gaussian-fails.html": ("Part III", "Generative policies: the new world",
         "Why a Gaussian stopped being enough, what a generative model actually is, and "
         "how diffusion, flow matching, and vision-language-action models changed what a "
-        "policy is — with PPO and VLA-RL finally placed side by side."),
-    "ch11-reward-advantage.html": ("Part IV", "Making it work",
+        "policy is — with PPO and VLA-RL finally placed side by side, and RECAP's way of "
+        "improving them by conditioning on the advantage."),
+    "ch14-reward-advantage.html": ("Part IV", "Making it work",
         "The engineering that decides whether any of it trains: reward and advantage "
         "design, inference-time gains, the human in the loop, and the simulator."),
-    "ch15-capstone.html": ("Part V", "Doing it",
+    "ch18-capstone.html": ("Part V", "Doing it",
         "Turning the whole book into one staged project on hardware you own."),
 }
 
@@ -34,17 +37,20 @@ CHAPTERS = [
     "ch02-policy-gradients.html",
     "ch03-ppo-gae.html",
     "ch04-awr-awac.html",
-    "ch05-why-gaussian-fails.html",
-    "ch06-diffusion.html",
-    "ch07-flow-matching.html",
-    "ch08-vla.html",
-    "ch09-ppo-vs-vla.html",
-    "ch10-recap.html",
-    "ch11-reward-advantage.html",
-    "ch12-inference-time.html",
-    "ch13-imitation-hil.html",
-    "ch14-sim2real-async.html",
-    "ch15-capstone.html",
+    "ch05-offpolicy-actor-critic.html",
+    "ch06-sac.html",
+    "ch07-rlpd.html",
+    "ch08-why-gaussian-fails.html",
+    "ch09-diffusion.html",
+    "ch10-flow-matching.html",
+    "ch11-vla.html",
+    "ch12-ppo-vs-vla.html",
+    "ch13-recap.html",
+    "ch14-reward-advantage.html",
+    "ch15-inference-time.html",
+    "ch16-imitation-hil.html",
+    "ch17-sim2real-async.html",
+    "ch18-capstone.html",
     "appA-reading-guide.html",
     "appB-experiments.html",
 ]
@@ -195,6 +201,12 @@ table.tbl th { font-family: "Noto Sans", sans-serif; font-size: 8.6pt; text-alig
                background: #eaf1f8; color: #17385c; padding: 4px 9px; border: 1px solid #c9d4e0; }
 table.tbl td { padding: 3.5px 9px; border: 1px solid #d8dee5; vertical-align: top; }
 table.notation td:first-child { white-space: nowrap; }
+/* The notation table outgrew one page's remainder: let it break between rows
+   instead of jumping whole to the next page and stranding its heading. */
+table.tbl.notation { break-inside: auto; }
+table.notation tr { break-inside: avoid; }
+/* Fixed symbol-column width, so both halves of a split table line up. */
+table.notation th:first-child, table.notation td:first-child { width: 33mm; }
 
 ul, ol { margin: 0.45em 0 0.45em 1.3em; padding: 0; }
 li { margin: 0.18em 0; }

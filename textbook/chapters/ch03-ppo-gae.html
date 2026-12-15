@@ -5,7 +5,7 @@
 
 <p>You have already run PPO &mdash; on your differential-drive rover, through Stable-Baselines3, with a config you probably copied and tweaked. By the end of this chapter you should understand what every one of those knobs was doing, and why the TensorBoard curves looked the way they did.</p>
 
-<p>One thing up front. PPO will not survive the jump to the policies of Part III: flow-matching vision-language-action policies, or <strong>VLAs</strong> &mdash; policies built on a pretrained vision-language model that output robot actions directly (Chapter 8), trained by flow matching, a generative recipe that turns noise into an action along a learned velocity field. Chapter 7 gives the technical reason PPO cannot be used on them; Chapter 9 makes the comparison explicit. The advantage machinery in Section 3.5, however, carries all the way to the LeHome capstone in Chapter 15. If you can only deeply learn one half of this chapter, learn the second half.</p>
+<p>One thing up front. PPO will not survive the jump to the policies of Part III: flow-matching vision-language-action policies, or <strong>VLAs</strong> &mdash; policies built on a pretrained vision-language model that output robot actions directly (Chapter 11), trained by flow matching, a generative recipe that turns noise into an action along a learned velocity field. Chapter 10 gives the technical reason PPO cannot be used on them; Chapter 12 makes the comparison explicit. The advantage machinery in Section 3.5, however, carries all the way to the LeHome capstone in Chapter 18. If you can only deeply learn one half of this chapter, learn the second half.</p>
 
 <h2>3.1 Why step size is the whole game</h2>
 
@@ -59,7 +59,7 @@
 
 <p>(That display is written with sums, for a discrete action set. For the continuous actions your rover takes, replace \(\sum_a\) with \(\int da\) and read each \(\pi\) as a density rather than a probability; the cancellation is character-for-character identical.)</p>
 
-<p>The \(\pi_{\theta_{old}}\) cancels. Samples from the old policy, weighted by the ratio, give an unbiased average under the new policy. Note what this requires: the actual probability density of the action. In code, \(\rho_t = \exp(\log \pi_\theta(a_t \mid s_t) - \log \pi_{\theta_{old}}(a_t \mid s_t))\), in log-space for numerical stability. For a Gaussian policy that log-probability is a closed form you can differentiate. Remember the requirement; Chapter 7 is where it stops being satisfiable.</p>
+<p>The \(\pi_{\theta_{old}}\) cancels. Samples from the old policy, weighted by the ratio, give an unbiased average under the new policy. Note what this requires: the actual probability density of the action. In code, \(\rho_t = \exp(\log \pi_\theta(a_t \mid s_t) - \log \pi_{\theta_{old}}(a_t \mid s_t))\), in log-space for numerical stability. For a Gaussian policy that log-probability is a closed form you can differentiate. Remember the requirement; Chapter 10 is where it stops being satisfiable.</p>
 
 <h3>3.2.3 The surrogate objective and the lie it tells</h3>
 
@@ -206,7 +206,7 @@ pi_old = pi                                               # snapshot for the nex
 
 <p>PPO became the field's default for an unglamorous reason: it is a first-order method, roughly a dozen lines on top of an actor-critic, robust across a wide range of hyperparameters, and it scales by adding parallel environments. It gives up TRPO's guarantees and keeps most of its results.</p>
 
-<p>But notice what it needs. Every line above depends on an exact, differentiable \(\log \pi_\theta(a_t \mid s_t)\) for each sampled action. Chapter 7 shows that flow-matching VLAs cannot provide one, and Chapter 9 works through the consequences side by side with everything here. That single missing quantity is why the LeHome solution left PPO behind entirely.</p>
+<p>But notice what it needs. Every line above depends on an exact, differentiable \(\log \pi_\theta(a_t \mid s_t)\) for each sampled action. Chapter 10 shows that flow-matching VLAs cannot provide one, and Chapter 12 works through the consequences side by side with everything here. That single missing quantity is why the LeHome solution left PPO behind entirely.</p>
 
 <div class="box jargon"><div class="box-title">Words you will hear</div>
 <strong>Clip fraction</strong> &mdash; the fraction of samples in a minibatch where \(\rho_t\) fell outside \([1-\epsilon, 1+\epsilon]\). <strong>Approximate KL</strong> (<code>approx_kl</code>) &mdash; a cheap sample estimate of the KL between old and new policy, used for monitoring and early stopping. <strong>Explained variance</strong> &mdash; \(1 - \mathrm{Var}(\hat{G}-V)/\mathrm{Var}(\hat{G})\); near 1 means a useful critic, near or below 0 a useless one. <strong>Adaptive KL penalty</strong> &mdash; the other PPO variant from the same paper: subtract \(\beta_{KL} D_{KL}\) from the objective you maximize, equivalently add \(+\beta_{KL} D_{KL}\) to the loss you minimize, with \(\beta_{KL}\) retuned between iterations to hold the measured KL near a target. The subscript keeps it apart from the AWR temperature \(\beta\) later in the book. Rarely used today. <strong>Epoch / minibatch</strong> &mdash; one full pass over the stored rollout, and one slice of it.
@@ -394,7 +394,7 @@ Two silent killers. (1) Skipping per-batch advantage normalization: raw \(\hat{A
 </div>
 
 <div class="box lehome"><div class="box-title">In the LeHome solution</div>
-PPO never appears. A flow-matching VLA has no tractable \(\log \pi_\theta(a \mid o)\), so the ratio \(\rho_t\) simply cannot be computed (Chapter 7; Chapter 9 makes the comparison explicit). But Section 3.5 survives completely intact. Larchenko's advantage pipeline uses TD residuals, Monte Carlo returns, and GAE computed over checkpoint rewards, with the learned success-probability head \(\hat{p}_{succ}\) standing in for \(V\). Because that value estimate is imperfect, the full subtraction is replaced by a damped baseline \(\alpha V\), where the damping coefficient \(\alpha\) sits below 1 and deliberately subtracts less than the whole value estimate (Chapter 11). The estimator outlived the algorithm that made it famous (Larchenko, 2026).
+PPO never appears. A flow-matching VLA has no tractable \(\log \pi_\theta(a \mid o)\), so the ratio \(\rho_t\) simply cannot be computed (Chapter 10; Chapter 12 makes the comparison explicit). But Section 3.5 survives completely intact. Larchenko's advantage pipeline uses TD residuals, Monte Carlo returns, and GAE computed over checkpoint rewards, with the learned success-probability head \(\hat{p}_{succ}\) standing in for \(V\). Because that value estimate is imperfect, the full subtraction is replaced by a damped baseline \(\alpha V\), where the damping coefficient \(\alpha\) sits below 1 and deliberately subtracts less than the whole value estimate (Chapter 14). The estimator outlived the algorithm that made it famous (Larchenko, 2026).
 </div>
 
 <div class="box checkpoint"><div class="box-title">Checkpoint</div>

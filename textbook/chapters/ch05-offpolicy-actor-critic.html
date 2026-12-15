@@ -1,0 +1,1017 @@
+<section class="chapter" id="ch05">
+<h1>Chapter 5 &mdash; Off-policy actor-critic: a critic you can climb</h1>
+
+<p>You now own two ways to make a policy better, and each has a price you have already paid. Chapters 2 and 3 sampled actions, measured how they turned out, and made the good ones more likely through the score function \(\nabla_\theta \log \pi_\theta\). That works on anything you can roll out, but it insists on fresh data from the current policy, so every batch is used briefly and then thrown away. Chapter 4 kept the data forever by turning improvement into weighted regression onto logged actions. That is safe and indifferent to the policy's architecture, but it can only reshuffle what the data already contains. It never proposes an action nobody tried.</p>
+
+<p>This chapter builds the third way, and it is the one your SO-101 runs today. First, learn an action-value function \(Q(s,a)\) from every transition anyone ever collected, by whatever policy, human or machine. Then improve the actor by asking the critic which way is uphill, and step that way, differentiating straight through the critic network. You have met this machine once already. Section 4.2 ran it on a fixed dataset and watched the critic inflate its own values, and Section 4.5 called your learner the other off-policy answer. This chapter builds that answer properly, online, where fresh transitions keep arriving to correct the critic. Chapter 6 turns it into soft actor-critic (SAC), Chapter 7 turns SAC into RLPD, the recipe your hil-serl learner runs in a pared-down form, and Chapter 16 covers the human in its loop.</p>
+
+<p>Two ideas in this chapter feel strange at first, so name them now. The first is that a network can be trained toward targets it computes from its own outputs, and that this mostly works. The second is that the same network's errors, harmless on average, turn into a systematic upward lie the moment anything maximizes over them. Most of the engineering in modern off-policy RL is a response to that second idea, and so is most of this chapter.</p>
+
+<p>Here is the route. Section 5.1 shows exactly why PPO cannot keep its data, and which quantity could. Section 5.2 learns that quantity, \(Q\), from stored transitions, on a toy small enough to compute by hand. Section 5.3 watches a network chase its own targets and run away, and fixes it with target networks. Section 5.4 meets the maximization that continuous actions make impossible, and replaces it with an actor that climbs the critic. Section 5.5 puts the two ways of getting a gradient through randomness side by side on one Gaussian. Section 5.6 catches the critic lying upward and installs the pessimism that fixes it. Section 5.7 assembles the result, an algorithm called TD3. Figure 5.1 is the machine you will have at the end, with the section that builds each part.</p>
+
+<figure>
+<svg viewBox="0 0 700 300" width="700" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="ch05f1arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#666"/>
+    </marker>
+    <marker id="ch05f1arrb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#4878a8"/>
+    </marker>
+  </defs>
+  <!-- top row: actor, world, buffer -->
+  <rect x="15" y="24" width="170" height="70" rx="6" fill="#eaf1f8" stroke="#4878a8" stroke-width="1.5"/>
+  <text x="100" y="46" font-family="Noto Sans" font-size="13" fill="#333" text-anchor="middle" font-weight="bold">Actor &#956;<tspan dy="3" font-size="10">&#952;</tspan><tspan dy="-3">(s)</tspan></text>
+  <text x="100" y="64" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">one action per state</text>
+  <text x="100" y="82" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">5.4, 5.5</text>
+  <rect x="265" y="24" width="170" height="70" rx="6" fill="#f8efe8" stroke="#b0703a" stroke-width="1.5"/>
+  <text x="350" y="46" font-family="Noto Sans" font-size="13" fill="#333" text-anchor="middle" font-weight="bold">Robot or simulator</text>
+  <text x="350" y="64" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">the world answers with</text>
+  <text x="350" y="82" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">a reward and a next state</text>
+  <rect x="515" y="24" width="170" height="70" rx="6" fill="#eaf1f8" stroke="#4878a8" stroke-width="1.5"/>
+  <text x="600" y="46" font-family="Noto Sans" font-size="13" fill="#333" text-anchor="middle" font-weight="bold">Replay buffer <tspan font-style="italic">D</tspan></text>
+  <text x="600" y="64" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">every transition, kept</text>
+  <text x="600" y="82" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">5.1, 5.2</text>
+  <line x1="187" y1="59" x2="261" y2="59" stroke="#666" stroke-width="1.5" marker-end="url(#ch05f1arr)"/>
+  <text x="224" y="52" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">a + noise</text>
+  <line x1="437" y1="59" x2="511" y2="59" stroke="#666" stroke-width="1.5" marker-end="url(#ch05f1arr)"/>
+  <text x="474" y="52" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">(s, a, r, s&#8242;, d)</text>
+  <!-- bottom row: target copies, TD target, critics -->
+  <rect x="15" y="186" width="170" height="70" rx="6" fill="#eaf1f8" stroke="#4878a8" stroke-width="1.5" stroke-dasharray="5 3"/>
+  <text x="100" y="208" font-family="Noto Sans" font-size="13" fill="#333" text-anchor="middle" font-weight="bold">Target copies</text>
+  <text x="100" y="226" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">slow copies of the</text>
+  <text x="100" y="244" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">critics and actor (5.3, 5.4)</text>
+  <rect x="265" y="186" width="170" height="70" rx="6" fill="#f8efe8" stroke="#b0703a" stroke-width="1.5"/>
+  <text x="350" y="208" font-family="Noto Sans" font-size="13" fill="#333" text-anchor="middle" font-weight="bold">TD target y</text>
+  <text x="350" y="226" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">r + &#947;(1&#8722;d) &#183; min of two Q</text>
+  <text x="350" y="244" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">5.2, 5.6</text>
+  <rect x="515" y="186" width="170" height="70" rx="6" fill="#ecf5ee" stroke="#4a8a5c" stroke-width="1.5"/>
+  <text x="600" y="208" font-family="Noto Sans" font-size="13" fill="#333" text-anchor="middle" font-weight="bold">Two critics Q<tspan dy="3" font-size="10">&#966;1</tspan><tspan dy="-3">, Q</tspan><tspan dy="3" font-size="10">&#966;2</tspan></text>
+  <text x="600" y="226" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">regress toward y</text>
+  <text x="600" y="244" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">5.2, 5.3, 5.6</text>
+  <line x1="600" y1="96" x2="600" y2="182" stroke="#666" stroke-width="1.5" marker-end="url(#ch05f1arr)"/>
+  <text x="607" y="143" font-family="Noto Sans" font-size="10" fill="#666">minibatch</text>
+  <line x1="187" y1="221" x2="261" y2="221" stroke="#666" stroke-width="1.5" marker-end="url(#ch05f1arr)"/>
+  <text x="224" y="214" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">values at s&#8242;</text>
+  <line x1="437" y1="221" x2="511" y2="221" stroke="#666" stroke-width="1.5" marker-end="url(#ch05f1arr)"/>
+  <text x="474" y="214" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">a fixed y</text>
+  <!-- the gradient path: critic back into the actor -->
+  <path d="M 540 184 L 540 140 L 150 140 L 150 98" fill="none" stroke="#4878a8" stroke-width="2.2" marker-end="url(#ch05f1arrb)"/>
+  <text x="345" y="132" font-family="Noto Sans" font-size="11" fill="#4878a8" text-anchor="middle">gradient path: the actor asks the critic which way is uphill (5.4)</text>
+  <!-- Polyak paths -->
+  <line x1="50" y1="96" x2="50" y2="182" stroke="#666" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#ch05f1arr)"/>
+  <path d="M 600 258 L 600 286 L 100 286 L 100 262" fill="none" stroke="#666" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#ch05f1arr)"/>
+  <text x="350" y="280" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">Polyak averaging: the copies trail the live networks (5.3)</text>
+</svg>
+<figcaption>Figure 5.1 &mdash; The off-policy actor-critic machine, with the section that builds each part. Follow the loop clockwise: the actor acts, the world answers, every transition is banked, and minibatches drawn from the bank train the critics toward targets computed by slow copies, with each minibatch carrying its rewards \(r\) and termination flags \(d\) into the TD target. Notice the two paths that carry no data: the blue gradient path, along which the actor learns by asking the critic which way is uphill, and the dashed Polyak paths, along which the slow copies trail the live networks.</figcaption>
+</figure>
+
+<h2>5.1 Why PPO throws its data away</h2>
+
+<h3>5.1.1 What we want</h3>
+
+<p>Start with the scarcest resource in your lab. It is not GPU time; it is robot time. Your HIL-SERL actor runs at 10&nbsp;Hz within an episode, but over a whole session, once resets and your own pauses are counted, it delivers about 5 to 7 environment steps per second. At those rates an hour of supervised robot time yields between \(5 \times 3600 = 18{,}000\) and \(7 \times 3600 = 25{,}200\) transitions. The six sessions of your lift run produced 55,824 environment steps over 911 episodes, and you stood next to the arm for every one of them.</p>
+
+<p>So the want is easy to state. Every transition ever collected should keep paying for itself: your teleoperated demonstrations, your pad interventions, the rollouts of every checkpoint you ever trained, the failures as well as the successes. Not once, but over and over, for as long as it stays informative.</p>
+
+<h3>5.1.2 The obvious thing to try</h3>
+
+<p>You already know an algorithm that learns from experience, and you have made it work: PPO. It even reuses data a little, running several epochs over each batch; the loop in Section 3.4.5 makes four passes. So the obvious move is to stop throwing batches away. Keep every PPO batch on disk, and keep training on all of them, old and new.</p>
+
+<h3>5.1.3 Exactly how it fails</h3>
+
+<p>Take one old transition and follow it into PPO's loss. Section 3.2.1 already handed you one. At a rover state, the policy's mean left-wheel command was \(0.30\) with standard deviation \(0.10\), and the stored action was \(0.36\). Ten updates later the mean for that state has drifted to \(0.16\). PPO weighs the stored sample by the importance ratio \(\rho = \pi_\theta(a \mid s)/\pi_{\theta_{old}}(a \mid s)\) of Section 3.2.2. Both are Gaussian densities with the same \(\sigma\), so the normalizing constants cancel and only the exponentials remain:</p>
+
+<p>\[ \rho \;=\; \frac{\exp\!\big(-\tfrac12\,\big((0.36-0.16)/0.10\big)^2\big)}{\exp\!\big(-\tfrac12\,\big((0.36-0.30)/0.10\big)^2\big)} \;=\; \frac{e^{-2.00}}{e^{-0.18}} \;=\; \frac{0.1353}{0.8353} \;=\; 0.162 . \]</p>
+
+<p>PPO's clip window, with \(\epsilon = 0.2\), is \([0.8,\, 1.2]\). This sample sits far below it. Section 3.4.3 told you what happens in one case. If its advantage was negative, the clipped branch wins the \(\min\), the objective is flat, and the sample contributes nothing at all.</p>
+
+<p>The other case, a positive advantage, needs one step more than Section 3.4.2 showed you, because 3.4.2 only followed ratios that climbed above \(1+\epsilon\). Here the ratio has fallen below the window. The unclipped term is \(0.162\,\hat{A}\) and the clipped term is \(0.8\,\hat{A}\). With \(\hat{A} \gt 0\) the unclipped term is the smaller of the two, so the \(\min\) keeps it, and its gradient carries the factor \(\rho = 0.162\). The sample still speaks, but at 16% of its original volume.</p>
+
+<p>Either way the old data is being muted: by the clip in the first case, and by the ratio itself in the second. Neither is a bug. PPO was built to stay close to the policy that collected its data, and muting stale data is exactly what that design does.</p>
+
+<p>Suppose you ignored the clip and trusted the ratio anyway. It would still not be enough, because the ratio repairs only one action. The advantage \(\hat{A}_t\) attached to that sample was built from the rewards that <em>followed</em> it (Section 3.5), and every one of those rewards came after later actions chosen by the old policy. To make the whole return describe the current policy, you would need one ratio per later step, multiplied together. Ratios only 20% away from 1 compound brutally. Over twenty steps:</p>
+
+<p>\[ 1.2^{20} \approx 38.3, \qquad 0.8^{20} \approx 0.0115 . \]</p>
+
+<p>One trajectory's correction is a factor of 38; its neighbor's is about a hundredth. A handful of samples end up carrying the whole average while the rest vanish. That is the dead-data collapse from Chapter 4's pitfall box, arriving from another direction.</p>
+
+<p>And there is a third problem underneath both. The critic \(V_\phi(s)\) that PPO subtracts as a baseline answers the question "how well does <em>this policy</em> do from \(s\)?" Every number in a stored batch, returns and value targets alike, is a statement about the policy that collected it. When the policy moves, the statements go stale. As Chapter 4 put it, you are renting your data, not owning it.</p>
+
+<h3>5.1.4 The fix: a transition is a fact about the world</h3>
+
+<p>Look at one stored transition and ask which parts of it depend on the policy. Here is one from the rover. The rover was 0.3&nbsp;m from an obstacle and commanded both wheels full forward. It hit the obstacle. The environment returned a reward of about \(-100\), almost all of it the collision penalty, and ended the episode. Write it as a tuple \((s, a, r, s')\): state, action, reward, next state.</p>
+
+<p>Which policy chose \(a\)? It does not matter. Given that state and that command, the crash happened. A random policy, last week's checkpoint and your current network would all have crashed had they sent the same command from the same state. The reward and the next state are the world's response to \((s,a)\), and the world does not care who was driving. So <strong>a transition is a fact about the world</strong>. What is <em>not</em> a fact about the world is everything after \(s'\): which action comes next, and how the rest of the episode goes. That part belongs to whichever policy you are asking about.</p>
+
+<p>Now compare the two value functions of Section 1.3.1 with that split in mind. The state value \(V^\pi(s)\) averages over a first action drawn from \(\pi\). A logged transition whose action came from someone else is not a sample of that average, which is exactly why PPO needs a ratio. The action value \(Q^\pi(s,a)\) takes the first action as an <em>input</em>. Feed it the logged action, and the logged transition is a perfectly good sample of the first step, whoever chose it. The policy enters only at \(s'\), through the next action. And the next action is not read from the log: you compute it yourself, by asking the current policy what it would do at \(s'\). Section 5.2 writes that down as an equation and solves a toy with it.</p>
+
+<p>An analogy: a lab notebook. Each entry records the conditions, what was done, and what happened. A new hypothesis can be checked against old entries no matter who ran the experiments or why, because the outcome of an experiment does not depend on the experimenter's intentions. <em>Where the analogy breaks down:</em> the notebook covers only experiments somebody actually ran. Ask \(Q\) about an action no entry contains and you get extrapolation, not data &mdash; the whole disaster of Section 4.2. And Section 5.6 shows that even the entries you do have get read optimistically once something starts maximizing over them.</p>
+
+<div class="box rig"><div class="box-title">On your rig</div>
+<p>Your HIL-SERL buffers already treat every transition as a fact. The stored action is whatever the arm executed, your pad command or the policy's sample, and the critic's target treats the two identically. What owning data buys, as arithmetic: your sessions ran about two critic updates per collected transition (1.8 to 2.9; Chapter 7 names this ratio). Each update's batch takes 128 samples from the online buffer, a ring that overwrites its oldest entries (the other 128 are demonstrations and interventions; Chapter 7 again). A transition stays in the ring until as many new ones have arrived as it has slots. Each arrival brings \(2 \times 128 = 256\) draws, spread over that same number of slots: about 256 draws per transition, whatever the ring's size. PPO's loop in Section 3.4.5 uses each one four times.</p></div>
+
+<h2>5.2 Learning Q from transitions: the Bellman target in slow motion</h2>
+
+<h3>5.2.1 From V's equation to Q's</h3>
+
+<p>Section 1.3.1 gave you the Bellman expectation equation for \(V^\pi\): the value of a state is the expected immediate reward plus \(\gamma\) times the value of wherever you land, with the action drawn from the policy. Write the same thing for \(Q^\pi\). Do it in two moves, so nothing is hidden.</p>
+
+<p>First move. If the first action is fixed to \(a\), the only randomness left in the first step is the world's. You collect \(r(s,a)\), land in some \(s'\) drawn from \(p(\cdot \mid s,a)\), and from there on you behave like \(\pi\). By definition, behaving like \(\pi\) from \(s'\) is worth \(V^\pi(s')\):</p>
+
+<p>\[ Q^\pi(s,a) \;=\; \mathbb{E}_{s' \sim p(\cdot \mid s,a)}\big[\, r(s,a) + \gamma\, V^\pi(s') \,\big]. \]</p>
+
+<p>Second move. \(V^\pi(s')\) is itself an average of \(Q^\pi\) over the action \(\pi\) would pick at \(s'\): \(V^\pi(s') = \mathbb{E}_{a' \sim \pi(\cdot \mid s')}\big[Q^\pi(s', a')\big]\). Substitute it in, and \(Q^\pi\) appears on both sides:</p>
+
+<div class="key-eq">
+\[ Q^\pi(s,a) \;=\; \mathbb{E}_{s' \sim p(\cdot \mid s,a)}\Big[\, r(s,a) \;+\; \gamma\, \mathbb{E}_{a' \sim \pi(\cdot \mid s')}\big[\,Q^\pi(s', a')\,\big] \Big]. \]
+</div>
+
+<div class="box plain"><div class="box-title">In plain words</div>
+<p>The value of doing \(a\) in \(s\) is the reward you expect right away, plus \(\gamma\) times the value of doing what \(\pi\) would do in the state you land in. \(Q^\pi(s,a)\) is Chapter 1's action value: the expected return if you take \(a\) now and follow \(\pi\) afterward. \(r(s,a)\) is the immediate reward and \(\gamma\) the discount. The outer \(\mathbb{E}\) averages over the world's randomness, the next state \(s' \sim p(\cdot \mid s,a)\). The inner one averages over the policy's choice there, \(a' \sim \pi(\cdot \mid s')\). Notice where each source of randomness sits. The world's needs only \((s,a)\). The policy's appears only at \(s'\). Nothing asks how \(a\) itself was chosen.</p></div>
+
+<p>That last sentence is the whole secret of learning \(Q\) off-policy. Before trusting it, watch it work with numbers.</p>
+
+<h3>5.2.2 The toy: one approach, one grasp</h3>
+
+<p>Back to the SO-101 and a cube, as in Chapter 4, but this toy needs a sequence of decisions, so it gets two states. Every number in this section can be checked by hand.</p>
+
+<ul>
+<li>\(s_A\): the gripper is 6&nbsp;cm from the cube. One action, <em>advance</em>, which moves it to \(s_B\) with reward 0.</li>
+<li>\(s_B\): the gripper is 2&nbsp;cm above the cube. Two actions. <em>Grasp</em> closes the fingers: 80% of the time the grasp holds, the reward is \(+1\), and the episode is over. The other 20% the cube slips, the reward is 0, and the gripper is still at \(s_B\). <em>Back off</em> returns to \(s_A\) with reward 0; it is what a human operator does when the alignment looks wrong.</li>
+<li><em>End</em>: the cube is held and the episode is over, so nothing more can be collected from here.</li>
+</ul>
+
+<p>Take \(\gamma = 0.9\). The policy we want to evaluate, \(\pi\), advances at \(s_A\) and grasps at \(s_B\). Figure 5.2 draws the whole thing.</p>
+
+<figure>
+<svg viewBox="0 0 700 240" width="700" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="ch05f2arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#666"/>
+    </marker>
+  </defs>
+  <circle cx="110" cy="110" r="34" fill="#eaf1f8" stroke="#4878a8" stroke-width="1.5"/>
+  <text x="110" y="116" font-family="Noto Sans" font-size="13" fill="#333" text-anchor="middle" font-weight="bold">s<tspan dy="3" font-size="10">A</tspan></text>
+  <circle cx="360" cy="110" r="34" fill="#eaf1f8" stroke="#4878a8" stroke-width="1.5"/>
+  <text x="360" y="116" font-family="Noto Sans" font-size="13" fill="#333" text-anchor="middle" font-weight="bold">s<tspan dy="3" font-size="10">B</tspan></text>
+  <rect x="580" y="80" width="100" height="60" rx="6" fill="#ecf5ee" stroke="#4a8a5c" stroke-width="1.5"/>
+  <text x="630" y="106" font-family="Noto Sans" font-size="13" fill="#333" text-anchor="middle" font-weight="bold">end</text>
+  <text x="630" y="124" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">episode over</text>
+  <!-- advance -->
+  <line x1="146" y1="104" x2="322" y2="104" stroke="#666" stroke-width="1.5" marker-end="url(#ch05f2arr)"/>
+  <text x="234" y="96" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">advance, r = 0</text>
+  <text x="234" y="121" font-family="Noto Sans" font-size="11" fill="#b0703a" text-anchor="middle">Q = 0.878</text>
+  <!-- grasp success -->
+  <line x1="396" y1="104" x2="576" y2="104" stroke="#666" stroke-width="1.5" marker-end="url(#ch05f2arr)"/>
+  <text x="486" y="96" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">grasp holds (80%): r = +1, d = 1</text>
+  <text x="486" y="121" font-family="Noto Sans" font-size="11" fill="#b0703a" text-anchor="middle">Q(grasp) = 0.976</text>
+  <!-- slip loop -->
+  <path d="M 344 80 C 318 20, 402 20, 376 80" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#ch05f2arr)"/>
+  <text x="360" y="22" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">grasp slips (20%): r = 0, d = 0, still at s<tspan dy="3" font-size="10">B</tspan></text>
+  <!-- back off -->
+  <path d="M 340 140 C 300 200, 170 200, 130 140" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#ch05f2arr)"/>
+  <text x="235" y="207" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">back off, r = 0 <tspan fill="#b0703a">(Q = 0.790)</tspan></text>
+  <!-- legend -->
+  <text x="150" y="232" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="middle">s<tspan dy="2" font-size="10">A</tspan><tspan dy="-2">: 6 cm from the cube</tspan></text>
+  <text x="320" y="232" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="middle">s<tspan dy="2" font-size="10">B</tspan><tspan dy="-2">: 2 cm above it</tspan></text>
+  <text x="480" y="232" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="middle">end: grasped, episode over</text>
+  <text x="630" y="232" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="middle">discount &#947; = 0.9</text>
+</svg>
+<figcaption>Figure 5.2 &mdash; The toy of Section 5.2, with the converged action values of the policy that advances and then grasps, in orange. Notice that the grasp is one action with two outcomes: it is the world, not the policy, that decides between the arrow to the end box and the loop back to \(s_B\). Notice also that "back off" has a value even though this policy never chooses it; that number is what lets the policy compare its options.</figcaption>
+</figure>
+
+<p>Solve for the values exactly first, so you know where the learning should land. Start with the grasp. With probability 0.8 you collect 1 and the episode ends, so nothing follows. With probability 0.2 you collect 0, land back at \(s_B\), and the policy grasps again, which is worth \(Q^\pi(s_B, \text{grasp})\) once more, discounted by \(\gamma\). In the key equation, \(r(s_B, \text{grasp})\) is the expected immediate reward, \(0.8 \times 1 + 0.2 \times 0 = 0.8\); writing the reward per outcome, as below, gives the same number. Plug it in, then solve the one-unknown equation:</p>
+
+<p>\[ \begin{aligned}
+Q^\pi(s_B,\text{grasp}) &= 0.8 \times 1 \;+\; 0.2 \times \big(0 + 0.9\, Q^\pi(s_B,\text{grasp})\big) \;=\; 0.8 + 0.18\, Q^\pi(s_B,\text{grasp}), \\
+(1 - 0.18)\, Q^\pi(s_B,\text{grasp}) &= 0.8 \quad\Longrightarrow\quad Q^\pi(s_B,\text{grasp}) = 0.8 / 0.82 = 0.9756 .
+\end{aligned} \]</p>
+
+<p>The other two follow in one line each, because their transitions are certain:</p>
+
+<p>\[ Q^\pi(s_A,\text{advance}) = 0 + 0.9 \times 0.9756 = 0.8780, \qquad Q^\pi(s_B,\text{back off}) = 0 + 0.9 \times 0.8780 = 0.7902 . \]</p>
+
+<p>But a learning algorithm does not solve equations. It uses the equation as an <em>update</em>: put the current estimates into the right side, compute the left side, overwrite, repeat. One pass over every state-action pair is a <strong>sweep</strong>, and one application of the right side is a <strong>backup</strong>. Start every estimate at zero and let each sweep use the previous sweep's numbers on the right (rounded to three decimals):</p>
+
+<pre class="code">sweep  Q(sB, grasp)                  Q(sA, advance)           Q(sB, back off)
+  0    0                             0                        0
+  1    0.8 + 0.18 x 0       = 0.8    0.9 x 0       = 0        0.9 x 0      = 0
+  2    0.8 + 0.18 x 0.8     = 0.944  0.9 x 0.8     = 0.72     0.9 x 0      = 0
+  3    0.8 + 0.18 x 0.944   = 0.970  0.9 x 0.944   = 0.850    0.9 x 0.72   = 0.648
+  4    0.8 + 0.18 x 0.970   = 0.975  0.9 x 0.970   = 0.873    0.9 x 0.850  = 0.765
+  5                           0.975                  0.877                 0.786
+  8                           0.976                  0.878                 0.790
+limit  0.8 / 0.82           = 0.976  0.9 x 0.976   = 0.878    0.9 x 0.878  = 0.790</pre>
+
+<p>Two things to read off the table. First, value flows <em>backward</em>, one step per sweep. The grasp learns about the reward in sweep 1, the advance in sweep 2, the back-off in sweep 3, because each backup can only see one step ahead. Second, the slip loop makes the grasp converge gradually rather than at once. Its distance from the limit \(0.97561\) is \(0.97561 - 0.8 = 0.17561\) after sweep 1, then \(0.17561 \times 0.18 = 0.03161\) after sweep 2 (and indeed \(0.97561 - 0.944 = 0.03161\)), shrinking by the factor 0.18 every sweep. That factor is \(0.2 \times 0.9\): the chance of looping, times the discount for doing so.</p>
+
+<p>Updating an estimate toward a target built from another estimate is <strong>bootstrapping</strong>, the word Section 2.5 used for training \(V_\phi\) toward \(r_t + \gamma V_\phi(s_{t+1})\). Hold on to it; Section 5.3 shows what it costs once the estimates live in one network.</p>
+
+<h3>5.2.3 From probabilities to stored transitions</h3>
+
+<p>The sweeps used the probabilities 0.8 and 0.2. The robot never hands you those. It hands you transitions. Suppose your buffer holds ten grasp attempts made at \(s_B\): eight held and two slipped. Each attempt becomes one regression target for \(Q(s_B, \text{grasp})\):</p>
+
+<pre class="code">8 transitions  (sB, grasp, r = 1, end)  target = 1, the episode ended: no future
+2 transitions  (sB, grasp, r = 0, sB)   target = 0 + 0.9 x Q(sB, grasp), current estimate</pre>
+
+<p>Now fit \(Q(s_B, \text{grasp})\) to those ten targets with squared error. The number that minimizes a sum of squared distances to a set of numbers is their average, so the fit lands on</p>
+
+<p>\[ \frac{8 \times 1 \;+\; 2 \times 0.9\, Q(s_B,\text{grasp})}{10} \;=\; 0.8 + 0.18\, Q(s_B,\text{grasp}), \]</p>
+
+<p>which is exactly the sweep's update. Nobody told the learner the 80/20 split. It was in the data, in the proportion it happened, just as the rolling did the weighting for the loaded die of Section 2.2.5. Had the buffer held seven successes out of ten by chance, the learner would have used 0.7: sample noise, with the same status as every sample average in Chapter 3.</p>
+
+<p>Write it in general. Each stored transition is now a quintuple \((s, a, r, s', d)\). The new entry \(d\) is the <strong>termination flag</strong>: 1 if the episode ended at this step because something final happened, as on a successful grasp, and 0 otherwise. The critic is a network \(Q_\phi\) with parameters \(\phi\), and a training step draws a minibatch \(\mathcal{B}\) of transitions from the buffer \(\mathcal{D}\):</p>
+
+<div class="key-eq">
+\[ \begin{aligned}
+y \;&=\; r \;+\; \gamma\,(1-d)\,Q_\phi(s', a'), \qquad a' \text{ chosen by the current policy at } s', \\
+L_Q(\phi) \;&=\; \frac{1}{|\mathcal{B}|}\sum_{(s,a,r,s',d)\,\in\,\mathcal{B}} \big(Q_\phi(s,a) - y\big)^2, \qquad y \text{ held fixed.}
+\end{aligned} \]
+</div>
+
+<div class="box plain"><div class="box-title">In plain words</div>
+<p>\(y\) is the <strong>TD target</strong>: the number that \(Q_\phi(s,a)\) is pulled toward for one stored transition. \(r\) is that transition's reward and \(\gamma\) the discount. \(d\) is the termination flag; \((1-d)\) switches the future off when there is none. \(Q_\phi\) is the critic network with parameters \(\phi\), and \(Q_\phi(s',a')\) is its current opinion of the next state \(s'\) with the next action \(a'\), which comes from the current policy, never from the log. \(L_Q(\phi)\) averages the squared gap over the minibatch \(\mathcal{B}\) of size \(|\mathcal{B}|\). "Held fixed" means \(y\) is a number, not something to differentiate. The gap \(y - Q_\phi(s,a)\) is the <strong>TD error</strong>: Chapter 3's \(\delta_t\) for action values, with the same sign.</p></div>
+
+<p>Why is one \(a'\) enough, when the key equation of 5.2.1 averages over the policy's next action? For the same reason one \(s'\) per transition was enough. The ten stored grasps replaced the average over the world's next state with an average over stored transitions, one \(s'\) each. For a stochastic policy, one sampled \(a'\) is likewise a one-sample estimate of the inner average, and the regression averages that noise out along with the world's. For a deterministic policy, like the toy's, there is nothing to average: \(a'\) is simply the action the policy takes.</p>
+
+<h3>5.2.4 The next action is yours, not the log's</h3>
+
+<p>Here is where the off-policy property earns its keep. Suppose the toy's data came from your own teleoperation, and at \(s_B\) you backed off to re-align half the time and grasped the other half. Every logged transition into \(s_B\) is followed in the log by your next move. The obvious way to build the target for \((s_A, \text{advance})\) is to read that next move off the log and plug it in as \(a'\). What does that compute?</p>
+
+<p>It computes the value of advancing <em>and then behaving like you</em>. Your teleoperation is a behavior policy: Chapter 4's \(\pi_\beta\) is exactly such a policy, and here it is you on the pad. Solve for its values the same way as before. Everything hinges on \(V^{\pi_\beta}(s_B)\), the value of \(s_B\) under your even mix of grasping and backing off:</p>
+
+<p>\[ \begin{aligned}
+Q^{\pi_\beta}(s_B,\text{grasp}) &= 0.8 + 0.18\, V^{\pi_\beta}(s_B), \\
+Q^{\pi_\beta}(s_A,\text{advance}) &= 0.9\, V^{\pi_\beta}(s_B), \\
+Q^{\pi_\beta}(s_B,\text{back off}) &= 0.9 \times 0.9\, V^{\pi_\beta}(s_B) = 0.81\, V^{\pi_\beta}(s_B), \\
+V^{\pi_\beta}(s_B) &= 0.5\,\big(0.8 + 0.18\,V^{\pi_\beta}(s_B)\big) + 0.5 \times 0.81\,V^{\pi_\beta}(s_B) \\
+&= 0.4 + 0.495\, V^{\pi_\beta}(s_B) \quad\Longrightarrow\quad V^{\pi_\beta}(s_B) = 0.4 / 0.505 = 0.792 .
+\end{aligned} \]</p>
+
+<p>So reading \(a'\) off the log gives \(Q^{\pi_\beta}(s_A, \text{advance}) = 0.9 \times 0.792 = 0.713\): advancing is worth 0.713 if you then dither the way the log did. Choosing \(a'\) with the current policy, which grasps at \(s_B\), gives \(Q^\pi(s_A, \text{advance}) = 0.878\) from the very same transitions: advancing is worth 0.878 if you then grasp. The second number is the one you need, because improving a policy means comparing <em>its</em> options, not the logger's.</p>
+
+<p>A target that reads the next action off the log is the method called SARSA. It learns the value of whatever policy produced the data, which is why it counts as on-policy. A target that asks the current policy instead is what DQN, DDPG, TD3 and SAC all do (the algorithms this chapter and the next build), and it is why every one of them is off-policy. Look back at the key equation and list what comes from the log: \(s\), \(a\), \(r\), \(s'\), \(d\), the world's one step. The only thing that depends on a policy is \(a'\), and you computed it just now. No probability of the logged action appears anywhere, so there is no ratio to correct. Compare PPO's loss, which needs \(\pi_{\theta_{old}}(a \mid s)\) for every sample.</p>
+
+<p>One requirement does remain, and Section 4.2 already taught it to you the hard way. The critic learns \(Q(s,a)\) only where transitions exist. Here the log happens to contain both of your moves at \(s_B\), so the critic can value both. An action that appears nowhere in the buffer gets whatever number the network extrapolates.</p>
+
+<h3>5.2.5 Terminated is not truncated</h3>
+
+<p>The flag \(d\) has a precise meaning, and getting it wrong is one of the most common bugs in off-policy code. \(d = 1\) when the episode ended because of something in the <em>state</em>: the goal was reached, the robot crashed, the grasp held. It is 0 when an episode is merely cut off by a time limit. That second kind of ending is called <strong>truncation</strong>, and a truncated transition still has a future; the clock simply stopped watching. Gymnasium returns the two separately, as <code>terminated</code> and <code>truncated</code>, and the code name for \(d\) is <code>terminated</code>.</p>
+
+<p>Watch what goes wrong on the toy. Cut every episode after five steps. One of the two slipped grasps happened to be the fifth step of its episode, so the log marks it truncated. Store it as terminal by mistake and its target becomes \(0\) instead of \(0 + 0.9\, Q(s_B, \text{grasp})\). The average of the ten targets becomes</p>
+
+<p>\[ \frac{8 \times 1 + 0.9\, Q + 0}{10} = 0.8 + 0.09\, Q \quad\Longrightarrow\quad Q = \frac{0.8}{1 - 0.09} = 0.879 \quad\text{instead of } 0.976 . \]</p>
+
+<p>The critic now believes a grasp from \(s_B\) is worth 10% less, because of a clock it cannot see. Nothing in \(s_B\) says "step five", so from the critic's point of view the same state sometimes has a future and sometimes, at random, does not.</p>
+
+<p>On the rover the stakes are larger. The environment ends an episode as terminated when the rover reaches the goal, with a reward of \(+100\), or when it collides, with \(-100\). A time limit of 500 steps, 100 simulated seconds, ends it as truncated. The offline dataset you collected for Lab 2 holds 500 episodes: 263 terminated (77 goals and 186 crashes) and 237 truncated. Treat truncation as termination and 237 of your 500 episode endings teach the critic a future of exactly zero that never existed.</p>
+
+<p>The code you will read gets this right, each in its own way. The TD3 paper's implementation notes set \(y = r\) only when \(s'\) is terminal and the time limit has not been reached. In Stable-Baselines3 the replay buffer's <code>handle_timeout_termination</code> option is on by default, so time-limit endings keep bootstrapping. CleanRL stores only terminations as dones.</p>
+
+<p>One letter to watch. Chapter 8 uses \(d\) for the number of action dimensions. In Chapters 5 to 7, \(d\) is the termination flag, and the number of action dimensions is written \(|\mathcal{A}|\).</p>
+
+<div class="box rig"><div class="box-title">On your rig</div>
+<p>Your config sets \(\gamma = 0.97\) (LeRobot's default is 0.99), an effective horizon of \(1/(1-0.97) \approx 33\) steps, or 3.3&nbsp;s at 10&nbsp;Hz. The reward is your Y button. With <code>terminate_on_success</code> the same press sets <code>done</code>, the code's name for \(d\). Episode time limits (20&nbsp;s for the cube, 10&nbsp;s for the lift, so 200 and 100 steps) end episodes as truncation, and the target masks with <code>done</code> only, so a time-out does not zero the future. Section 5.2.6 shows the one place where your buffer still gets a time-out slightly wrong.</p></div>
+
+<h3>5.2.6 The replay buffer, and exactly why this is off-policy</h3>
+
+<p>The data structure behind all of this is the <strong>replay buffer</strong> \(\mathcal{D}\): a large store of transitions \((s, a, r, s', d)\), from which each training step draws a minibatch \(\mathcal{B}\) uniformly at random. When it fills up, the oldest transitions are overwritten. DQN (Mnih et al., 2015), the system that made deep Q-learning work on Atari, kept the last 1,000,000 transitions and trained on minibatches of 32. Its authors gave three reasons for replaying stored experience instead of learning from each transition as it arrives:</p>
+
+<ul>
+<li>Data efficiency: "each step of experience is potentially used in many weight updates".</li>
+<li>Decorrelation: consecutive transitions are strongly correlated, and "randomizing the samples breaks these correlations and therefore reduces the variance of the updates".</li>
+<li>Stability: when learning on-policy, the current parameters decide what data comes next, so "unwanted feedback loops may arise". With replay, the data is averaged over many past behaviors.</li>
+</ul>
+
+<p>They also noted the consequence: learning from replay forces you to learn off-policy, "which motivates the choice of Q-learning" (Q-learning builds its targets from the best next action; Section 5.4.1 defines it properly). A minibatch mixes transitions from many past versions of the policy, from your interventions, from demonstrations. Section 5.2.4 showed why that is harmless for the Q target: the log supplies only the world's step, and the current policy supplies \(a'\). That is the precise sense in which this whole family is off-policy.</p>
+
+<p>It is also the critic Section 4.5 handed AWAC without building it: an action-value critic trained "with off-policy temporal-difference backups over the whole buffer." What AWAC then does with the critic is weighted regression; how the critic itself is trained is this section, and the next one finishes the job.</p>
+
+<div class="box rig"><div class="box-title">On your rig</div>
+<p>Where does \(s'\) come from? Your buffers do not store next states. To save memory, each \(s'\) is reconstructed as the state in the following row, with no check for where an episode ends. That puts the wrong frame in two places. The last step of an episode that timed out bootstraps from the first frame of the next episode, the arm just after its reset. And every intervention is also copied into the demo (offline) buffer, where segments from different moments sit back to back, so a segment that ends mid-episode bootstraps from the first frame of the next segment: 1.4% of the intervened frames in your final lift buffer.</p></div>
+
+<div class="box pitfall"><div class="box-title">Pitfalls</div>
+<p><strong>Truncation stored as termination.</strong> Store <code>terminated</code>, never <code>terminated or truncated</code>. One mislabeled transition cost the toy 10% of its value; the rover's Lab 2 data has 237 truncated endings. <strong>A target that carries gradient.</strong> Compute \(y\) under <code>torch.no_grad()</code>, or <code>.detach()</code> it. Otherwise the loss can shrink by moving the target instead of the prediction, which is a different algorithm with different answers. On the grasp toy, with \(q = Q(s_B, \text{grasp})\), let gradient flow into the two slip targets \(0.9\,q\): the loss becomes \(8(q-1)^2 + 2(0.1\,q)^2\), its minimum is \(q = 8/8.02 = 0.998\), and the true 0.976 is lost. In actor-critic code an undetached \(a'\) also leaks critic-loss gradients into the actor. This is not Section 5.3's chase, which happens with the target detached.</p></div>
+
+<h2>5.3 Chasing your own tail: target networks</h2>
+
+<p>Section 5.2 learned \(Q\) with a table, one number per state-action pair. Your critic is a network, and that one change breaks the comfortable picture in a way worth seeing with numbers. This section watches it break on the smallest network there is, then installs the fix that every algorithm in this chapter uses, and names what that fix cannot reach.</p>
+
+<h3>5.3.1 What the table hid</h3>
+
+<p>In the sweeps of Section 5.2.2, each \(Q\) value was its own entry in a table. Changing \(Q(s_A, \text{advance})\) left \(Q(s_B, \text{grasp})\) alone, so the right side of each update stood still while the left side moved toward it. We want exactly that with a network: a regression whose answers hold still while you fit them.</p>
+
+<p>A network does not give you that for free. \(Q_\phi(s,a)\) and \(Q_\phi(s',a')\) are computed by the same weights, and a gradient step that raises one usually moves the other. The DQN authors put it in one sentence: "an update that increases \(Q(s_t,a_t)\) often also increases \(Q(s_{t+1},a)\) for all \(a\) and hence also increases the target \(y_j\), possibly leading to oscillations or divergence of the policy." Here is that sentence with numbers.</p>
+
+<h3>5.3.2 A network with one weight</h3>
+
+<p>Take the smallest network that shares weights between two states. A chain \(s_1 \to s_2 \to \text{end}\), with every reward zero, so every true value is zero. The critic has a single weight \(\phi\), a one-entry version of the parameter vector \(\phi\) of Section 5.2.3, and computes</p>
+
+<p>\[ Q(s_1) = 1 \cdot \phi, \qquad Q(s_2) = 2 \cdot \phi . \]</p>
+
+<p>Think of the 1 and the 2 as a feature the network computes, something like "distance covered so far", that happens to be twice as large at \(s_2\). The setting \(\phi = 0\) represents the truth exactly, so the network is not too weak; any trouble will come from the training. Take \(\gamma = 0.99\), start at \(\phi = 1\), use a step size of 0.5, and let the buffer contain only the transition \(s_1 \to s_2\).</p>
+
+<p>The target for \(s_1\) is \(y = 0 + 0.99 \times Q(s_2) = 0.99 \times 2\phi = 1.98\,\phi\). A gradient step on \(\tfrac12(Q(s_1) - y)^2\) with \(y\) held fixed moves \(\phi\) by the step size times the gap times the feature, \(\phi \leftarrow \phi + 0.5\,(y - \phi) \times 1\). Recompute the target from the new \(\phi\) after every step, which is what a single network does:</p>
+
+<pre class="code">live target: y = 1.98 phi, recomputed after every step
+step   phi     Q(s1) = phi   y = 1.98 phi   gap = y - Q(s1)
+ 0     1.000   1.000         1.980          0.980
+ 1     1.490   1.490         2.950          1.460
+ 2     2.220   2.220         4.396          2.176
+ 3     3.308   3.308         6.550          3.242</pre>
+
+<p>Read the first row slowly. The step moved \(\phi\) from 1 to \(1 + 0.5 \times 0.98 = 1.49\), so \(Q(s_1)\) rose by 0.49, toward the target. But \(Q(s_2) = 2\phi\) rose by 0.98, and the target \(0.99 \times Q(s_2)\) with it by 0.97. You moved toward the target, and the target moved away twice as fast. The gap grows by a factor of 1.49 every step, and the true answer, zero, recedes behind you. That is chasing your own tail.</p>
+
+<h3>5.3.3 The fix: freeze the target</h3>
+
+<p>The obvious repair is to stop the target from moving while you chase it. Compute targets from a frozen copy of the weight, \(\bar\phi\), and leave it alone for a while. Same toy, \(\bar\phi = 1\):</p>
+
+<pre class="code">frozen target: y = 1.98 x phi_bar, with phi_bar held at 1.000
+step   phi     y       gap = y - Q(s1)
+ 0     1.000   1.980   0.980
+ 1     1.490   1.980   0.490
+ 2     1.735   1.980   0.245
+ 3     1.858   1.980   0.123</pre>
+
+<p>The first step is identical. After that the target stands still, and the gap halves every step. Between copies, training the critic is plain supervised regression onto fixed numbers, which is the problem gradient descent is good at. The frozen copy is called a <strong>target network</strong>. DQN refreshed it by copying the live weights every 10,000 parameter updates (Nature, Extended Data Table 1), and explained why: "Generating the targets using an older set of parameters adds a delay between the time an update to \(Q\) is made and the time the update affects the targets \(y_j\), making divergence or oscillations much more unlikely." For a real critic, \(\bar\phi\) is a copy of the whole parameter vector, and the TD target of Section 5.2 becomes \(y = r + \gamma(1-d)\,Q_{\bar\phi}(s', a')\).</p>
+
+<p>An analogy. You are grading a stack of homework against an answer key that you keep correcting as you grade, and every correction to an answer also changes the key. A target network is a photocopy of the key: grade the whole stack against the copy, then make a fresh copy. <em>Where the analogy breaks down:</em> the photocopy is still your own answer key. Freezing it makes the grading stable, not correct. The next subsection shows the photocopies drifting somewhere wrong, one copy at a time.</p>
+
+<h3>5.3.4 What a frozen copy cannot fix: the deadly triad</h3>
+
+<p>Run the frozen version to the end. Between copies the regression converges to \(\phi = 1.98\,\bar\phi\). Copy, and the next target is \(1.98\) times larger again. Across copies, \(\phi\) goes</p>
+
+<p>\[ 1 \;\to\; 1.98 \;\to\; 3.92 \;\to\; 7.76 \;\to\; 15.37 . \]</p>
+
+<p>A staircase instead of a ramp, but it still climbs. The target network slowed the runaway from one step per update to one step per copy. That buys time; it does not change the destination.</p>
+
+<p>Now change only the data. Add the transition \(s_2 \to \text{end}\) to the buffer, with reward 0 and \(d = 1\), as often as the first one. Between copies the regression now has two targets: \(Q(s_1) = \phi\) is pulled toward \(1.98\,\bar\phi\), and \(Q(s_2) = 2\phi\) toward 0. Minimize the sum of the two squared gaps, \((\phi - 1.98\,\bar\phi)^2 + (2\phi - 0)^2\). Its derivative with respect to \(\phi\) is \(2(\phi - 1.98\,\bar\phi) + 2 \cdot 2 \cdot 2\phi\). Set that to zero: \(\phi - 1.98\,\bar\phi + 4\phi = 0\), so \(5\phi = 1.98\,\bar\phi\), and</p>
+
+<p>\[ \phi = 0.396\,\bar\phi \qquad\Longrightarrow\qquad 1 \;\to\; 0.396 \;\to\; 0.157 \;\to\; 0.062 \;\to\; 0.025 \;\to\; \cdots \;\to\; 0 . \]</p>
+
+<p>Same network, same target network, same \(\gamma\). One buffer diverges and the other converges. What went wrong in the first buffer is that three ingredients met:</p>
+
+<ul>
+<li><strong>Function approximation.</strong> One weight serves both states, so raising \(Q(s_1)\) raises \(Q(s_2)\).</li>
+<li><strong>Bootstrapping.</strong> The target for \(s_1\) is built from \(Q(s_2)\), the critic's own output.</li>
+<li><strong>Off-policy data.</strong> The buffer showed what happens after \(s_1\) but never what happens after \(s_2\), so nothing ever pulled \(Q(s_2)\) back down.</li>
+</ul>
+
+<p>The third ingredient needs a closer look. So far "off-policy" has meant "learning from anyone's data", and a missing transition does not obviously have anything to do with who collected the data. Picture an on-policy learner on this chain instead. Every time it passes through \(s_1\) it continues into \(s_2\), so \(s_2\)'s own transition lands in its data exactly as often as the policy reaches \(s_2\). A buffer filled by other policies, by logs cut short, or by demonstrations makes no such promise. Its mix of transitions is whatever the collectors happened to produce, and here that mix is \(s_1\)'s transition with none of \(s_2\)'s. That mismatch, between the distribution of the data and the distribution the policy itself would produce, is what "off-policy" means in this list.</p>
+
+<p>Remove any one ingredient and the toy behaves. Give each state its own weight (a table), and \(Q(s_2)\) never moves from where it started, at \(2 \times 1 = 2\). So \(Q(s_1)\) settles at \(0.99 \times 2 = 1.98\). That number is wrong, since \(Q(s_2)\) was never trained, but it is finite: nothing runs away. Stop bootstrapping, so that the target for \(s_1\) is its observed return of 0, and \(\phi\) goes to 0. Let the data cover \(s_2\)'s own transition, and you just watched it converge. Sutton and Barto (2018, Section 11.3) call this combination the <strong>deadly triad</strong>. They make the same point in general: with all three present, instability and divergence are a standing danger, and with any two but not the third, they can be avoided. Their definition of the third ingredient is the one above: "training on a distribution of transitions other than that produced by the target policy."</p>
+
+<p>This is the online cousin of Section 4.2. Offline is the extreme case of the third ingredient: no new transition ever arrives to cover what the critic invents. Online, fresh transitions keep arriving from wherever the actor goes. That is what the target network's delay buys time for: while the staircase climbs one copy at a time, new data can arrive and cover \(s_2\). It is a large part of why off-policy actor-critic works at all on a robot that keeps collecting. It does not make the problem disappear, and the rest of this chapter is the engineering that keeps it in check.</p>
+
+<p>How much does each piece of DQN's machinery matter in practice? The paper ablated both, on five games, at 10 million frames:</p>
+
+<table class="tbl">
+<thead><tr><th>Game</th><th>replay + target network</th><th>replay, no target</th><th>no replay, target</th><th>neither</th></tr></thead>
+<tbody>
+<tr><td>Breakout</td><td>316.8</td><td>240.7</td><td>10.2</td><td>3.2</td></tr>
+<tr><td>Enduro</td><td>1006.3</td><td>831.4</td><td>141.9</td><td>29.1</td></tr>
+<tr><td>River Raid</td><td>7446.6</td><td>4102.8</td><td>2867.7</td><td>1453.0</td></tr>
+<tr><td>Seaquest</td><td>2894.4</td><td>822.6</td><td>1003.0</td><td>275.8</td></tr>
+<tr><td>Space Invaders</td><td>1088.9</td><td>826.3</td><td>373.2</td><td>302.0</td></tr>
+</tbody>
+</table>
+
+<p>Read across the rows. Removing both is worst, in every game. In four of the five games, losing replay hurts far more than losing the target network. Seaquest is the exception: 822.6 without the target network against 1003.0 without replay. The numbers are Atari scores from Mnih et al. (2015), Extended Data Table 3. The lesson is that both pieces matter and that, on most games, reuse matters most: on data you keep, reuse is the big win, and the target network is what makes reuse stable.</p>
+
+<h3>5.3.5 Soft updates: Polyak averaging</h3>
+
+<p>DQN's hard copy makes the target jump every 10,000 updates and sit still in between. Look at what one jump does on the one-weight toy. At the copy that takes \(\bar\phi\) from 1 to 1.98, the target for \(s_1\) leaps from 1.98 to 3.92 in a single instant. A real buffer holds up to a million transitions, and every one of their targets changes at that same instant, so the critic suddenly faces a new regression problem. Section 5.4 is about to add an actor that climbs the critic at every step. With hard copies, the ground under that climber lurches every 10,000 updates, and the copy period becomes one more knob to tune. That is this book's reading of why a smoother schedule helps; the papers do not argue it in these terms.</p>
+
+<p>DDPG (Lillicrap et al., 2016), which carried DQN's machinery over to continuous actions (Section 5.4), replaced the jump with a nudge at every step, which it called a "soft" target update:</p>
+
+<div class="key-eq">
+\[ \bar\phi \;\leftarrow\; (1-\tau_{\text{targ}})\,\bar\phi \;+\; \tau_{\text{targ}}\,\phi \]
+</div>
+
+<div class="box plain"><div class="box-title">In plain words</div>
+<p>After every training step, move each weight of the copy a small fraction of the way toward the live weight. \(\phi\) are the live critic's parameters, the ones the optimizer just changed. \(\bar\phi\) are the copy's parameters, the ones the TD target is computed from. \(\tau_{\text{targ}}\) is the fraction, typically 0.005: keep 99.5% of the copy and mix in 0.5% of the live network. The result is an exponential moving average of the live weights, hence the bar, the book's usual mark for an average. Papers and code call the rate \(\tau\) (<code>tau</code> in Stable-Baselines3 and the labs, <code>critic_target_update_weight</code> in LeRobot). The book adds the subscript because bare \(\tau\) is a trajectory.</p></div>
+
+<p>How far behind does the copy trail? After one update the old contents keep a share \(1 - \tau_{\text{targ}}\); after \(n\) updates, a share \((1-\tau_{\text{targ}})^n\). The <strong>half-life</strong> is the \(n\) at which that share reaches one half. Take logarithms of \((1-\tau_{\text{targ}})^n = 0.5\):</p>
+
+<p>\[ n \;=\; \frac{\ln 0.5}{\ln(1-\tau_{\text{targ}})} \;=\; \frac{-0.6931}{\ln 0.995} \;=\; \frac{-0.6931}{-0.005013} \;\approx\; 138 \text{ updates at } \tau_{\text{targ}} = 0.005 . \]</p>
+
+<p>The same formula gives 693 updates at DDPG's \(\tau_{\text{targ}} = 0.001\), and 69 at 0.01. A rougher rule of thumb is that the copy remembers about \(1/\tau_{\text{targ}}\) updates: 200 at 0.005. On the one-weight toy, if the live \(\phi\) jumped from 1 to 2 and stayed there, the copy would read \(\bar\phi = 2 - 0.995^n\): 1.049 after 10 updates, 1.499 after 138, 1.918 after 500, 1.993 after 1,000. The targets glide instead of climbing DQN's staircase.</p>
+
+<p>How slow should the copy be? The SAC authors swept \(\tau_{\text{targ}}\) from 0.0001 to 0.1 and found the suitable range "relatively wide". Large values could be unstable, and small ones slowed learning down. TD3 and SAC both use 0.005. Section 5.4.5 adds one more measurement, once there is an actor to be affected by the speed.</p>
+
+<div class="box rig"><div class="box-title">On your rig</div>
+<p>Your learner keeps two continuous critic heads, each with its own target head, and every hidden layer in them is followed by LayerNorm (Chapter 7 says why). \(\tau_{\text{targ}} = 0.005\), applied after every critic step. Your sessions measured roughly two critic steps per collected transition (1.8 to 2.9), so a half-life of 138 critic steps is about 69 collected transitions: 10 to 14 seconds of collection at 5 to 7 steps per second. One catch: the target critic is built around the <em>same</em> encoder object as the live critic. The heads lag; the encoder does not. Only half of the network is a real target network.</p></div>
+
+<h2>5.4 The max you cannot take</h2>
+
+<h3>5.4.1 What we want: the best action's value, and the best action</h3>
+
+<p>So far the critic has evaluated a fixed policy \(\pi\). We want more than evaluation: we want the policy to improve. Section 5.2.4 already showed the lever. The value of a state depends on what you do next, and if what you do next is the <em>best</em> action according to the critic, the backups learn the value of acting greedily. That is <strong>Q-learning</strong>. Its target replaces "the action \(\pi\) would take at \(s'\)" with "the action that maximizes \(Q\) at \(s'\)", and its policy is simply "do the argmax".</p>
+
+<p>For discrete actions this is free. DQN's network takes the state and outputs one number per action, 4 to 18 of them for an Atari game. The target is</p>
+
+<p>\[ y \;=\; r + \gamma\,(1-d)\,\max_{a'} Q_{\bar\phi}(s', a'), \]</p>
+
+<p>and the max is a scan over one output vector: one forward pass, a handful of comparisons. Acting is the same scan with an argmax.</p>
+
+<p>Watch the argmax improve a policy on the toy. Start from the critic of your teleoperation in Section 5.2.4. At \(s_B\) it says \(Q^{\pi_\beta}(s_B, \text{grasp}) = 0.8 + 0.18 \times 0.792 = 0.943\) and \(Q^{\pi_\beta}(s_B, \text{back off}) = 0.81 \times 0.792 = 0.642\). The argmax picks the grasp. So the greedy policy stops dithering and grasps every time, and the value of \(s_B\) rises from your 0.792 to the 0.976 that Section 5.2.2 computed for always grasping. The policy improved just by reading a critic.</p>
+
+<h3>5.4.2 Exactly how it fails for continuous actions</h3>
+
+<p>Your arm does not choose among 18 buttons. Its action is a vector of real numbers, and \(\max_{a'} Q(s', a')\) over a continuum is an optimization problem in its own right, to be solved for every transition in every minibatch, and again at every control step. The DDPG paper names the obstacle: finding the maximizing action "in the continuous valued case requires an iterative optimization process at every step."</p>
+
+<p>The obvious workaround is to discretize: chop each action dimension into a few values and enumerate. DDPG priced it out on a seven-joint arm with the coarsest grid that still means anything, three values per joint (a negative step, zero, a positive step): \(3^7 = 2187\) combinations. In general a grid with \(n\) values per dimension has \(n^{|\mathcal{A}|}\) cells, where \(|\mathcal{A}|\) is the number of action dimensions. On your rig the continuous action is three end-effector deltas, so the crudest grid has \(3^3 = 27\) cells and a usable resolution of 11 values per axis has \(11^3 = 1331\). LeHome's 12-joint bimanual action at three values per joint has \(3^{12} = 531{,}441\). And every one of those cells is a forward pass of the critic, per state, per minibatch.</p>
+
+<h3>5.4.3 Sample and pick: it works, and it costs</h3>
+
+<p>A smarter workaround is to search instead of enumerate. QT-Opt (Kalashnikov et al., 2018) did exactly that. It learned vision-based grasping from about 580,000 real grasp attempts on seven KUKA arms. Its search is the <strong>cross-entropy method</strong> (CEM): sample a batch of candidate actions from a Gaussian, score each with the critic, fit a new Gaussian to the best few, and sample again. Their settings were 64 samples per round, keep the best 6, two rounds. That is \(64 \times 2 = 128\) critic evaluations for one maximization. The paper is explicit about where maximizations happen: CEM "is used both to compute targets at training time, and to choose actions in the real world." To keep up, the system ran 1,000 separate "Bellman updater" jobs just to label targets.</p>
+
+<p>It worked, on a hard real-robot problem: 96% grasp success on unseen objects after joint fine-tuning with 28,000 additional on-policy grasps (87% from the off-policy data alone). The QT-Opt authors also explain why they avoided the alternatives. Amortizing the max with a second network, the fix of the next subsection, they call "notoriously unstable". Making \(Q\) convex in the action, so that the max is easy, fits grasping poorly, because grasping's Q-function is far from convex: "high for actions that reach toward objects, but low for the gaps between objects." Two cautions travel with CEM. The paper calls it "moderately robust to local optima for low-dimensional problems", and its cost is paid per decision, forever. Neither scales gracefully to a 12-dimensional arm, let alone to a 30-step chunk of one.</p>
+
+<h3>5.4.4 The fix: learn the argmax</h3>
+
+<p>Every one of those maximizations asks the same question, "which action does the critic like best in this state?", and asks it again for states very like ones it has already answered. So stop solving it from scratch. Train a second network to <em>output</em> the answer: an <strong>actor</strong> \(\mu_\theta(s)\) that maps a state straight to the action the critic rates highest. The target then uses the actor's choice, \(a' = \mu_\theta(s')\). Acting becomes one forward pass. The expensive search moves into training, where it happens gradually and is spread across all states at once. Papers call this an <strong>amortized</strong> maximization.</p>
+
+<p>The letter is deliberate. \(\mu_\theta(s)\) is a <strong>deterministic</strong> actor: one action per state, no randomness. It is exactly the mean of a Gaussian policy with the standard deviation shrunk to zero: the <code>mu</code> that Section 2.6's code computes, and the \(\mu_\theta(o)\) of Chapter 8. The DPG paper proves that this limit is honest: as \(\sigma \to 0\), the stochastic policy gradient tends to the deterministic one of the next subsection. You do not have to take that on trust. Section 5.5.4 lets you watch it on a toy, where the stochastic gradient turns out to be an average of the critic's slopes at the sampled actions; shrink \(\sigma\), and every sample's slope becomes the slope at the mean.</p>
+
+<p>An analogy from your day job: memoization. Instead of rerunning an expensive optimizer on every request, you cache its answers and serve them in constant time. <em>Where the analogy breaks down:</em> a cache returns exactly what was computed, and only for inputs it has seen. The actor departs from that in three ways. First, it generalizes to states it has never been asked about. Second, it lags behind a critic that keeps changing, so its answer can be stale. Third, it is trained by local hill-climbing, so it can settle on a lesser peak of a bumpy critic, like the grasping critic QT-Opt describes.</p>
+
+<h3>5.4.5 Climbing the critic: the deterministic policy gradient</h3>
+
+<p>How do you train a network to output the argmax? You cannot regress it onto the right answers, because nobody has them. But you can ask the critic, at the actor's current output, which direction is uphill, and nudge the actor that way. The DPG paper (Silver et al., 2014) phrases it as: "move the policy in the direction of the gradient of \(Q\)." (A naming trap in that paper: its "SAC" means stochastic actor-critic, not Chapter 6's soft actor-critic.)</p>
+
+<p>Two objectives are in play, and it pays to keep them apart from the start. The one you care about is Chapter 1's \(J(\theta)\): the expected return of running the actor. The one you can compute is the critic's average opinion of the actor's own actions, over the states in the buffer:</p>
+
+<p>\[ J_{\mathcal{D}}(\theta) \;=\; \mathbb{E}_{s \sim \mathcal{D}}\big[\, Q_\phi(s, \mu_\theta(s)) \,\big]. \]</p>
+
+<p>The critic's weights \(\phi\) are held fixed while the actor moves, so \(\theta\) enters \(J_{\mathcal{D}}\) only through the action, and the chain rule gives its gradient exactly. How well that gradient stands in for the gradient of \(J(\theta)\) is a separate question, and it gets its own answer after the toy.</p>
+
+<p>Do it first on a toy with one state and one action dimension. The critic, already trained, says \(Q(a) = 1 - (a - 0.6)^2\) at this state: a hill with its top at \(a = 0.6\). The actor has a single parameter and a tanh output, as DDPG's and TD3's actors do, so its action stays inside \([-1, 1]\): \(\mu_\theta = \tanh(\theta)\). The chain rule splits the gradient of \(Q(\mu_\theta)\) into two factors:</p>
+
+<p>\[ \frac{dQ}{d\theta} \;=\; \underbrace{\frac{dQ}{da}\Big|_{a=\mu_\theta}}_{\text{the critic's slope}} \;\times\; \underbrace{\frac{d\mu_\theta}{d\theta}}_{\text{the actor's sensitivity}} \;=\; \big(-2\,(a - 0.6)\big) \times \big(1 - \tanh^2\theta\big). \]</p>
+
+<p>Start at \(\theta = 0\) and step with size 0.25, \(\theta \leftarrow \theta + 0.25 \times dQ/d\theta\). The second row in full: at \(\theta = 0.3\) the action is \(\tanh(0.3) = 0.2913\). The critic's slope there is \(-2\,(0.2913 - 0.6) = 0.6174\), positive, so uphill is to the right. The actor's sensitivity is \(1 - 0.2913^2 = 0.9151\). The product is \(0.6174 \times 0.9151 = 0.5650\), and the step takes \(\theta\) to \(0.3 + 0.25 \times 0.5650 = 0.4412\).</p>
+
+<pre class="code">step  theta    a = tanh(theta)  Q(a)     dQ/da    dmu/dtheta   product
+ 0    0.0000   0.0000           0.6400   1.2000   1.0000       1.2000
+ 1    0.3000   0.2913           0.9047   0.6174   0.9151       0.5650
+ 2    0.4412   0.4147           0.9657   0.3706   0.8280       0.3069
+ 3    0.5180   0.4761           0.9847   0.2477   0.7733       0.1916
+ 4    0.5659   0.5123           0.9923   0.1754   0.7375       0.1293
+ ...
+limit 0.6931   0.6000           1.0000   0        0.6400       0</pre>
+
+<p>The action climbs to the critic's peak, \(a = 0.6\), at \(\theta = \tanh^{-1}(0.6) = 0.693\). Notice two things the table does not say out loud. The actor never saw a reward; it saw only the critic's slope. And it climbs the <em>critic</em>, not the truth. Had the critic wrongly put its peak at 0.9, the actor would have walked to \(\tanh^{-1}(0.9) = 1.47\) with the same confidence. Hold that thought for Section 5.6.</p>
+
+<p>With many states, a network actor and a critic network, the same chain rule gives the <strong>deterministic policy gradient</strong>:</p>
+
+<div class="key-eq">
+\[ \nabla_\theta J(\theta) \;\approx\; \nabla_\theta J_{\mathcal{D}}(\theta) \;=\; \mathbb{E}_{s \sim \mathcal{D}}\Big[\, \nabla_\theta\, \mu_\theta(s)\;\; \nabla_a Q_\phi(s,a)\big|_{a=\mu_\theta(s)} \Big] \]
+</div>
+
+<div class="box plain"><div class="box-title">In plain words</div>
+<p>Ask the critic which way is uphill at the actor's own action, and move the actor's output that way. \(\theta\) are the actor's parameters, \(\mu_\theta(s)\) its action. \(J(\theta)\) is the expected return, what you want; \(J_{\mathcal{D}}(\theta)\) is the critic's average opinion of the actor's actions, what you can compute. \(Q_\phi\) is the critic, with \(\phi\) held fixed. \(s \sim \mathcal{D}\): states from the replay buffer. \(\nabla_a Q_\phi\) at \(a=\mu_\theta(s)\) is the critic's slope at the actor's output (\(dQ/da\) in the toy). \(\nabla_\theta \mu_\theta(s)\) is how that output moves with the weights (\(d\mu/d\theta\); for a real network, a matrix with one column per action dimension). The "=" is the chain rule; the "\(\approx\)" is explained below.</p></div>
+
+<p>Autodiff does all of this for you. In code the actor's loss is just <code>-Q(s, actor(s)).mean()</code>: backpropagation runs from the critic's output, through its action input, into the actor's weights. The critic's own weights are left out of that optimizer step; the actor only reads the critic.</p>
+
+<p>Three properties make this the right tool here. First, it is off-policy all the way through. The states come from the buffer, the actions from the current actor, and no logged action appears in the actor's update at all. The DPG paper: "Because the deterministic policy gradient removes the integral over actions, we can avoid importance sampling in the actor; and by using Q-learning, we can avoid importance sampling in the critic." Second, it is cheap in high dimensions. The stochastic policy gradient of Chapter 2 "integrates over both state and action spaces, whereas in the deterministic case it only integrates over the state space," so the deterministic version can need fewer samples, "especially if the action space has many dimensions." Third, it is exact about what it computes and approximate about what you want, and it is worth seeing exactly where the approximation lives. The "=" in the key equation is exact: \(J_{\mathcal{D}}\) is the critic's opinion, and you differentiated it. The "\(\approx\)" is the gap between \(J_{\mathcal{D}}\) and the return \(J(\theta)\), and it has three parts:</p>
+
+<ul>
+<li><strong>The critic is an estimate.</strong> \(Q_\phi\) stands in for the true \(Q^{\mu_\theta}\), the value of taking an action and then following the actor. Every error in the critic becomes an error in the direction the actor climbs, and Section 5.6 is about the worst of them.</li>
+<li><strong>The states come from the buffer.</strong> The DPG theorem averages over the states the actor itself visits. The buffer holds states that older policies, and you, visited. Off-policy DPG simply swaps one distribution for the other.</li>
+<li><strong>The true \(Q\) moves with the actor.</strong> \(Q^{\mu_\theta}(s,a)\) describes taking \(a\) and then <em>following the actor</em>, so it changes whenever \(\theta\) does. The exact gradient of the buffer-weighted objective has a term for that change, and Silver et al. drop it: "we have dropped a term that depends on \(\nabla_\theta Q^{\mu_\theta}(s,a)\)."</li>
+</ul>
+
+<p>So the deterministic policy gradient is an approximation that works, not the exact gradient of the return. The toy above could not show you the gap, because there the critic was simply declared correct and there was one state.</p>
+
+<p>DDPG put the pieces together with deep networks: a replay buffer, a critic trained toward targets from slow copies, and an actor trained by this gradient. Being deterministic, the actor never explores on its own, so DDPG added noise to its actions when collecting data. It used Ornstein&ndash;Uhlenbeck noise, which is correlated from one step to the next, and treated exploration "independently from the learning algorithm". It solved "more than 20 simulated physics tasks". Keep the bolted-on noise in mind; Section 5.7 comes back to it.</p>
+
+<p>DDPG's slow copies cover both networks. Besides the critic's copy \(Q_{\bar\phi}\), it keeps a slow copy of the actor, \(\mu_{\bar\theta}\), updated by the same Polyak rule with \(\tau_{\text{targ}} = 0.001\), and the target action is that copy's choice, \(a' = \mu_{\bar\theta}(s')\). The paper reported that "having both a target \(\mu'\) and \(Q'\) was required to have stable targets." There \(\mu'\) and \(Q'\) are DDPG's names for \(\mu_{\bar\theta}\) and \(Q_{\bar\phi}\): in the paper the prime means "target copy", not "next".</p>
+
+<p>Now that an actor climbs the critic, the speed of the copies matters more than it did in Section 5.3. TD3 (Fujimoto, van Hoof and Meger, 2018) tracked one state's value estimate with \(\tau_{\text{targ}}\) of 1, 0.1 and 0.01. With a <em>fixed</em> policy, all three converged, the fastest more noisily. But "when the policy is trained with the current value estimate, the use of fast-updating target networks results in highly divergent behavior." The climber needs ground that moves slowly.</p>
+
+<div class="box jargon"><div class="box-title">Words you will hear</div>
+<p><strong>Replay buffer</strong> (DQN: replay memory). The store of transitions, sampled uniformly into minibatches. <strong>Bootstrapping.</strong> Training an estimate toward a target built from the same kind of estimate. <strong>Deadly triad.</strong> Function approximation, bootstrapping and off-policy data together; drop any one and the danger can be avoided (5.3.4). <strong>Target network; hard vs. soft (Polyak) update.</strong> A slow copy that computes targets, refreshed by copying every \(C\) updates (DQN) or by a moving average. <strong>On-policy / off-policy.</strong> Learning from the current policy's own data / from data distributed otherwise. <strong>SARSA / Q-learning.</strong> Targets from the logged next action / from the best next action. <strong>Q-network vs. critic.</strong> Any network outputting \(Q(s,a)\) / the same network in its job beside an actor. <strong>DQN, DDPG, TD3.</strong> Deep Q-Network; Deep Deterministic Policy Gradient; Twin Delayed DDPG. <strong>CEM.</strong> The cross-entropy method (5.4.3), unrelated to the cross-entropy loss.</p></div>
+
+<h2>5.5 Two ways to get a gradient through randomness</h2>
+
+<h3>5.5.1 What we want: a stochastic actor</h3>
+
+<p>DDPG's actor is deterministic, so it explores only through noise added from outside, at a scale somebody picked by hand. Chapter 6 will want the randomness inside the policy: an actor that outputs a whole distribution per state, wide where it is unsure and narrow where it is not, with the width learned like everything else. So we need the gradient of the critic's average opinion of a <em>random</em> action,</p>
+
+<p>\[ \nabla_\theta\; \mathbb{E}_{a \sim \pi_\theta(\cdot \mid s)}\big[\, Q_\phi(s, a) \,\big], \]</p>
+
+<p>where \(\theta\) now sets the shape of the distribution the action is drawn from. The obvious tool is the one you already own: the score-function estimator of Chapter 2. It is unbiased, and it works. This section shows, on one small problem with every number computed, why it is the wrong tool here, what replaces it, and when the replacement is itself the wrong tool.</p>
+
+<h3>5.5.2 The toy: one Gaussian, one critic</h3>
+
+<p>One state and one action dimension. The policy is a Gaussian with mean \(\mu\) and standard deviation \(\sigma\); hold \(\sigma = 1\) for now and set \(\mu = 1\). The critic, already trained, says</p>
+
+<p>\[ Q(a) \;=\; -(a - 3)^2 , \]</p>
+
+<p>a hill with its top at \(a = 3\). This is one of the settings Mohamed, Rosca, Figurnov and Mnih (2020) use to compare gradient estimators. Their figures plot how these estimators' variances behave across this family of critics; the specific numbers below are computed here, not taken from the paper.</p>
+
+<p>First compute the true answer. Write the action as \(a = \mu + z\) with \(z\) standard normal, so \(\mathbb{E}[z] = 0\) and \(\mathbb{E}[z^2] = 1\). Expand the square and average term by term:</p>
+
+<p>\[ \mathbb{E}\big[Q(a)\big] = -\,\mathbb{E}\big[(\mu - 3 + z)^2\big] = -\big[(\mu-3)^2 + 2(\mu-3)\,\mathbb{E}[z] + \mathbb{E}[z^2]\big] = -\big[(\mu-3)^2 + 1\big]. \]</p>
+
+<p>Differentiate with respect to \(\mu\): \(-2(\mu - 3)\), which at \(\mu = 1\) is \(+4\). Moving the mean toward the hilltop raises the average value at a rate of 4 per unit. Both estimators below try to recover that 4 from samples. Give them the same four noise draws, chosen symmetric so the arithmetic stays clean:</p>
+
+<pre class="code">z        = -1.5     -0.5      0.5      1.5
+a = 1+z  = -0.5      0.5      1.5      2.5
+Q(a)     = -12.25   -6.25    -2.25    -0.25</pre>
+
+<h3>5.5.3 The score function, by hand</h3>
+
+<p>Chapter 2's identity turns the gradient of an average into an average of something you can compute per sample: \(\nabla_\mu \mathbb{E}[Q(a)] = \mathbb{E}\big[Q(a)\, \nabla_\mu \log \pi(a)\big]\). For a Gaussian with \(\sigma = 1\) the log-density and its gradient are</p>
+
+<p>\[ \log \pi(a) = -\tfrac12 (a - \mu)^2 - \tfrac12 \log 2\pi, \qquad \nabla_\mu \log \pi(a) = a - \mu = z . \]</p>
+
+<p>So each sample's estimate is its value times its noise:</p>
+
+<pre class="code">Q(a) x z       = (-12.25)(-1.5)  (-6.25)(-0.5)  (-2.25)(0.5)  (-0.25)(1.5)
+               =  18.375           3.125         -1.125        -0.375
+average        = (18.375 + 3.125 - 1.125 - 0.375) / 4 = 20.0 / 4 = 5.0</pre>
+
+<p>Right on average in the long run, but look at the pieces. One sample says 18.4, two say the gradient is slightly negative, and this batch's average is 5.0. The estimator never measures a slope. It learns that the right side of the Gaussian is better by comparing values across samples, so each sample alone is nearly useless. A baseline helps, exactly as in Section 2.4.3. Subtract the policy's average value, \(b = \mathbb{E}[Q] = -[(1-3)^2 + 1] = -5\):</p>
+
+<pre class="code">(Q(a) - b) x z = (-7.25)(-1.5)   (-1.25)(-0.5)  (2.75)(0.5)   (4.75)(1.5)
+               =  10.875           0.625          1.375         7.125
+average        = 20.0 / 4 = 5.0</pre>
+
+<p>Same average (the noise draws sum to zero, so the baseline cancels exactly here), tighter spread: 0.6 to 10.9 instead of \(-1.1\) to 18.4.</p>
+
+<h3>5.5.4 The pathwise gradient, by hand</h3>
+
+<p>Now the other way. The randomness in \(a\) comes entirely from \(z\), and \(z\) does not depend on \(\mu\). So write the average over actions as an average over noise, \(\mathbb{E}_a[Q(a)] = \mathbb{E}_z[Q(\mu + z)]\). The distribution being averaged over no longer depends on the parameter, so the gradient can move inside the average and the chain rule does the rest:</p>
+
+<p>\[ \nabla_\mu\, \mathbb{E}_z\big[Q(\mu + z)\big] \;=\; \mathbb{E}_z\Big[\, \frac{dQ}{da}\Big|_{a=\mu+z} \times \frac{\partial (\mu + z)}{\partial \mu} \,\Big] \;=\; \mathbb{E}_z\Big[\, \frac{dQ}{da} \,\Big], \qquad \frac{dQ}{da} = -2\,(a - 3). \]</p>
+
+<p>Each sample reads the critic's slope at its own action:</p>
+
+<pre class="code">dQ/da = -2(a - 3)  = -2(-3.5)   -2(-2.5)   -2(-1.5)   -2(-0.5)
+                   =  7          5          3          1
+average            = (7 + 5 + 3 + 1) / 4 = 16 / 4 = 4.0</pre>
+
+<p>Every sample points the right way, the spread is 1 to 7, and the average is the true 4. (Exactly 4 is luck of the symmetric draws; on random draws it scatters around 4, just much less than the score function does.) This is the <strong>pathwise</strong> estimator, and writing the sample as a differentiable function of the parameters and some independent noise is the <strong>reparameterization trick</strong> (Kingma and Welling, 2013).</p>
+
+<p>Here is the promise of Section 5.4.4 kept. With a general \(\sigma\) the sample is \(a = \mu + \sigma z\), and the same two steps give the average of the slopes at \(\mu + \sigma z\). Shrink \(\sigma\) toward zero and every sample lands on \(\mu\), so every slope becomes \(dQ/da\) at \(\mu\). That is the deterministic chain rule of Section 5.4.5, with an actor whose output is its own parameter. Figure 5.3 puts the two estimators side by side.</p>
+
+<figure>
+<svg viewBox="0 0 700 310" width="700" xmlns="http://www.w3.org/2000/svg">
+  <!-- left panel: critic, policy, tangents -->
+  <text x="195" y="18" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="bold">critic Q(a) = &#8722;(a &#8722; 3)&#178;, four samples</text>
+  <polyline points="40.0,232.0 48.8,220.2 57.5,208.8 66.2,197.7 75.0,187.0 83.8,176.7 92.5,166.8 101.2,157.2 110.0,148.0 118.8,139.2 127.5,130.8 136.2,122.7 145.0,115.0 153.8,107.7 162.5,100.8 171.2,94.2 180.0,88.0 188.8,82.2 197.5,76.8 206.2,71.7 215.0,67.0 223.8,62.7 232.5,58.8 241.2,55.2 250.0,52.0 258.8,49.2 267.5,46.8 276.2,44.7 285.0,43.0 293.8,41.7 302.5,40.8 311.2,40.2 320.0,40.0 328.8,40.2 337.5,40.8 346.2,41.7 355.0,43.0" fill="none" stroke="#4a8a5c" stroke-width="2"/>
+  <text x="300" y="30" font-family="Noto Sans" font-size="10" fill="#4a8a5c" text-anchor="end">top at a = 3</text>
+  <polyline points="40.0,286.6 48.8,285.1 57.5,283.4 66.2,281.3 75.0,279.0 83.8,276.5 92.5,273.7 101.2,270.8 110.0,267.8 118.8,264.8 127.5,261.9 136.2,259.2 145.0,256.8 153.8,254.8 162.5,253.3 171.2,252.4 180.0,252.1 188.8,252.4 197.5,253.3 206.2,254.8 215.0,256.8 223.8,259.2 232.5,261.9 241.2,264.8 250.0,267.8 258.8,270.8 267.5,273.7 276.2,276.5 285.0,279.0 293.8,281.3 302.5,283.4 311.2,285.1 320.0,286.6 328.8,287.8 337.5,288.8 346.2,289.6 355.0,290.2" fill="#eaf1f8" stroke="#4878a8" stroke-width="1.5"/>
+  <line x1="40" y1="292" x2="355" y2="292" stroke="#666" stroke-width="1"/>
+  <text x="355" y="246" font-family="Noto Sans" font-size="10" fill="#4878a8" text-anchor="end">policy: mean 1, std 1</text>
+  <line x1="75" y1="187" x2="75" y2="292" stroke="#666" stroke-width="0.8" stroke-dasharray="3 3"/>
+  <line x1="145" y1="115" x2="145" y2="292" stroke="#666" stroke-width="0.8" stroke-dasharray="3 3"/>
+  <line x1="215" y1="67" x2="215" y2="292" stroke="#666" stroke-width="0.8" stroke-dasharray="3 3"/>
+  <line x1="285" y1="43" x2="285" y2="292" stroke="#666" stroke-width="0.8" stroke-dasharray="3 3"/>
+  <line x1="75" y1="187" x2="110" y2="187" stroke="#666" stroke-width="1" stroke-dasharray="3 2"/>
+  <line x1="110" y1="187" x2="110" y2="145" stroke="#4878a8" stroke-width="4"/>
+  <line x1="145" y1="115" x2="180" y2="115" stroke="#666" stroke-width="1" stroke-dasharray="3 2"/>
+  <line x1="180" y1="115" x2="180" y2="85" stroke="#4878a8" stroke-width="4"/>
+  <line x1="215" y1="67" x2="250" y2="67" stroke="#666" stroke-width="1" stroke-dasharray="3 2"/>
+  <line x1="250" y1="67" x2="250" y2="49" stroke="#4878a8" stroke-width="4"/>
+  <line x1="285" y1="43" x2="320" y2="43" stroke="#666" stroke-width="1" stroke-dasharray="3 2"/>
+  <line x1="320" y1="43" x2="320" y2="37" stroke="#4878a8" stroke-width="4"/>
+  <circle cx="75" cy="187" r="4" fill="#b0703a"/>
+  <circle cx="145" cy="115" r="4" fill="#b0703a"/>
+  <circle cx="215" cy="67" r="4" fill="#b0703a"/>
+  <circle cx="285" cy="43" r="4" fill="#b0703a"/>
+  <text x="116" y="170" font-family="Noto Sans" font-size="11" fill="#4878a8">7</text>
+  <text x="186" y="102" font-family="Noto Sans" font-size="11" fill="#4878a8">5</text>
+  <text x="256" y="65" font-family="Noto Sans" font-size="11" fill="#4878a8">3</text>
+  <text x="329" y="34" font-family="Noto Sans" font-size="11" fill="#4878a8">1</text>
+  <text x="40" y="40" font-family="Noto Sans" font-size="10" fill="#4878a8">blue rises: each sample&#8217;s slope, 7, 5, 3, 1</text>
+  <text x="75" y="306" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">a = &#8722;0.5</text>
+  <text x="145" y="306" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">0.5</text>
+  <text x="215" y="306" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">1.5</text>
+  <text x="285" y="306" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">2.5</text>
+  <!-- right panel: per-sample estimates -->
+  <text x="545" y="18" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="bold">per-sample estimates of the gradient (true: 4)</text>
+  <rect x="420" y="30" width="10" height="10" fill="#b0703a"/>
+  <text x="435" y="39" font-family="Noto Sans" font-size="10" fill="#333">score function: Q(a) &#215; z</text>
+  <rect x="580" y="30" width="10" height="10" fill="#4878a8"/>
+  <text x="595" y="39" font-family="Noto Sans" font-size="10" fill="#333">pathwise: slope dQ/da</text>
+  <line x1="400" y1="220" x2="690" y2="220" stroke="#666" stroke-width="1"/>
+  <line x1="400" y1="188" x2="690" y2="188" stroke="#666" stroke-width="1" stroke-dasharray="5 3"/>
+  <text x="690" y="182" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">true gradient 4</text>
+  <!-- group 1: a = -0.5 -->
+  <rect x="416" y="73" width="18" height="147" fill="#b0703a"/>
+  <text x="425" y="68" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="middle">18.4</text>
+  <rect x="436" y="164" width="18" height="56" fill="#4878a8"/>
+  <text x="445" y="159" font-family="Noto Sans" font-size="10" fill="#4878a8" text-anchor="middle">7</text>
+  <!-- group 2: a = 0.5 -->
+  <rect x="486" y="195" width="18" height="25" fill="#b0703a"/>
+  <text x="483" y="214" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="end">3.1</text>
+  <rect x="506" y="180" width="18" height="40" fill="#4878a8"/>
+  <text x="515" y="175" font-family="Noto Sans" font-size="10" fill="#4878a8" text-anchor="middle">5</text>
+  <!-- group 3: a = 1.5 -->
+  <rect x="556" y="220" width="18" height="9" fill="#b0703a"/>
+  <text x="565" y="241" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="middle">&#8722;1.1</text>
+  <rect x="576" y="196" width="18" height="24" fill="#4878a8"/>
+  <text x="598" y="214" font-family="Noto Sans" font-size="10" fill="#4878a8">3</text>
+  <!-- group 4: a = 2.5 -->
+  <rect x="626" y="220" width="18" height="3" fill="#b0703a"/>
+  <text x="635" y="235" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="middle">&#8722;0.4</text>
+  <rect x="646" y="212" width="18" height="8" fill="#4878a8"/>
+  <text x="655" y="207" font-family="Noto Sans" font-size="10" fill="#4878a8" text-anchor="middle">1</text>
+  <text x="435" y="258" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">a = &#8722;0.5</text>
+  <text x="505" y="258" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">0.5</text>
+  <text x="575" y="258" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">1.5</text>
+  <text x="645" y="258" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">2.5</text>
+  <text x="545" y="282" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">averages over the four: score function 5.0, pathwise 4.0</text>
+  <text x="545" y="299" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">single-sample variance (exact, 5.5.5): 87 vs 4</text>
+</svg>
+<figcaption>Figure 5.3 &mdash; One Gaussian policy, one critic, the same four noise draws, two estimators. On the left, the pathwise estimator reads the critic's slope where each sample landed (the blue rises, drawn over a run of half a unit); on the right, notice how the score function's per-sample estimates (orange) swing from 18.4 to negative while the pathwise ones (blue) all point the right way. Both are unbiased; the difference is how many samples each needs before its average can be trusted.</figcaption>
+</figure>
+
+<h3>5.5.5 How much better, and when it is not</h3>
+
+<p>Four samples show the shape of the difference. The exact variances measure it, and on this toy they take a few lines. Since \(a - 3 = z - 2\), one sample's score-function estimate is \(Q(a)\,z = -(z-2)^2 z = -z^3 + 4z^2 - 4z\). Its mean is 4, because \(\mathbb{E}[z] = \mathbb{E}[z^3] = 0\) and \(\mathbb{E}[z^2] = 1\). For its second moment, square it and average, using \(\mathbb{E}[z^4] = 3\), \(\mathbb{E}[z^6] = 15\), and zero for every odd power:</p>
+
+<p>\[ \begin{aligned}
+\mathbb{E}\big[(-z^3 + 4z^2 - 4z)^2\big] &= \mathbb{E}[z^6] + 24\,\mathbb{E}[z^4] + 16\,\mathbb{E}[z^2] = 15 + 72 + 16 = 103, \\
+\text{variance} &= 103 - 4^2 = 87; \\
+\mathbb{E}\big[(-z^3 + 4z^2 + z)^2\big] &= \mathbb{E}[z^6] + 14\,\mathbb{E}[z^4] + \mathbb{E}[z^2] = 15 + 42 + 1 = 58, \\
+\text{variance} &= 58 - 4^2 = 42 .
+\end{aligned} \]</p>
+
+<p>The second line is the estimate with the \(b = -5\) baseline, \((Q(a) + 5)\,z = -z^3 + 4z^2 + z\). The pathwise estimate is \(dQ/da = 4 - 2z\), whose variance is \(2^2 \times 1 = 4\). So a single sample's variance is 87 for the score function, 42 with the baseline, and 4 for the pathwise estimator. These are computed here, not results from a paper. Now use the \(1/\sqrt{N}\) rule of Section 2.4. Variance is noise squared, so a variance ratio is already the \(k^2\) of that rule: matching the pathwise estimator's precision would take the score function \(87/4 \approx 22\) times as many samples, or \(42/4 = 10.5\) times with the baseline.</p>
+
+<p>Why the gap? The pathwise estimator uses "only the specific path through which any individual parameter influences the cost," in Mohamed et al.'s words: it asks the critic directly how \(Q\) changes when the action moves. The score function only ever sees values, and has to infer the slope from how the values differ across samples. The gap also widens with dimensions, and here is the intuition. The score-function estimate for one coordinate of the mean is the whole value \(Q\) times that coordinate's noise. If \(Q\) is a sum of \(|\mathcal{A}|\) per-dimension terms, every one of those terms rides along in every coordinate's estimate, including the \(|\mathcal{A}| - 1\) terms that coordinate cannot affect. Mohamed et al. show that the variance then grows on the order of \(|\mathcal{A}|^2\). The pathwise estimate for a coordinate reads only the slope along that coordinate. For Gaussian noise its variance can be bounded independently of dimension, by the square of the critic's steepest slope.</p>
+
+<p>That last clause is also the catch. The pathwise estimator is exactly as good as the critic is smooth. Swap the toy's critic for a wiggly one, \(Q(a) = \cos(5a)\), and the variances, computed the same way, are 12.5 for the pathwise estimator against 0.50 for the score function. The slope of \(\cos(5a)\) is \(-5\sin(5a)\), which swings between \(-5\) and \(+5\) within a fraction of a unit, so every sample reads a large, essentially random slope. The score function only ever sees values between \(-1\) and \(1\). Mohamed et al. are explicit that the pathwise estimator "will not always have lower variance". The safe statement is: for a smooth critic, typically much lower variance. The SAC paper states plainly that the pathwise gradient gives "a lower variance estimator"; that holds for smooth critics, and it is not a theorem. Keep the cosine in mind. A critic that grows narrow, spurious peaks is the regime where the pathwise gradient degrades, and Section 5.6.7 meets such peaks; connecting the two is this book's reading, not a sentence from either paper.</p>
+
+<p>What each estimator needs is the cleanest way to choose between them:</p>
+
+<table class="tbl">
+<thead><tr><th></th><th>score function (Chapter 2)</th><th>pathwise (this section)</th></tr></thead>
+<tbody>
+<tr><td>needs from the policy</td><td>\(\log \pi_\theta(a \mid s)\) and its gradient</td><td>a sampler written as \(\mu_\theta(s) + \sigma_\theta(s)\, z\), differentiable in \(\theta\)</td></tr>
+<tr><td>needs from the thing being averaged</td><td>only its values; it can be a black box</td><td>its gradient with respect to the action</td></tr>
+<tr><td>natural partner</td><td>rewards from the real world</td><td>a learned critic</td></tr>
+<tr><td>variance</td><td>high; grows with action dimensions</td><td>low when the critic is smooth; poor when it is spiky</td></tr>
+</tbody>
+</table>
+
+<p>Now Chapter 2's choice makes sense. The return there came from the world, and you cannot differentiate the world with respect to an action. Here the thing being averaged is your own critic network, and backpropagation through it is one line. Notice also what the pathwise column does not ask for: no log-density at all. Section 2.6's hidden requirement does not apply. A different one does, a sampler you can differentiate through, and Section 8.7 returns to what is left of it for generative policies. Chapter 6 will bring the log-density back, for a different reason: SAC's entropy term needs \(\log \pi\) at the sampled action. That is why Chapter 4 said your rig depends on exact log-probabilities. The part you built here, climbing the critic, does not.</p>
+
+<h3>5.5.6 The reparameterized Gaussian actor</h3>
+
+<p>Scale the toy up to a real actor. The network takes the state and outputs two vectors, a mean \(\mu_\theta(s)\) and a standard deviation \(\sigma_\theta(s)\), one entry each per action dimension. Because the standard deviation is a function of the state, it <em>can</em> be wide where the actor is unsure, if something in the objective rewards that (Chapter 6). To act, draw a vector \(z \sim \mathcal{N}(0, I)\) and set</p>
+
+<p>\[ \tilde a \;=\; \mu_\theta(s) + \sigma_\theta(s) \odot z, \qquad\text{one dimension at a time: } \tilde a_i = \mu_{\theta,i}(s) + \sigma_{\theta,i}(s)\, z_i , \]</p>
+
+<p>where \(\odot\) multiplies entry by entry and \(i\) runs over the \(|\mathcal{A}|\) action dimensions. The tilde marks a raw Gaussian draw: Chapter 6 squashes it through \(\tanh\) to fit the action box, \(a = \tanh(\tilde a)\). The SAC paper, Section L4.3 of the rover lab guide and its code <code>lab4_sac.py</code> all call this raw draw \(u\); this book cannot, because \(u\) is Chapter 10's flow time. And \(z\) is the same standard-normal noise that Chapter 10's flow matching starts from. The pathwise gradient of the critic's opinion is then</p>
+
+<div class="key-eq">
+\[ \nabla_\theta\, \mathbb{E}_{z \sim \mathcal{N}(0,I)}\big[\,Q_\phi(s, \tilde a)\,\big] \;=\; \mathbb{E}_{z}\Big[\, \sum_{i=1}^{|\mathcal{A}|} \frac{\partial Q_\phi(s, \tilde a)}{\partial \tilde a_i}\, \Big( \nabla_\theta\, \mu_{\theta,i}(s) \;+\; z_i\, \nabla_\theta\, \sigma_{\theta,i}(s) \Big) \Big] \]
+</div>
+
+<div class="box plain"><div class="box-title">In plain words</div>
+<p>Draw the noise first, build the action from it, and differentiate the critic's value through that construction. \(\theta\) are the actor's parameters; \(z\) is standard-normal noise that does not depend on them. \(\tilde a\) is the action built from the noise. \(\mu_{\theta,i}(s)\) and \(\sigma_{\theta,i}(s)\) are the actor's mean and standard deviation for dimension \(i\), which runs over the \(|\mathcal{A}|\) action dimensions. \(\partial Q_\phi / \partial \tilde a_i\) is the critic's slope along dimension \(i\) at the sampled action, with \(\phi\) held fixed. The bracket is how \(\tilde a_i\) moves with \(\theta\): one-for-one with the mean, \(z_i\)-for-one with the standard deviation. In code, draw \(z\), build \(\tilde a\) from it, and call <code>-Q(s, a_tilde).mean().backward()</code> (no squash yet; Chapter 6 adds it).</p></div>
+
+<p>The toy tells you something important about the second term. With \(\mu = 1\) and \(\sigma = 1\), the gradient with respect to \(\sigma\) is the slope times \(z\) for each sample:</p>
+
+<pre class="code">dQ/da x z  = (7)(-1.5)   (5)(-0.5)   (3)(0.5)   (1)(1.5)
+           = -10.5       -2.5        1.5        1.5
+average    = -10.0 / 4 = -2.5          (exact value: -2 sigma = -2)</pre>
+
+<p>Negative: the gradient says shrink \(\sigma\). (The exact value comes from \(\mathbb{E}\big[-2(\mu + \sigma z - 3)\, z\big] = -2\sigma\).) On a critic shaped like a hill, any spread around the best action only lowers the average value, so climbing \(Q\) pushes every standard deviation toward zero, and a stochastic actor trained this way turns itself into the deterministic actor of Section 5.4. If you want randomness to survive, something in the objective has to pay for it. Chapter 6 adds that something, an entropy term, and it rests on exactly the machinery above. Your rig's actor is already built this way: a state-dependent standard deviation from its own layer, and an action drawn with <code>rsample</code>, PyTorch's reparameterized sample.</p>
+
+<div class="box jargon"><div class="box-title">Words you will hear: gradient estimators</div>
+<p><strong>Score-function estimator</strong>, also the <strong>likelihood-ratio estimator</strong> or <strong>log-derivative trick</strong>; applied to returns it is REINFORCE (Chapter 2). <strong>Pathwise estimator</strong>, also the <strong>reparameterization trick</strong>: write the sample as a differentiable function of the parameters and independent noise. <strong>Location-scale family.</strong> Distributions you can sample as location plus scale times fixed noise; the Gaussian is one, and any such family can be reparameterized. <strong>Control variate.</strong> The statistics name for a baseline. <strong>Lipschitz constant.</strong> A bound on a function's steepest slope; the pathwise variance is bounded by its square. <strong>Amortized.</strong> Paid once during training instead of at every query, as the actor amortizes the argmax. Chapter 9's diffusion papers use "reparameterization" for something different: choosing what the network predicts.</p></div>
+
+<h2>5.6 The critic lies upward: overestimation</h2>
+
+<h3>5.6.1 What we want, and why it looks safe</h3>
+
+<p>We want a critic whose errors wash out. And Section 5.2.3 seemed to promise one: regression lands on the average of the targets, each target is an honest sample, so whatever noise the critic carries should be as often too high as too low. Estimates that are right on average, a policy that climbs them, done.</p>
+
+<p>That promise breaks the moment anything maximizes over the estimates. Here is the smallest case that shows it.</p>
+
+<h3>5.6.2 Exactly how it fails: the max of honest estimates is dishonest</h3>
+
+<p>Two actions, both truly worth 5.0. The critic's estimate of each is off by \(+1\) or \(-1\) with equal probability, independently. Each estimate is unbiased: on average it reads 5.0. Now take the max, as the Q-learning target does. Four equally likely cases:</p>
+
+<pre class="code">error on action 1   error on action 2   estimates    max
+       +1                  +1            6, 6         6
+       +1                  -1            6, 4         6
+       -1                  +1            4, 6         6
+       -1                  -1            4, 4         4
+                                         average max = (6 + 6 + 6 + 4) / 4 = 5.5</pre>
+
+<p>Each estimate alone averages 5.0, yet their max averages 5.5. The max picks whichever estimate got lucky, and some estimate is lucky three times out of four. Thrun and Schwartz (1993) put it in a sentence: the "max causes overestimation because it does not preserve the zero-mean property of the errors of its operands." Figure 5.4 shows the same thing as a picture.</p>
+
+<figure>
+<svg viewBox="0 0 700 220" width="700" xmlns="http://www.w3.org/2000/svg">
+  <line x1="40" y1="125" x2="440" y2="125" stroke="#666" stroke-width="1.2" stroke-dasharray="6 3"/>
+  <text x="40" y="143" font-family="Noto Sans" font-size="10" fill="#666">true value</text>
+  <line x1="80" y1="125" x2="80" y2="105" stroke="#666" stroke-width="1"/>
+  <line x1="145" y1="125" x2="145" y2="160" stroke="#666" stroke-width="1"/>
+  <line x1="210" y1="125" x2="210" y2="70" stroke="#666" stroke-width="1"/>
+  <line x1="275" y1="125" x2="275" y2="135" stroke="#666" stroke-width="1"/>
+  <line x1="340" y1="125" x2="340" y2="95" stroke="#666" stroke-width="1"/>
+  <line x1="405" y1="125" x2="405" y2="175" stroke="#666" stroke-width="1"/>
+  <circle cx="80" cy="105" r="6" fill="#b0703a"/>
+  <circle cx="145" cy="160" r="6" fill="#b0703a"/>
+  <circle cx="210" cy="70" r="6" fill="#b0703a"/>
+  <circle cx="275" cy="135" r="6" fill="#b0703a"/>
+  <circle cx="340" cy="95" r="6" fill="#b0703a"/>
+  <circle cx="405" cy="175" r="6" fill="#b0703a"/>
+  <circle cx="210" cy="70" r="12" fill="none" stroke="#b04a4a" stroke-width="2"/>
+  <text x="210" y="44" font-family="Noto Sans" font-size="11" fill="#b04a4a" text-anchor="middle">the max picks the luckiest error</text>
+  <text x="80" y="205" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">a1</text>
+  <text x="145" y="205" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">a2</text>
+  <text x="210" y="205" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">a3</text>
+  <text x="275" y="205" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">a4</text>
+  <text x="340" y="205" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">a5</text>
+  <text x="405" y="205" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">a6</text>
+  <rect x="465" y="60" width="225" height="110" rx="6" fill="#f8efe8" stroke="#b0703a" stroke-width="1.2"/>
+  <text x="477" y="84" font-family="Noto Sans" font-size="11" fill="#333">six equally good actions</text>
+  <text x="477" y="104" font-family="Noto Sans" font-size="11" fill="#333">each dot: true value + an error</text>
+  <text x="477" y="124" font-family="Noto Sans" font-size="11" fill="#333">the errors average about zero</text>
+  <text x="477" y="144" font-family="Noto Sans" font-size="11" fill="#333">the max keeps the largest one,</text>
+  <text x="477" y="162" font-family="Noto Sans" font-size="11" fill="#333">so the max is too high on average</text>
+</svg>
+<figcaption>Figure 5.4 &mdash; Overestimation as a picture. Every estimate's error is zero on average, but the max lands on whichever error happens to be largest, so the max is biased upward even though no single estimate is. The dots are illustrative; the coin-flip table above and the derivation below put numbers on the same effect.</figcaption>
+</figure>
+
+<p>The bias grows with the number of actions, and you can derive by how much. Let the \(m\) errors be independent and uniform on \([-\varepsilon, \varepsilon]\). Here \(\varepsilon\) is the errors' half-width, unrelated to PPO's clip \(\epsilon\) of Section 5.1.3. Work first with variables \(U_1, \dots, U_m\), independent and uniform on \([0, 1]\). Their max is at most \(x\) exactly when all \(m\) of them are, so \(P(\max \le x) = x^m\). Differentiating gives the density of the max, \(m\,x^{m-1}\), and its mean is</p>
+
+<p>\[ \mathbb{E}[\max] \;=\; \int_0^1 x \cdot m\,x^{m-1}\,dx \;=\; m \int_0^1 x^{m}\,dx \;=\; \frac{m}{m+1}. \]</p>
+
+<p>An error on \([-\varepsilon, \varepsilon]\) is \(\varepsilon(2U - 1)\), so the expected max error is \(\varepsilon\big(\tfrac{2m}{m+1} - 1\big) = \varepsilon\,\tfrac{m-1}{m+1}\). Check it at \(m = 2\): \(\varepsilon/3\), a third of the error's half-width, for errors that average zero. This is Thrun and Schwartz's result: with all \(m\) actions equally good, a target \(r + \gamma \max\) is overestimated on average by \(\gamma\,\varepsilon\,\tfrac{m-1}{m+1}\). That is the worst case; actions of clearly different value suffer less. Evaluated, for uniform errors and for Gaussian errors of standard deviation \(\sigma_{\text{err}}\) (computed numbers; the subscript keeps this spread of the critic's errors apart from the policy's \(\sigma\) of Section 5.5):</p>
+
+<table class="tbl">
+<thead><tr><th>number of equally good actions \(m\)</th><th>2</th><th>4</th><th>10</th><th>100</th></tr></thead>
+<tbody>
+<tr><td>expected max error, uniform on \([-\varepsilon, \varepsilon]\)</td><td>\(0.333\,\varepsilon\)</td><td>\(0.600\,\varepsilon\)</td><td>\(0.818\,\varepsilon\)</td><td>\(0.980\,\varepsilon\)</td></tr>
+<tr><td>expected max error, Gaussian with std \(\sigma_{\text{err}}\)</td><td>\(0.564\,\sigma_{\text{err}}\)</td><td>\(1.029\,\sigma_{\text{err}}\)</td><td>\(1.539\,\sigma_{\text{err}}\)</td><td>\(2.508\,\sigma_{\text{err}}\)</td></tr>
+</tbody>
+</table>
+
+<p>The noise need not come from the environment, either. Van Hasselt, Guez and Silver (2016) built a fully deterministic example: ten actions of equal true value, each estimated by a polynomial fitted to noise-free samples of that value at a few states. The maxima still came out too high on average, by 0.61 and 0.47 with sixth-degree fits. A more flexible ninth-degree fit matched its samples exactly, yet its max came out too high by 3.35, because it overestimated far more at the states between the samples. Any kind of estimation error will do. Van Hasselt (2010) relates the effect to the winner's curse of auctions.</p>
+
+<h3>5.6.3 It compounds: bootstrapping copies the lie backward</h3>
+
+<p>A bias of a third to a half of the noise level, paid once, would be tolerable. But the inflated target trains \(Q(s,a)\), and \(Q(s,a)\) is itself inside the max of the target for the state before it. Each backup inherits the bias of the next state and adds its own. To see the size this can reach, make a deliberately pessimistic assumption: every backup adds the same bias \(\Delta\), and nothing ever corrects it. Then the accumulated bias \(\Delta_{\text{tot}}\) at any state satisfies \(\Delta_{\text{tot}} = \Delta + \gamma\,\Delta_{\text{tot}}\), so \(\Delta_{\text{tot}} = \Delta / (1 - \gamma)\): the per-step bias times the effective horizon of Section 1.2.3. With the coin-flip toy's \(+0.5\), discounted once (\(\Delta = 0.5\gamma\)), that is \(0.5 \times 0.99/0.01 = 49.5\) at \(\gamma = 0.99\), and \(0.5 \times 0.97/0.03 = 16.2\) at your rig's \(\gamma = 0.97\). Real training corrects some of it as data arrives, so read these as the scale of the threat, not a prediction.</p>
+
+<p>Thrun and Schwartz turned the threat into a failure condition, for a task whose only reward is 1, collected on reaching the goal. A simplified version of their worst case is short enough to carry out here. Let \(Q_k\) be the estimated value \(k\) steps from the goal along the best path. The step into the goal earns the reward and ends the episode, so \(Q_1 = 1\). Every earlier estimate backs up \(\gamma\) times the max at the next state, and in the worst case that max is inflated by the full bias \(c = \varepsilon\,\tfrac{m-1}{m+1}\) you just derived (their letter, unrelated to Chapter 13's advantage condition \(c\)):</p>
+
+<p>\[ Q_{k+1} \;=\; \gamma\,(Q_k + c). \]</p>
+
+<p>For the greedy policy to head toward the goal, values must fall as you move away from it: \(Q_{k+1} \lt Q_k\). Substitute the recursion: \(\gamma(Q_k + c) \lt Q_k\), which rearranges to \(Q_k \gt \gamma c/(1-\gamma)\). The number \(\gamma c/(1-\gamma)\) is where the recursion settles, so starting from \(Q_1 = 1\) the values fall all along the path if \(1 \gt \gamma c / (1-\gamma)\), and rise if \(1 \lt \gamma c/(1-\gamma)\). Rearrange the first condition, \(1 - \gamma \gt \gamma c\), into</p>
+
+<p>\[ \text{values fall with distance from the goal only if } \quad \gamma \;\lt\; \frac{1}{1+c} . \]</p>
+
+<p>That is their Theorem 1: with maximal repeated overestimation, Q-learning is expected to fail to learn the optimal policy once \(\gamma \gt 1/(1+c)\). Put numbers in. Take two actions and errors uniform on \([-0.1, 0.1]\), a tenth of the only reward: \(c = 0.1/3 = 0.0333\), and the threshold is \(1/1.0333 = 0.968\). At \(\gamma = 0.97\) the recursion settles at \(0.97 \times 0.0333 / 0.03 \approx 1.08\), above the goal's own value of 1, so the values climb as you move away: \(Q_2 = 0.97 \times 1.0333 = 1.0023\), then \(Q_3 = 0.97 \times (1.0023 + 0.0333) = 1.0045\). In this worst case, a state farther from the goal looks better than the one next to it. Your rig's \(\gamma = 0.97\) happens to sit just above this toy's threshold. That is a coincidence of the toy's numbers, not a prediction about your critic, whose errors are neither uniform nor maximal.</p>
+
+<p>Van Hasselt's roulette example shows how far it can go. A gambler at a roulette table has 170 betting actions, almost all of which lose about 5 cents per dollar on average, and one action to walk away with nothing. After 100,000 trials, Q-learning valued <em>every</em> bet at about \$22.63 to \$22.67 (with another choice of step size, about \$9.60). The true value of every bet is negative.</p>
+
+<p>An analogy: hiring by interview score. Interview a hundred equally good candidates and hire the top scorer, and the person you hired will, on average, do worse than their interview suggested, because you selected for the interview's luck along with the skill. <em>Where the analogy breaks down:</em> a new hire eventually shows you their real performance, and you update. In Q-learning the inflated number is copied into other estimates before any real outcome arrives, and the actor, unlike a hiring manager, is actively hunting for the most inflated candidates.</p>
+
+<p>One fairness note. Overestimation does not always hurt. "If all values would be uniformly higher then the relative action preferences are preserved," and DQN plays Pong optimally "despite slightly overestimating the policy value." The damage comes from <em>uneven</em> inflation, which changes which action looks best, compounded by bootstrapping.</p>
+
+<h3>5.6.4 With an actor, the max is hidden in plain sight</h3>
+
+<p>DDPG's target has no \(\max\) in it: the next action is \(\mu_{\bar\theta}(s')\), the actor's output. So is it safe? No, because the actor is a maximizer. Section 5.4.5 trained it to sit wherever the critic's surface is highest, so evaluating \(Q_\phi(s', \mu(s'))\) evaluates the critic at its own peak. If the critic is the truth plus zero-mean errors, the actor drifts toward actions whose errors are positive, exactly the asymmetry of Section 4.2, and the target inherits them.</p>
+
+<p>The TD3 paper made this argument precise for small gradient steps, and its chain of inequalities fits on a two-dimensional toy. Near the actor's current action, at the origin, let the true value be \(Q^\pi(a) = a_1\): only the first action dimension matters. Let the critic be \(Q_\phi(a) = 0.1 + 0.6\,a_1 + 0.8\,a_2\): already 0.1 too high at the origin, and wrongly convinced that the second dimension matters too. Take one step of length 0.1 along each function's gradient; TD3 normalizes the two steps so that both have the same length. The true gradient points along \((1, 0)\) and lands on \(a_{\text{true}} = (0.1,\, 0)\). The critic's gradient points along \((0.6,\, 0.8)\), a direction of length 1, and lands on \(a_{\text{approx}} = (0.06,\, 0.08)\). Evaluate both functions at both actions:</p>
+
+<pre class="code">                           critic Q_phi                         truth Q_pi
+a_true   = (0.10, 0.00)    0.1 + 0.06          = 0.16           0.10
+a_approx = (0.06, 0.08)    0.1 + 0.036 + 0.064 = 0.20           0.06</pre>
+
+<p>Read the chain off the table. By the critic's own measure, its step beats the true step, 0.20 against 0.16, because that is what climbing the critic means. By the truth, the true step wins, 0.10 against 0.06. And the premise holds: at the true step the critic already overestimates, 0.16 against 0.10. Chain the four numbers: \(0.20 \ge 0.16 \ge 0.10 \ge 0.06\). At the action the actor actually takes, the critic says 0.20 and the truth is 0.06. The overestimate grew from 0.10 to 0.14 in one step, because the actor walked partly along a direction only the critic believes in. TD3's version says exactly this, for any critic and small enough steps: if the critic overestimates at the action the true gradient would pick, it overestimates at the action its own gradient picks.</p>
+
+<p>The overestimation "may be minimal with each update", the paper adds, but it accumulates, and "a feedback loop is created, in which suboptimal actions might be highly rated by the suboptimal critic." The paper's words for the general mechanism: "even initially zero-mean error can cause value updates to result in a consistent overestimation bias, which is then propagated through the Bellman equation."</p>
+
+<p>Be precise about how this differs from Section 4.2. There, the errors sat at actions the data never contained, and offline nothing would ever correct them. Here, online, the actor goes and tries the inflated action, and the environment does report back on it. But the bias is regenerated on every update, by every max over fresh noise, everywhere the critic is evaluated, and bootstrapping carries it to earlier states before the corrections arrive. Section 4.2's errors were few, large, and off the data. These are small, everywhere, and self-reinforcing.</p>
+
+<p>The TD3 authors measured it. They compared the critic's average estimate over 10,000 states with the true value, the average discounted return of 1,000 episodes run with the current policy from states sampled out of the buffer. After a million steps, read approximately off their Figure 1:</p>
+
+<table class="tbl">
+<thead><tr><th>environment</th><th>DDPG estimate</th><th>true value of DDPG's policy</th><th>clipped double-Q estimate (the fix of 5.6.6)</th><th>true value of that policy</th></tr></thead>
+<tbody>
+<tr><td>Hopper</td><td>\(\approx 350\)</td><td>\(\approx 272\)</td><td>\(\approx 300\)</td><td>\(\approx 305\)</td></tr>
+<tr><td>Walker2d</td><td>\(\approx 435\)</td><td>\(\approx 307\)</td><td>\(\approx 400\)</td><td>\(\approx 400\)</td></tr>
+</tbody>
+</table>
+
+<p>DDPG's critic overestimates by roughly 30 to 40 percent of the true value. The fix of 5.6.6 tracks the true value. To be fair to DDPG, its own paper reported accurate estimates on simple tasks and worse ones on harder tasks; TD3 then measured clear overestimation on Hopper and Walker2d. On Atari, van Hasselt, Guez and Silver observed overestimation "for DQN in all 49 tested Atari games."</p>
+
+<h3>5.6.5 First repair: a second opinion</h3>
+
+<p>The max is biased because the same noisy numbers both choose the action and report its value. So split the two jobs. Van Hasselt's <strong>double Q-learning</strong> (2010) keeps two independent estimates, \(Q^A\) and \(Q^B\), trained on separate experience: pick the action with \(A\), read its value from \(B\). Because \(B\)'s errors had no say in the choice, they are not selected for luck: on average, \(B\) reports the true value of whatever \(A\) picked. On the coin-flip toy every action is truly worth 5.0, so the double estimate averages exactly 5.0, as 5.6.6 enumerates.</p>
+
+<p>When the true values differ, there is a catch. \(A\) sometimes picks a worse action, and \(B\) then faithfully reports that worse action's value. Take two actions truly worth 5 and 4, with each of \(A\)'s estimates off by \(\pm 1\). \(A\) reads 6 or 4 for the first action and 5 or 3 for the second, and in one of the four equally likely cases, 4 against 5, it picks the worse action. So the double estimate averages \(\tfrac34 \times 5 + \tfrac14 \times 4 = 4.75\), a quarter below the true best of 5. The single max, meanwhile, averages \((6 + 6 + 5 + 4)/4 = 5.25\), a quarter above. Van Hasselt proves the general version: the double estimator never overestimates on average, it is exact in special cases such as identically distributed estimates, and it underestimates whenever \(A\) has some chance of picking a worse action.</p>
+
+<p>Double DQN (van Hasselt, Guez and Silver, 2016) made the idea cheap. It picks with the live network and evaluates with the target network, "perhaps the minimal possible change to DQN". The two networks are "not fully decoupled", but on Atari it helped a lot. Over 49 games, the median score, on a scale where 100% matches a human tester, rose from 47.5% to 88.4% in one of the paper's two evaluation setups. In actor-critic form, though, the TD3 authors found that the slowly changing actor left "the current and target networks ... too similar to make an independent estimation", and the gain was small. A full pair of actors and critics did better, but it "does not entirely eliminate the overestimation." Something stronger was needed.</p>
+
+<h3>5.6.6 The fix: clipped double-Q</h3>
+
+<p>TD3's answer is blunt. Keep two critics, \(Q_{\phi_1}\) and \(Q_{\phi_2}\), each with a slow copy, train both toward the <em>same</em> target, and build that target from the <em>smaller</em> of the two copies' opinions:</p>
+
+<div class="key-eq">
+\[ y \;=\; r \;+\; \gamma\,(1-d)\, \min_{j=1,2}\, Q_{\bar\phi_j}(s', a'), \qquad a' = \mu_{\bar\theta}(s') \;\text{ plus smoothing noise (5.6.7)} \]
+</div>
+
+<div class="box plain"><div class="box-title">In plain words</div>
+<p>Ask both slow critics what the next state is worth, believe the more pessimistic one, and train both live critics toward that. \(y\), \(r\), \(\gamma\) and \(d\) are as in Section 5.2.3. \(j\) indexes the two critics. \(\bar\phi_j\) are the Polyak-averaged parameters of critic \(j\)'s slow copy. \(a'\) is the slow actor's choice at \(s'\), \(\mu_{\bar\theta}(s')\), with a little noise added (next subsection). \(\min_j\) takes the smaller of the two values. Both live critics regress toward this one \(y\), and the actor climbs only the first critic, \(Q_{\phi_1}\). A warning for reading the paper: TD3 writes the critics' parameters as \(\theta\) and the actor's as \(\phi\), the reverse of this book.</p></div>
+
+<p>Now enumerate the toy, extended to two critics. Two actions, both truly worth 5.0. Critic \(A\)'s errors on the two actions and critic \(B\)'s errors are each \(\pm 1\), all independent. Let \(A\) pick its favorite action \(a^*\). Since \(B\)'s error on \(a^*\) does not depend on \(A\)'s, it is enough to track \(A\)'s error at its pick, which is the max of \(A\)'s two errors, and \(B\)'s error at the same action. \(A\)'s error at its pick is \(+1\) in three of four cases, from 5.6.2, and \(B\)'s is \(\pm 1\) with equal chance, so there are eight equally likely cases, grouped here into four rows:</p>
+
+<pre class="code">A's error   B's error    max of A    double: read B   clipped: min(A, B)   probability
+at a*       at a*        (A at a*)
+  +1          +1            6             6                 6                3/8
+  +1          -1            6             4                 4                3/8
+  -1          +1            4             6                 4                1/8
+  -1          -1            4             4                 4                1/8
+
+average       max of A:  (3/8)6 + (3/8)6 + (1/8)4 + (1/8)4 = 5.50    bias +0.50
+              double:    (3/8)6 + (3/8)4 + (1/8)6 + (1/8)4 = 5.00    bias  0.00
+              clipped:   (3/8)6 + (3/8)4 + (1/8)4 + (1/8)4 = 4.75    bias -0.25</pre>
+
+<p>The single critic overestimates by half a unit. The double estimator is unbiased here, because the two actions are equally good and \(B\)'s errors are independent of \(A\)'s. The clipped estimator undershoots by a quarter. A simulation with ten actions and Gaussian errors of standard deviation 1 gives the same pattern: \(+1.538\) for the max of one critic, \(+0.0004\) for the double estimator, \(-0.047\) for the clipped one. These are computed numbers, and Figure 5.5 plots them.</p>
+
+<p>Now compare a different number. The min of two independent, unbiased Gaussian estimates of the same value sits \(0.564\,\sigma_{\text{err}}\) below the truth on average: the mirror image of the max of two, \(1/\sqrt{\pi}\) either way. So why is the clipped target only \(-0.047\) low, and not \(-0.564\)? Because one of its two inputs is not unbiased. It is \(A\)'s value at \(A\)'s own favorite, already pushed up by the max, by \(+1.54\) on average with ten actions. The min of an inflated estimate and an honest one lands close to the truth. The full \(-0.564\,\sigma\) is what you get when neither input has been through a max, as when both critics are read at an action neither of them chose.</p>
+
+<figure>
+<svg viewBox="0 0 700 245" width="700" xmlns="http://www.w3.org/2000/svg">
+  <rect x="60" y="16" width="10" height="10" fill="#b0703a"/>
+  <text x="76" y="25" font-family="Noto Sans" font-size="10" fill="#333">max of one critic</text>
+  <rect x="230" y="16" width="10" height="10" fill="#666"/>
+  <text x="246" y="25" font-family="Noto Sans" font-size="10" fill="#333">double: pick with A, read B</text>
+  <rect x="450" y="16" width="10" height="10" fill="#4a8a5c"/>
+  <text x="466" y="25" font-family="Noto Sans" font-size="10" fill="#333">min of A and B (clipped)</text>
+  <line x1="60" y1="150" x2="680" y2="150" stroke="#666" stroke-width="1"/>
+  <text x="55" y="154" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">0</text>
+  <!-- group 1: coin flips, center 170 -->
+  <rect x="107" y="120" width="40" height="30" fill="#b0703a"/>
+  <text x="127" y="114" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="middle">+0.50</text>
+  <rect x="150" y="149" width="40" height="2" fill="#666"/>
+  <text x="170" y="142" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">0.00</text>
+  <rect x="193" y="150" width="40" height="15" fill="#4a8a5c"/>
+  <text x="213" y="178" font-family="Noto Sans" font-size="10" fill="#4a8a5c" text-anchor="middle">&#8722;0.25</text>
+  <!-- group 2: ten actions, Gaussian, center 390 -->
+  <rect x="327" y="58" width="40" height="92" fill="#b0703a"/>
+  <text x="347" y="52" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="middle">+1.54</text>
+  <rect x="370" y="149" width="40" height="2" fill="#666"/>
+  <text x="390" y="142" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">0.00</text>
+  <rect x="413" y="150" width="40" height="3" fill="#4a8a5c"/>
+  <text x="433" y="166" font-family="Noto Sans" font-size="10" fill="#4a8a5c" text-anchor="middle">&#8722;0.05</text>
+  <!-- group 3: min of two honest estimates, center 600 -->
+  <rect x="580" y="150" width="40" height="34" fill="#4a8a5c"/>
+  <text x="600" y="197" font-family="Noto Sans" font-size="10" fill="#4a8a5c" text-anchor="middle">&#8722;0.56</text>
+  <text x="170" y="222" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">2 actions, &#177;1 errors</text>
+  <text x="170" y="237" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">enumerated by hand</text>
+  <text x="390" y="222" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">10 actions, Gaussian, std 1</text>
+  <text x="390" y="237" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">simulated</text>
+  <text x="600" y="222" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">2 honest estimates, std 1</text>
+  <text x="600" y="237" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">min only, no max</text>
+</svg>
+<figcaption>Figure 5.5 &mdash; The bias of three targets, computed in this section. Reading \(B\) at \(A\)'s pick removes the bias, and the clipped min lands only slightly below zero because one of its inputs was already inflated by \(A\)'s max. The bar on the right, the min of two honest estimates with no max involved, sits the full 0.564 standard deviations low.</figcaption>
+</figure>
+
+<p>So the min trades a little overestimation for a little underestimation. Why is that the better error? Because of who reads the critic. The actor is a maximizer: it walks toward whatever the critic overrates, executes it, and the inflated value flows backward through every bootstrap. An underrated action is simply avoided, and its low value never enters a target, because the actor never picks it. In the TD3 paper's words: underestimation "is far preferable to overestimation bias, as unlike overestimated actions, the value of underestimated actions will not be explicitly propagated through the policy update." There is a quieter second benefit. The expected minimum of noisy estimates falls as their noise grows, so the min gives "higher value to states with lower variance estimation error," favoring states where the critic's estimates are less noisy.</p>
+
+<p>Know exactly what the min does <em>not</em> promise. TD3 claims only that the target "cannot introduce any additional overestimation over using the standard Q-learning target", and that it "may induce an underestimation bias". The two critics share a replay buffer and a target, so their errors are correlated; where both are too high, the min is too high as well. And the convergence proof covers tables, not networks. The min is a strong habit, not a guarantee.</p>
+
+<p>Its record is good. In TD3's ablation, removing clipped double-Q from the full algorithm dropped Ant from 4185 to 850 and Hopper from 3305 to 1837. QT-Opt combined a version of it with Polyak averaging on a real robot. In its off-policy experiments it reached 81% grasp success where plain double Q-learning reached 63%, a gap the authors call "crucial for good performance in real experiments". Chapter 7's RLPD extends the idea: by default it keeps an ensemble of \(N_Q = 10\) critics and takes the min over a random subset of \(M = 2\), and Chapter 7 shows when RLPD turns the min off.</p>
+
+<div class="box lehome"><div class="box-title">In the LeHome solution</div>
+<p>LeHome trained one bootstrapped head, a time-to-completion head with a 30-step TD target, and never used it. The heads that drove its training learned from outcomes. Its values came from a success head trained by cross-entropy on whether each episode actually succeeded, never on its own output. Even its action-conditional "Q-like" head learns without a Bellman backup. \(\pi^*_{0.6}\)'s critic, too, fits observed returns-to-go. The papers do not say why. One reading, in this chapter's terms: an outcome target cannot chase itself (5.3) and holds no max to inflate (5.6), and a Q-learning target would also need a max over a 30-step, 12-dimensional chunk, which has no cheap solution (5.4). The price is Monte Carlo variance (Section 3.5.1).</p></div>
+
+<h3>5.6.7 Two more fixes: smooth the target, slow the actor</h3>
+
+<p><strong>Target policy smoothing.</strong> A deterministic actor can "overfit to narrow peaks in the value estimate". Picture the critic at some \(s'\) carrying a false spike: \(+3\) too high, but only within \(\pm 0.05\) of \(a = 0.7\). The slow actor, being a maximizer, sits right on it, and every target built at \(s'\) inherits the full \(+3\). TD3's fix is to evaluate the target critic not at the actor's exact action but at a slightly jittered one, averaging the value over a small neighborhood, on the principle that "similar actions should have similar value." With noise of standard deviation 0.2, the fraction of jittered actions that land on the spike is</p>
+
+<p>\[ P\big(|0.2\, z| \lt 0.05\big) \;=\; P\big(|z| \lt 0.25\big) \;=\; 2\,\Phi(0.25) - 1 \;=\; 2(0.5987) - 1 \;=\; 0.197, \]</p>
+
+<p>where \(\Phi\) is the standard normal's cumulative distribution (unrelated to Chapter 14's potential \(\Phi\)). So the spike's expected contribution to the target falls from \(+3\) to \(3 \times 0.197 = 0.59\), while a genuinely broad hill, many times wider than 0.2, barely changes. Spurious narrow peaks get diluted; real structure survives. In full,</p>
+
+<p>\[ a' \;=\; \mathrm{clip}\Big(\, \mu_{\bar\theta}(s') + \mathrm{clip}\big(\sigma_{\text{sm}}\, z,\; -\kappa,\; \kappa\big),\;\; a_{\text{low}},\; a_{\text{high}} \Big), \qquad \sigma_{\text{sm}} = 0.2,\quad \kappa = 0.5 , \]</p>
+
+<p>where \(z\) is standard normal, \(\sigma_{\text{sm}}\) the smoothing scale, \(\kappa\) the clip on the noise, and \(a_{\text{low}}, a_{\text{high}}\) the edges of the action box. The clip rarely binds. A draw exceeds it when \(|0.2\,z| \gt 0.5\), that is when \(|z| \gt 2.5\), which happens with probability \(2\,(1 - \Phi(2.5)) = 2\,(1 - 0.9938) = 0.012\): about 1.2% of draws. The paper writes the scale as \(\tilde\sigma\) and the clip as \(c\); this book uses \(\kappa\) because \(c\) is Chapter 13's advantage condition. This noise is for computing targets only, chosen "independently of the exploration policy", and it is a different thing from the exploration noise of Section 5.7.</p>
+
+<p><strong>Delayed actor updates.</strong> The actor climbs whatever the critic currently says, so an actor that moves after every critic step chases a critic that is still settling. Put numbers on it with the toy of Section 5.4.5. Suppose that right after the critic's targets change, its peak sits at 0.9 while the truth is at 0.6, and that each critic step halves the error, the way the frozen-target regression of Section 5.3.3 halved its gap. The critic's peak then reads 0.75 after one critic step, 0.675 after two, 0.6375 after three and 0.619 after four. An actor that updates after every critic step aims its first two steps at 0.75 and 0.675. An actor that updates after every second critic step aims its first two steps at 0.675 and 0.619. It takes fewer steps, but each is aimed at a less wrong critic, with errors of 0.075 and 0.019 instead of 0.15 and 0.075. (The halving is this illustration's assumption, not a property of real critics.)</p>
+
+<p>That is TD3's third fix. It updates the critics at every step but the actor, and the target copies, only every second step: "the policy network should be updated at a lower frequency than the value network, to first minimize error before introducing a policy update." Two learners on two clocks make a two-timescale algorithm. This is the actor-side face of what you saw at the end of Section 5.4.5, where fast-moving targets with a learning policy diverged. (TD3 writes the delay as \(d\); here \(d\) stays the termination flag, so the delay is simply "2".)</p>
+
+<p>How much does each fix matter alone? Less than you might hope. In TD3's ablation, "the addition of only a single component causes insignificant improvement in most cases, the addition of combinations performs at a much higher level." The three fixes work as a set.</p>
+
+<div class="box rig"><div class="box-title">On your rig</div>
+<p>Your gripper is DQN, inside your SAC. It is a separate three-way discrete action, close, stay or open, with its own critic of three outputs, one per action, exactly Section 5.4.1's architecture. Its target is Double DQN's: the live discrete critic picks the argmax at \(s'\), its Polyak copy supplies the value, with no entropy term. At acting time the gripper is chosen greedily while the arm's three deltas are sampled. In your final lift buffer the gripper commands split into open 5,612, stay 8,059 and close 1,329 frames. The continuous critics take the min over both heads in the target, as in 5.6.6; unlike TD3, your actor also climbs the min of both heads, a SAC habit Chapter 6 explains.</p></div>
+
+<h2>5.7 TD3, assembled</h2>
+
+<p>You have now built every part of Figure 5.1. This section puts the parts together into one algorithm, gives you the numbers it ships with, and says what to watch while it trains.</p>
+
+<h3>5.7.1 Three algorithms, one lineage</h3>
+
+<p>Before writing the algorithm out, see where each part came from. DQN supplied the replay buffer and the target network; DDPG replaced the max with an actor and the hard copy with Polyak averaging; TD3 (Fujimoto, van Hoof and Meger, 2018) added the three fixes of Section 5.6.</p>
+
+<table class="tbl">
+<thead><tr><th></th><th>DQN (2015)</th><th>DDPG (2016)</th><th>TD3 (2018)</th></tr></thead>
+<tbody>
+<tr><td>actions</td><td>discrete, 4 to 18</td><td>continuous</td><td>continuous</td></tr>
+<tr><td>how the max is taken</td><td>scan over the outputs</td><td>an actor climbs the critic</td><td>an actor climbs critic 1</td></tr>
+<tr><td>target network</td><td>hard copy every 10,000 updates</td><td>Polyak, \(\tau_{\text{targ}} = 0.001\), critic and actor</td><td>Polyak, \(\tau_{\text{targ}} = 0.005\), every second step</td></tr>
+<tr><td>critics in the target</td><td>1</td><td>1</td><td>min of 2</td></tr>
+<tr><td>exploration</td><td>random action with probability 1, annealed to 0.1</td><td>Ornstein&ndash;Uhlenbeck noise</td><td>Gaussian noise, std 0.1</td></tr>
+<tr><td>other stabilizers</td><td>TD errors clipped to \([-1, 1]\)</td><td>batch normalization</td><td>target smoothing; actor delayed by 2</td></tr>
+<tr><td>minibatch; learning rate</td><td>32; \(2.5 \times 10^{-4}\)</td><td>64; \(10^{-4}\) actor, \(10^{-3}\) critic</td><td>100; \(10^{-3}\)</td></tr>
+</tbody>
+</table>
+
+<h3>5.7.2 The algorithm</h3>
+
+<p>Here is one environment step and one training step of TD3, with the paper's sizes. Each line is labeled with the section that explains it. Read it as a summary of the chapter.</p>
+
+<pre class="code"># TD3: one environment step, then one training step (sizes from the TD3 paper)
+a = clip(actor(s) + 0.1 * randn(), -1, 1)             # explore: noise bolted on (5.7.5)
+s2, r, terminated, truncated = env.step(a)
+D.add(s, a, r, s2, terminated)                        # never "or truncated" (5.2.5)
+B = D.sample(100)                                     # uniform minibatch (5.2.6)
+with torch.no_grad():                                 # the target is a constant (5.2.3)
+    noise = clip(0.2 * randn_like(B.a), -0.5, 0.5)    # target smoothing (5.6.7)
+    a2 = clip(actor_targ(B.s2) + noise, -1, 1)        # stay inside the action box
+    q2 = min(Q1_targ(B.s2, a2), Q2_targ(B.s2, a2))    # clipped double-Q (5.6.6)
+    y = B.r + gamma * (1 - B.terminated) * q2         # TD target (5.2.3)
+critic_loss = mse(Q1(B.s, B.a), y) + mse(Q2(B.s, B.a), y)   # both toward the same y
+step(critic_opt, critic_loss)
+if t % 2 == 0:                                        # delayed actor and targets (5.6.7)
+    actor_loss = -Q1(B.s, actor(B.s)).mean()          # climb critic 1 only (5.4.5)
+    step(actor_opt, actor_loss)                       # moves the actor's weights only
+    for net, targ in [(Q1, Q1_targ), (Q2, Q2_targ), (actor, actor_targ)]:
+        polyak(targ, net, tau=0.005)                  # slow copies (5.3.5)
+s = reset() if (terminated or truncated) else s2      # truncation still ends the episode</pre>
+
+<p>Notice the last line. Truncation ends the <em>episode</em>, so the robot resets; it does not end the <em>future</em> in the target, so the stored \(d\) stays 0. Two separate decisions, made in two separate places.</p>
+
+<div class="box pitfall"><div class="box-title">Pitfalls</div>
+<p><strong>No exploration by default.</strong> SB3's <code>TD3</code> adds no action noise unless you pass one, for example <code>NormalActionNoise</code>; without it a deterministic actor only ever tries its own favorite action. <strong>Learning from almost nothing.</strong> SB3 starts updating after 100 random steps; the paper waited 1,000 to 10,000. A critic fitting its first targets on a tiny buffer learns that buffer by heart. <strong>Actions outside the box.</strong> Clip both the exploration action and the smoothed target action to the action range; a critic asked about an action outside it extrapolates (Section 4.2).</p></div>
+
+<h3>5.7.3 Hyperparameters: the paper and the library</h3>
+
+<p>Two columns you will meet. The paper's values are what produced its results; Stable-Baselines3 (version 2.9.0) is what you get when you type <code>TD3("MlpPolicy", env)</code>.</p>
+
+<table class="tbl">
+<thead><tr><th></th><th>TD3 paper</th><th>SB3 <code>TD3</code> default</th></tr></thead>
+<tbody>
+<tr><td>learning rate, actor and critic</td><td>\(10^{-3}\)</td><td>\(10^{-3}\)</td></tr>
+<tr><td>minibatch</td><td>100</td><td>256</td></tr>
+<tr><td>\(\tau_{\text{targ}}\) (<code>tau</code>)</td><td>0.005</td><td>0.005</td></tr>
+<tr><td>\(\gamma\)</td><td>0.99</td><td>0.99</td></tr>
+<tr><td>replay buffer</td><td>the entire history of a 1M-step run</td><td>1,000,000</td></tr>
+<tr><td>exploration noise</td><td>Gaussian, std 0.1</td><td><strong>none</strong> unless you pass <code>action_noise</code></td></tr>
+<tr><td>target smoothing</td><td>std 0.2, clipped to \(\pm 0.5\)</td><td>0.2, clip 0.5</td></tr>
+<tr><td>actor and target delay</td><td>every 2 critic updates</td><td><code>policy_delay=2</code></td></tr>
+<tr><td>random-action warm-up</td><td>1,000 steps (10,000 for HalfCheetah and Ant)</td><td><code>learning_starts=100</code></td></tr>
+<tr><td>networks</td><td>400 and 300 units, ReLU; \((s, a)\) enter the critic's first layer; tanh actor output</td><td><code>[400, 300]</code></td></tr>
+</tbody>
+</table>
+
+<p>Two more references disagree with both columns. The authors' own repository, "no longer exactly representative of the code used in the paper", now warms up for 25,000 steps, with a batch of 256, a learning rate of \(3 \times 10^{-4}\) and 256-unit layers. CleanRL's TD3 also warms up for 25,000 steps. These are different starting points, not errors; know which one a result came from.</p>
+
+<h3>5.7.4 What to watch</h3>
+
+<p><strong>The critic against reality.</strong> This is the one plot that catches Section 5.6 happening. The TD3 authors computed the critic's average \(Q(s, \mu(s))\) over 10,000 states and compared it with the average discounted return actually obtained by running the current policy from states sampled out of the buffer, over 1,000 episodes. Plot both against training steps; a gap that opens and keeps growing is overestimation. Lab 4 of the rover lab guide builds a probe of this kind for SAC, <code>overestimation_probe</code>, in its Section L4.8, and reads it with one critic and with two in Section L4.11. On a real robot you cannot restart from arbitrary buffer states, but you can log the critic's value of each episode's first state and action and set it beside that episode's realized discounted return. The comparison is noisier, and it costs nothing. On your rig, two corrections keep it honest. Use only episodes with little or no intervention, such as your 63 lift episodes with under 5% human input, because an intervened episode's return is partly yours. And because your critic keeps an entropy term in its target, its values include something the realized return does not; Chapter 6 says how to account for it.</p>
+
+<p><strong>The critic loss.</strong> Useful for catching blow-ups, useless for judging correctness. A TD loss measures agreement with the critic's own targets, and a critic that inflates drags its targets up with it, so the loss can stay small while the values drift. Your own notes record the HIL-SERL critic loss sitting near \(10^{-3}\) "whether learning or not".</p>
+
+<p><strong>The actor loss.</strong> It is minus the critic's average opinion of the actor's actions, so it falls whenever the critic likes the actor more. Real improvement and inflation draw exactly the same falling curve. Only the first plot tells them apart.</p>
+
+<p><strong>Reward scale.</strong> Know what your rewards do to your targets before you tune a learning rate. The rover pays \(\pm 100\) at the end of an episode, so targets reach the hundreds, and squared-error gradients scale with them. DQN, for comparison, clipped rewards to \(\pm 1\) and TD errors to \([-1, 1]\) during training.</p>
+
+<p><strong>Seeds.</strong> Plot every seed, not just the mean. The SAC authors plot individual seeds for exactly this reason: an average can hide one collapsed run.</p>
+
+<h3>5.7.5 What TD3 leaves on the table</h3>
+
+<p>Two things about TD3 should bother you by now. The first is exploration. It is bolted on from outside: Gaussian noise with a standard deviation of 0.1, picked by hand, the same in every state whether the actor is confident there or clueless. DDPG used correlated Ornstein&ndash;Uhlenbeck noise instead, and TD3 found it "offered no performance benefits". Neither is part of what the algorithm optimizes. Nothing in TD3's objective says "explore more where you are unsure".</p>
+
+<p>The second is the actor itself. It is deterministic, and Section 5.5.6 showed why a stochastic actor trained only to climb \(Q\) would become deterministic anyway: on a hill-shaped critic, spread only costs value. So TD3 commits to one action per state. In concurrent work, the SAC authors reported that a deterministic variant of their own algorithm "exhibits very high variability across seeds" on a 21-dimensional Humanoid task from the rllab benchmark suite.</p>
+
+<p>Chapter 6 answers both complaints with one move: make randomness part of the objective. PPO's entropy bonus (Section 3.4.5) was a small extra term in a loss; in Chapter 6 entropy enters the value itself. The actor becomes the reparameterized Gaussian of Section 5.5.6, squashed into the action box, and it is paid for its entropy at a rate that tunes itself. The twin critics, the min, the Polyak targets, the replay buffer and the pathwise actor gradient all carry over from this chapter. Chapter 6 also lists what does not carry over, because SAC is not simply TD3 with a bonus. Chapter 7 then adds what RLPD needs to learn fast from your demonstrations, the family your rig's learner belongs to.</p>
+
+<div class="box checkpoint"><div class="box-title">Checkpoint</div>
+<ul>
+<li>Explain why a stored transition \((s, a, r, s', d)\) stays usable for learning \(Q\) under any later policy while PPO's stored advantages go stale, and compute a TD target by hand, with \(a'\) from the current policy and \(d\) set only by termination (5.1, 5.2).</li>
+<li>On the one-weight toy, show one step widening the gap under a live target and narrowing it under a frozen one, compute the Polyak half-life at \(\tau_{\text{targ}} = 0.005\), and say why the first buffer counts as off-policy data in the deadly triad (5.3).</li>
+<li>Price out the max over continuous actions by discretization and by CEM, step a one-parameter tanh actor up a critic by hand, and name the three gaps hidden in the deterministic policy gradient's \(\approx\) (5.4).</li>
+<li>From the same noise draws, compute score-function and pathwise estimates of one gradient, say what each needs from the policy and from the critic, and give a critic for which the pathwise estimate is worse (5.5).</li>
+<li>Derive the bias \(\varepsilon\,\tfrac{m-1}{m+1}\) of a max over uniform errors, enumerate single, double and clipped estimates on the coin-flip toy, and explain why a max-seeking actor is better served by underestimation (5.6).</li>
+<li>Write TD3's training step from memory, naming the failure each of its three fixes answers, and say which two quantities to plot against each other to catch overestimation (5.6, 5.7).</li>
+</ul>
+</div>
+
+<p><strong>Where to go deeper.</strong> The DQN paper (Mnih et al., 2015) is short, and its Methods section is where replay and the target network are argued for. Van Hasselt, Guez and Silver (2016), "Deep Reinforcement Learning with Double Q-learning", is the clearest account of overestimation, and Thrun and Schwartz (1993) and van Hasselt (2010) are the originals behind it. Silver et al. (2014) derive the deterministic policy gradient, and Lillicrap et al. (2016) turn it into DDPG. The TD3 paper (Fujimoto, van Hoof and Meger, 2018) repays a full read, especially its Sections 4 and 5, which this chapter followed closely. QT-Opt (Kalashnikov et al., 2018) is the actor-free alternative, proven on real arms. For gradient estimators, Mohamed, Rosca, Figurnov and Mnih (2020) is the reference survey, and Kingma and Welling (2013) is the standard citation for the reparameterization trick. Sutton and Barto (2018) cover SARSA, Q-learning, Expected SARSA and double learning in Chapter 6, and the deadly triad in Section 11.3.</p>
+
+</section>

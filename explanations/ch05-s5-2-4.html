@@ -1,0 +1,1897 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0;font:14px system-ui,sans-serif;background:#fafaf8}img{max-width:100%}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>Whose Next Action?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Noto+Sans:ital,wght@0,400;0,600;0,700;1,400&family=STIX+Two+Text:ital,wght@0,400;0,600;1,400;1,600&display=swap">
+<style>
+/* Layout: one reading column (~68ch) for prose; wider "bench" panels (up to 900px) for the animations.
+   Palette and boxes extend the book's companion pages: blue = structure / plain words / the world,
+   orange = you on the pad (pi_beta, the log), green = the current policy pi, red = gaps and pitfalls.
+   The *-ink tokens are the same hues darkened for small text on light backgrounds (WCAG AA). */
+:root{
+  --bg:#f5f7f9; --surface:#ffffff; --surface-2:#eef2f6; --ink:#2f3337; --muted:#5d646d; --line:#dbe2ea;
+  --blue:#4878a8; --blue-bg:#eaf1f8; --blue-line:#c6d7e9; --blue-ink:#3d6894;
+  --orange:#b0703a; --orange-bg:#f8efe8; --orange-line:#e8cfb9; --orange-ink:#935a28;
+  --green:#4a8a5c; --green-bg:#ecf5ee; --green-line:#c3dfca; --green-ink:#3b7049;
+  --red:#b04a4a; --red-bg:#fbeeee; --red-line:#ecc6c6; --red-ink:#b04a4a;
+  --hl:#fcefd2; --key-bg:#f4f4f1; --track:#e4e9ef; --on-accent:#ffffff;
+  --shadow:0 1px 2px rgba(30,45,65,.05),0 6px 18px rgba(30,45,65,.05);
+  --f-body:"Noto Sans","Segoe UI",system-ui,-apple-system,sans-serif;
+  --f-math:"STIX Two Text","Cambria Math","Cambria","Times New Roman",serif;
+  --f-hand:"Caveat","Bradley Hand","Segoe Print","Comic Sans MS",cursive;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#13171c; --surface:#1a1f26; --surface-2:#212831; --ink:#e3e7ec; --muted:#9ea7b2; --line:#2e3742;
+    --blue:#88b0dc; --blue-bg:#1b2735; --blue-line:#33506f; --blue-ink:#88b0dc;
+    --orange:#dea36d; --orange-bg:#2e2319; --orange-line:#5c432c; --orange-ink:#dea36d;
+    --green:#80c194; --green-bg:#182a1f; --green-line:#2f5a3c; --green-ink:#80c194;
+    --red:#e28888; --red-bg:#341d20; --red-line:#663537; --red-ink:#e28888;
+    --hl:#3a301b; --key-bg:#1d2229; --track:#2a323c; --on-accent:#10151a;
+    --shadow:0 1px 2px rgba(0,0,0,.3);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#13171c; --surface:#1a1f26; --surface-2:#212831; --ink:#e3e7ec; --muted:#9ea7b2; --line:#2e3742;
+  --blue:#88b0dc; --blue-bg:#1b2735; --blue-line:#33506f; --blue-ink:#88b0dc;
+  --orange:#dea36d; --orange-bg:#2e2319; --orange-line:#5c432c; --orange-ink:#dea36d;
+  --green:#80c194; --green-bg:#182a1f; --green-line:#2f5a3c; --green-ink:#80c194;
+  --red:#e28888; --red-bg:#341d20; --red-line:#663537; --red-ink:#e28888;
+  --hl:#3a301b; --key-bg:#1d2229; --track:#2a323c; --on-accent:#10151a;
+  --shadow:0 1px 2px rgba(0,0,0,.3);
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:17px;line-height:1.62;margin:0}
+.wrap{max-width:920px;margin-inline:auto;padding-inline:max(22px,env(safe-area-inset-left)) max(22px,env(safe-area-inset-right));padding-block:28px 96px}
+@media (max-width:520px){.wrap{padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right))}body{font-size:16px}}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* ---------- type ---------- */
+h1,h2,h3{text-wrap:balance;line-height:1.25;color:var(--ink)}
+h1{font-size:clamp(30px,5.4vw,42px);margin:6px 0 6px;letter-spacing:-.01em}
+h2{font-size:clamp(22px,3.4vw,27px);margin:0 0 14px;display:flex;align-items:baseline;gap:12px}
+h2 .num{flex:none;display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--blue);color:var(--on-accent);font-size:16px;font-weight:700;transform:translateY(-2px)}
+h3{font-size:18.5px;margin:30px 0 8px}
+p{margin:10px 0}
+p,.prose li,.lede{max-width:68ch}
+.eyebrow{font-size:12.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--blue-ink);margin:0}
+.lede{font-size:clamp(18px,2.6vw,21px);color:var(--muted);margin:4px 0 16px}
+.small{font-size:14.5px;color:var(--muted)}
+a{color:var(--blue-ink)}
+b,strong{font-weight:700}
+section{padding-top:56px;scroll-margin-top:12px}
+.nw{white-space:nowrap}
+
+/* inline hand-built math (animatable pieces) */
+.m{font-family:var(--f-math);font-size:1.08em;white-space:nowrap;font-variant-numeric:lining-nums tabular-nums}
+.m i{font-style:italic}
+.m sub{font-size:.68em}
+.mlines{line-height:2;margin:8px 0 12px}
+.mlines .m{display:block;white-space:normal}
+.you{color:var(--orange-ink);font-weight:600}
+.pol{color:var(--green-ink);font-weight:600}
+.world{color:var(--blue-ink);font-weight:600}
+.bad{color:var(--red-ink);font-weight:600}
+
+/* ---------- nav chips ---------- */
+nav.chips{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 4px}
+nav.chips a{display:inline-flex;align-items:center;min-height:40px;padding:6px 14px;border-radius:999px;background:var(--blue-bg);color:var(--blue-ink);text-decoration:none;font-size:14px;font-weight:600}
+nav.chips a:hover{background:var(--blue);color:var(--on-accent)}
+
+/* ---------- boxes (companion-page system) ---------- */
+.box{border-radius:6px;padding:14px 18px;margin:20px 0;max-width:70ch}
+.box .bt{font-weight:700;margin-bottom:6px;font-size:12.5px;letter-spacing:.06em;text-transform:uppercase}
+.box p,.box li{max-width:none}
+.box p{margin:6px 0}
+.box ul,.box ol{margin:6px 0 2px;padding-left:20px}
+.box li{margin:5px 0}
+.box.plain{background:var(--blue-bg);border-left:4px solid var(--blue)}
+.box.plain .bt{color:var(--blue-ink)}
+.box.jargon{background:var(--orange-bg);border-left:4px solid var(--orange)}
+.box.jargon .bt{color:var(--orange-ink)}
+.box.pitfall{background:var(--red-bg);border-left:4px solid var(--red)}
+.box.pitfall .bt{color:var(--red-ink)}
+.box.rig{background:var(--green-bg);border-left:4px solid var(--green)}
+.box.rig .bt{color:var(--green-ink)}
+.box.key{background:var(--key-bg);border:1.5px solid var(--ink)}
+.box.key .bt{color:var(--ink)}
+.box.key p{font-size:18px;font-weight:600}
+.box.check{background:var(--surface);border:1.5px solid var(--blue)}
+.box.check .bt{color:var(--blue-ink)}
+.box.analogy{background:var(--surface);border:1px dashed var(--muted)}
+.box.analogy .bt{color:var(--muted)}
+dl.words{margin:4px 0}
+dl.words dt{font-weight:700;margin-top:10px}
+dl.words dd{margin:2px 0 0 0}
+
+/* ---------- bench (widget panels) ---------- */
+.bench{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;margin:22px 0;box-shadow:var(--shadow)}
+.bench-h{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 16px;margin-bottom:10px}
+.bench-h .t{font-weight:700;font-size:15px}
+.bench-h .s{font-size:13.5px;color:var(--muted)}
+.label{font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+button{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:8px 16px;border-radius:8px;border:1.5px solid var(--blue);background:var(--blue);color:var(--on-accent);cursor:pointer;touch-action:manipulation}
+button.ghost{background:transparent;color:var(--blue-ink)}
+button:hover:not(:disabled):not([aria-disabled="true"]){filter:brightness(1.06)}
+button.ghost:hover:not(:disabled):not([aria-disabled="true"]){background:var(--blue-bg)}
+button:disabled,button[aria-disabled="true"]{opacity:.38;cursor:default}
+button.small-btn{min-height:44px;padding:6px 12px;font-size:14px}
+:focus-visible{outline:3px solid var(--blue-ink);outline-offset:2px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid2>*{min-width:0}
+@media (max-width:720px){.grid2{grid-template-columns:1fr}}
+/* the chart pairs stack on iPad portrait so their labels stay readable */
+@media (max-width:900px){.grid2.charts{grid-template-columns:1fr}.grid2.charts svg.chart{max-width:600px;margin-inline:auto}}
+.scrollx{overflow-x:auto;-webkit-overflow-scrolling:touch}
+svg:not(mjx-container svg){display:block;width:100%;height:auto}
+svg:not(mjx-container svg) text{font-family:var(--f-body)}
+.diagram{overflow-x:auto}
+.diagram svg{min-width:540px}
+.swipe-hint{display:none;font-size:13px;color:var(--muted);margin:4px 0 0}
+@media (max-width:620px){.swipe-hint{display:block}}
+.only-narrow{display:none}
+@media (max-width:560px){.only-wide{display:none}.only-narrow{display:block}}
+
+/* svg classes (all colors via tokens) */
+.sv-node{fill:var(--blue-bg);stroke:var(--blue);stroke-width:1.6}
+.sv-end{fill:var(--surface-2);stroke:var(--ink);stroke-width:1.6}
+.sv-edge{fill:none;stroke:var(--muted);stroke-width:1.7}
+.sv-edge-you{fill:none;stroke:var(--orange);stroke-width:2}
+.sv-edge-world{fill:none;stroke:var(--blue);stroke-width:2}
+.sv-arrow{fill:var(--muted)}
+.sv-arrow-you{fill:var(--orange)}
+.sv-arrow-world{fill:var(--blue)}
+.sv-t{fill:var(--ink);font-size:13.5px}
+.sv-tb{fill:var(--ink);font-size:15px;font-weight:700}
+.sv-tbig{fill:var(--ink);font-size:18px;font-weight:700}
+.sv-tm{fill:var(--muted);font-size:12.5px}
+.sv-to{fill:var(--orange-ink);font-size:13px;font-weight:700}
+.sv-tbl{fill:var(--blue-ink);font-size:13px;font-weight:700}
+.sv-tr{fill:var(--red-ink);font-size:13px;font-weight:700}
+.sv-tref{fill:var(--ink);font-size:13px;font-weight:700}
+.sv-chipbg{fill:var(--surface);opacity:.92}
+.sv-tag-you{fill:var(--orange-bg);stroke:var(--orange);stroke-width:1.2}
+.sv-grid{stroke:var(--line);stroke-width:1}
+.sv-axis{stroke:var(--muted);stroke-width:1}
+.sv-ref{stroke:var(--ink);stroke-width:1.4;stroke-dasharray:6 5}
+.sv-hidden{fill:none;stroke:none}
+/* phones: the charts scale down, so their text is set larger to land near 12px */
+@media (max-width:560px){svg.chart .sv-tm,svg.chart .sv-tbl,svg.chart .sv-tref,svg.chart .sv-tr,svg.chart .sv-t{font-size:17px}}
+
+/* ---------- hero ---------- */
+.stuck{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px 18px 12px;margin:20px 0 8px;box-shadow:var(--shadow)}
+.stuck .label{margin-bottom:2px}
+.stuck mjx-container{color:var(--ink)}
+@media (max-width:560px){.stuck{padding:14px 12px 10px}.stuck .only-narrow mjx-container{font-size:93%}}
+.handnote{display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px 10px;margin:2px 0 4px;padding-left:4px}
+.handnote .hand{font-family:var(--f-hand);font-weight:600;font-size:27px;line-height:1.1;color:var(--orange-ink);transform:rotate(-2.5deg);transform-origin:left center}
+.handnote .who{font-size:13px;color:var(--muted);padding-top:6px}
+@media (max-width:520px){.handnote .who{flex-basis:100%;padding-top:0}}
+mjx-container g.half,mjx-container g.half *{fill:var(--orange-ink);stroke:var(--orange-ink)}
+mjx-container g.stuckpart,mjx-container g.stuckpart *{fill:var(--red-ink);stroke:var(--red-ink)}
+mjx-container g.fromlog,mjx-container g.fromlog *{fill:var(--orange-ink);stroke:var(--orange-ink)}
+mjx-container g.nowpart,mjx-container g.nowpart *{fill:var(--green-ink);stroke:var(--green-ink)}
+mjx-container[display="true"]{overflow-x:auto;overflow-y:hidden;max-width:100%;padding:2px 0}
+mjx-container{position:relative}
+mjx-assistive-mml{max-width:100%}
+.key-wrap{border-left:3px solid var(--blue);background:var(--surface);border-radius:0 8px 8px 0;padding:4px 12px;margin:16px 0;overflow-x:auto;max-width:100%}
+@media (max-width:560px){.key-wrap{padding:4px 8px}.key-wrap mjx-container[display="true"]{font-size:90%}}
+</style>
+<style>
+/* ---------- B: watch yourself play ---------- */
+.walk-status{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:10px 0 4px}
+.walk-status>div{min-width:0;background:var(--surface-2);border-radius:8px;padding:8px 10px}
+.walk-status .v{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+@media (max-width:640px){.walk-status{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.trail{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:34px;margin:8px 0 2px;font-size:14px}
+.trail .mv{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;background:var(--surface-2);font-variant-numeric:tabular-nums}
+.trail .mv.you{background:var(--orange-bg);color:var(--orange-ink)}
+.trail .mv.ok{background:var(--surface-2);color:var(--ink);font-weight:700;box-shadow:inset 0 0 0 1.5px var(--ink)}
+.trail .mv.world{background:var(--blue-bg);color:var(--blue-ink)}
+.trail .arr{color:var(--muted)}
+.tok{fill:var(--orange);stroke:var(--surface);stroke-width:3}
+.mc-dot{fill:var(--orange);opacity:.35}
+.mc-line{fill:none;stroke:var(--blue);stroke-width:2.4;stroke-linejoin:round}
+.tally{display:grid;gap:8px;margin-top:6px}
+.tally .row{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 5.2em;gap:10px;align-items:center;font-size:14px}
+.tally .bar{position:relative;height:16px;background:var(--track);border-radius:4px;overflow:visible}
+.tally .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--orange);transition:width .35s}
+.tally .bar b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.tally .pct{font-variant-numeric:tabular-nums;text-align:right}
+.eplog{list-style:none;margin:6px 0 0;padding:0;font-size:13.5px;display:grid;gap:4px}
+.eplog li{display:flex;justify-content:space-between;gap:10px;padding:4px 8px;border-radius:6px;background:var(--surface-2);font-variant-numeric:tabular-nums}
+.eplog li span:first-child{min-width:0;overflow-wrap:anywhere;color:var(--muted)}
+.eplog li span:last-child{font-weight:700;white-space:nowrap}
+
+/* ---------- C: tree ---------- */
+.leaves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:4px}
+.leaf{min-width:0;border:1.5px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--surface);transition:border-color .3s,box-shadow .3s}
+.leaf.on{border-color:var(--ink);box-shadow:0 0 0 3px var(--hl)}
+.leaf h4{margin:0 0 4px;font-size:15.5px}
+.leaf .path{font-size:13px;color:var(--muted);margin-bottom:6px}
+.leaf p{font-size:14.5px;margin:6px 0;line-height:1.5}
+.leaf .contrib{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);font-size:14.5px}
+@media (max-width:700px){.leaves{grid-template-columns:1fr}}
+.chip{display:inline-block;padding:2px 10px;border-radius:7px;font-family:var(--f-math);font-size:19px;font-weight:600;white-space:nowrap;font-variant-numeric:lining-nums tabular-nums;background:var(--surface-2);color:var(--ink);border:1.5px solid var(--muted)}
+.chip i{font-style:italic}
+.chip.cv{background:var(--blue-bg);color:var(--blue-ink);border-color:var(--blue-line)}
+.sumrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;justify-content:center;padding:16px 8px 6px;font-family:var(--f-math);font-size:21px}
+.sumrow .op{color:var(--muted)}
+.tree-on{stroke:var(--ink)!important;stroke-width:3.2!important}
+.flyer{position:absolute;pointer-events:none;z-index:5;margin:0}
+.brace-eq{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:center;gap:4px 6px;font-family:var(--f-math);font-size:22px;padding:10px 0 4px}
+.brace-eq .gg{display:flex;flex-wrap:nowrap;align-items:flex-start;gap:4px 6px;min-width:0}
+.brace-eq .g{display:flex;flex-direction:column;align-items:center;min-width:0}
+.brace-eq .g>.e{padding:0 4px;white-space:nowrap}
+.brace-eq .g>.u{width:100%;min-width:3em;height:10px;border:2px solid currentColor;border-top:0;border-radius:0 0 8px 8px;margin-top:2px}
+.brace-eq .g>.n{font-family:var(--f-body);font-size:12.5px;line-height:1.3;text-align:center;max-width:11em;margin-top:4px}
+.brace-eq .g.you{color:var(--orange-ink)}
+.brace-eq .g.qg,.brace-eq .g.qb{color:var(--blue-ink)}
+.brace-eq .op{padding-top:0;color:var(--muted)}
+.brace-eq .g>.e .inner{color:var(--ink)}
+.contrast{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+.contrast>div{min-width:0;border-radius:8px;padding:12px 14px;border:1px solid var(--line);background:var(--surface)}
+.contrast .h{font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px}
+.contrast p{font-size:15px;margin:6px 0}
+.contrast .mlines{margin:4px 0;line-height:1.9}
+@media (max-width:640px){.contrast{grid-template-columns:1fr}}
+
+/* ---------- D: stepper ---------- */
+.stepper{position:relative}
+.step-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;justify-content:space-between}
+.stepcount{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.stepcount b{color:var(--ink)}
+.pbar{flex:1 1 160px;height:6px;background:var(--track);border-radius:3px;overflow:hidden;min-width:120px}
+.pbar i{display:block;height:100%;width:12.5%;background:var(--blue);transition:width .35s}
+ol.deriv{list-style:none;margin:14px 0 8px;padding:0;position:relative;display:grid;gap:4px}
+.dline{display:grid;grid-template-columns:30px minmax(0,1fr) minmax(0,12em);gap:4px 12px;align-items:center;padding:7px 8px;border-radius:8px;transition:background .3s,opacity .3s}
+.dline .dn{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--surface-2);color:var(--muted)}
+.dline .dx{display:flex;flex-wrap:wrap;align-items:center;gap:2px 7px;font-family:var(--f-math);font-size:clamp(19px,3vw,24px);min-width:0;font-variant-numeric:lining-nums tabular-nums}
+.dline .dw{font-size:13px;color:var(--muted);line-height:1.35}
+.dline.past .dx{color:var(--muted)}
+.dline.cur{background:var(--blue-bg)}
+.dline.cur .dn{background:var(--blue);color:var(--on-accent)}
+.dline.cur .dw{color:var(--blue-ink);font-weight:600}
+/* below 900px the "why" label drops under its line, so each line of algebra keeps the full width */
+@media (max-width:900px){.dline{grid-template-columns:30px minmax(0,1fr)}.dline .dw{grid-column:2}}
+.tk{display:inline-flex;align-items:center;white-space:nowrap;border-radius:6px;padding:0 3px}
+.tk i{font-style:italic}
+.tk.op{color:var(--muted)}
+.tk.you{color:var(--orange-ink)}
+.dline.cur .tk.chg{background:var(--hl);box-shadow:0 0 0 1.5px var(--orange-line)}
+.dline .tk.src{background:var(--hl)}
+.frac{display:inline-flex;flex-direction:column;align-items:center;line-height:1.05;vertical-align:middle;font-size:.88em}
+.frac>span:first-child{border-bottom:1.5px solid currentColor;padding:0 3px 1px}
+.frac>span:last-child{padding:1px 3px 0}
+.tk.ok{color:var(--ink);font-family:var(--f-body);font-weight:700;font-size:.8em}
+.dnote{min-height:5.5em;max-width:72ch;background:var(--surface-2);border-radius:8px;padding:12px 14px;font-size:15.5px;line-height:1.55}
+.dnote .scratch{display:block;margin-top:6px;font-size:14px;color:var(--muted)}
+.dnote p{margin:0 0 6px;max-width:none}
+.vlegend{font-size:14px;color:var(--muted);margin:2px 0 0}
+.barfig .seg-a{fill:var(--surface-2);stroke:var(--ink);stroke-width:1.5;transition:fill .3s}
+.barfig .seg-b{fill:var(--blue-bg);stroke:var(--blue);stroke-width:1.5;transition:fill .3s}
+.barfig .f-rest .seg-a{fill:var(--hl)}
+.barfig .f-loop .seg-b{fill:var(--blue-line)}
+.barfig .f-whole .seg-a{fill:var(--hl)}
+.barfig .f-whole .seg-b{fill:var(--blue-line)}
+.sv-beam{stroke:var(--ink);stroke-width:4;stroke-linecap:round}
+.sv-string{stroke:var(--muted);stroke-width:1.2}
+.sv-pan-l{fill:var(--orange-bg);stroke:var(--orange);stroke-width:1.6}
+.sv-pan-r{fill:var(--blue-bg);stroke:var(--blue);stroke-width:1.6}
+.sv-fulcrum{fill:var(--surface-2);stroke:var(--muted);stroke-width:1.4}
+.sv-ok{fill:var(--blue)}
+.guess-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:6px}
+.guess-row label{font-weight:600;font-size:15px}
+#guess{display:block;width:100%;min-width:0;height:44px;margin:2px 0;accent-color:var(--blue)}
+.gout{font-family:var(--f-math);font-size:22px;min-width:3.6em;font-variant-numeric:tabular-nums}
+.gmsg{min-height:3em;font-size:15px;margin:8px 0 0;max-width:none}
+.recap{counter-reset:r;list-style:none;margin:8px 0 0;padding:0;display:grid;gap:2px}
+.recap li{display:grid;grid-template-columns:28px minmax(0,1.3fr) minmax(0,1fr);gap:4px 14px;align-items:baseline;padding:7px 4px;border-bottom:1px solid var(--line);max-width:none}
+.recap li::before{counter-increment:r;content:counter(r);font-weight:700;color:var(--blue-ink);font-size:14px}
+.recap .m{font-size:19px;white-space:normal}
+.recap .w{font-size:14.5px;color:var(--muted)}
+@media (max-width:620px){.recap li{grid-template-columns:24px minmax(0,1fr)}.recap .w{grid-column:2}}
+
+/* ---------- E: iteration & series ---------- */
+.it-line{fill:none;stroke:var(--blue);stroke-width:2.2}
+.it-pt{fill:var(--blue);stroke:var(--surface);stroke-width:2}
+.it-now{fill:var(--ink);stroke:var(--surface);stroke-width:2}
+.it-gap{stroke:var(--red);stroke-width:2;stroke-dasharray:3 3}
+.ser-blk{stroke:var(--surface);stroke-width:1.5}
+.ser-0{fill:var(--blue)}.ser-1{fill:var(--blue);opacity:.8}.ser-2{fill:var(--blue);opacity:.62}.ser-3{fill:var(--blue);opacity:.48}.ser-4{fill:var(--blue);opacity:.36}.ser-5{fill:var(--blue);opacity:.27}.ser-6{fill:var(--blue);opacity:.2}
+.ser-out{fill:none;stroke:var(--ink);stroke-width:1.2}
+table.data{border-collapse:collapse;width:100%;font-size:14.5px;font-variant-numeric:tabular-nums;min-width:520px}
+table.data th{text-align:right;padding:7px 10px;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--blue-ink);background:var(--blue-bg)}
+table.data th:first-child,table.data td:first-child{text-align:left}
+table.data td{text-align:right;padding:6px 10px;border-bottom:1px solid var(--line)}
+table.data tr.dim td{opacity:.3}
+table.data tr.now td{background:var(--hl)}
+
+/* ---------- F: replay buffer & learners ---------- */
+.bufgroups{display:grid;gap:10px}
+.bufgroup .gl{font-size:13px;font-weight:600;color:var(--muted);margin-bottom:4px}
+.bufrow{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px}
+@media (max-width:640px){.bufrow{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.tcard{min-width:0;min-height:56px;padding:5px 4px;border-radius:7px;border:1.5px solid var(--line);background:var(--surface-2);color:var(--ink);font:inherit;font-size:11.5px;line-height:1.25;text-align:center;cursor:pointer;display:flex;flex-direction:column;justify-content:center;gap:1px;font-weight:400}
+.tcard:hover{border-color:var(--blue)}
+.tcard .tr{font-weight:700;font-size:12px}
+.tcard .rw{color:var(--muted)}
+.tcard .nx{color:var(--orange-ink);font-weight:600}
+.tcard.win{background:var(--surface)}
+.tcard[aria-pressed="true"]{background:var(--orange-bg);border-color:var(--orange);border-width:2.5px}
+.learners{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+.learners>div{min-width:0;border-radius:10px;padding:14px;border:1.5px solid var(--line);background:var(--surface)}
+.learners .L{border-color:var(--orange-line)}
+.learners .P{border-color:var(--green-line)}
+.learners h4{margin:0;font-size:16px}
+.learners .L h4{color:var(--orange-ink)}
+.learners .P h4{color:var(--green-ink)}
+.tgt{font-family:var(--f-math);font-size:19px;margin:8px 0 2px;line-height:1.5;overflow-x:auto;white-space:nowrap}
+.tgt .ap{padding:0 4px;border-radius:5px}
+.L .tgt .ap{background:var(--orange-bg);color:var(--orange-ink);box-shadow:0 0 0 1.5px var(--orange-line)}
+.P .tgt .ap{background:var(--green-bg);color:var(--green-ink);box-shadow:0 0 0 1.5px var(--green-line)}
+.tgt-note{font-size:13.5px;color:var(--muted);margin:0 0 10px}
+@media (max-width:720px){.learners{grid-template-columns:1fr}}
+.qrow{display:grid;grid-template-columns:minmax(0,8.6em) minmax(0,1fr) 3.4em;gap:8px;align-items:center;margin:8px 0 26px;font-size:14px}
+.qrow .ql{font-family:var(--f-math);font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qbar{position:relative;height:22px;background:var(--track);border-radius:5px}
+.qbar i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;transition:width .14s linear}
+.L .qbar i{background:var(--orange)}
+.P .qbar i{background:var(--green)}
+.qbar b{position:absolute;top:-5px;bottom:-5px;width:2px;background:var(--ink)}
+.qbar em{position:absolute;top:26px;transform:translateX(-50%);font-size:12px;font-style:normal;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.qrow .qv{font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.sweepline{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.example{margin-top:14px;background:var(--surface-2);border-radius:8px;padding:12px 14px;font-size:15px}
+.example .exrow{display:grid;grid-template-columns:minmax(0,7.5em) minmax(0,1fr);gap:4px 12px;align-items:baseline;margin-top:8px}
+.example .exrow .m{white-space:normal}
+.example .exavg{display:block;font-size:14px;color:var(--muted);margin-top:2px}
+@media (max-width:560px){.example .exrow{grid-template-columns:1fr}}
+
+/* ---------- G: SAC ---------- */
+.split{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+.split>div{min-width:0;border-radius:8px;padding:12px 14px}
+.split .fl{background:var(--orange-bg);border:1px solid var(--orange-line)}
+.split .cn{background:var(--green-bg);border:1px solid var(--green-line)}
+.split .h{font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px}
+.split .fl .h{color:var(--orange-ink)}
+.split .cn .h{color:var(--green-ink)}
+.split ul{margin:0;padding-left:18px;font-size:15px}
+.split li{margin:4px 0}
+@media (max-width:640px){.split{grid-template-columns:1fr}}
+ol.build{max-width:68ch;padding-left:24px}
+ol.build li{margin:6px 0}
+footer{margin-top:64px;padding-top:14px;border-top:1px solid var(--line);color:var(--muted);font-size:13.5px}
+footer p{max-width:none}
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{transition-duration:0s!important;animation-duration:0s!important;scroll-behavior:auto!important}
+}
+</style>
+
+<div class="wrap">
+<div id="srLive" class="sr-only" aria-live="polite"></div>
+
+<!-- =========================================================== 1. HERO -->
+<header id="top">
+  <p class="eyebrow">Companion to Section 5.2.4 · Reinforcement Learning for Real Robots</p>
+  <h1>Whose next action?</h1>
+  <p class="lede">Where does 0.792 come from, and why must \(a'\) come from the policy you are training, never from your log?</p>
+
+  <p>Section 5.2.4 is about a log of your own teleoperation. A critic learns from that log. Every target it builds needs a next action \(a'\). The critic can read \(a'\) off the log, or it can ask the current policy.</p>
+  <p>The book gives two numbers for advancing from \(s_A\). 0.713 is what you get when the critic reads \(a'\) off the log. 0.878 is what you get when it asks the current policy, which always grasps. That second number comes from Section 5.2.2. The first one, \(0.713 = 0.9 \times 0.792\), rests on this line:</p>
+
+  <div class="stuck">
+    <div class="label">Section 5.2.4, the display equation, last two lines</div>
+    <div class="only-wide">
+    \[ \begin{aligned}
+    V^{\pi_\beta}(s_B) &= \class{half}{0.5}\,\big(0.8 + 0.18\,V^{\pi_\beta}(s_B)\big) + \class{half}{0.5} \times 0.81\,V^{\pi_\beta}(s_B) \\
+    &\class{stuckpart}{= 0.4 + 0.495\, V^{\pi_\beta}(s_B) \quad\Longrightarrow\quad V^{\pi_\beta}(s_B) = 0.4 / 0.505 = 0.792}
+    \end{aligned} \]
+    </div>
+    <div class="only-narrow">
+    \[ \begin{aligned}
+    V^{\pi_\beta}(s_B) &= \class{half}{0.5}\,\big(0.8 + 0.18\,V^{\pi_\beta}(s_B)\big) \\
+    &\quad + \class{half}{0.5} \times 0.81\,V^{\pi_\beta}(s_B) \\
+    &\class{stuckpart}{= 0.4 + 0.495\, V^{\pi_\beta}(s_B)} \\
+    &\class{stuckpart}{\Longrightarrow\ V^{\pi_\beta}(s_B) = 0.4 / 0.505 = 0.792}
+    \end{aligned} \]
+    </div>
+    <div class="handnote"><span class="hand">BECAUSE I DID HALF THE TIME!</span><span class="who">your note on the PDF, next to the two 0.5s (orange here)</span></div>
+  </div>
+
+  <p>Your note is right. Both 0.5s are your own 50/50 choice at \(s_B\). The red line is the step you could not follow. It hides six small moves, which are steps 2 to 7 of Part 4, and one idea. The idea is that \(V\) on both sides of an equation is a puzzle with one unknown, and that puzzle has exactly one answer. Part 4 does the moves one at a time.</p>
+  <p><strong>A word on "you".</strong> On this page "you" is you on the gamepad, the driver who wrote the log. The book's title for 5.2.4, "The next action is yours, not the log's", uses "yours" for you the programmer, who computes \(a'\) from the current policy. This page calls that second one "the current policy", so "you" always means the driver.</p>
+
+  <div class="box plain">
+    <div class="bt">In plain words</div>
+    <ul>
+      <li>\(V^{\pi_\beta}(s_B)\) is what being at \(s_B\) is worth when you keep driving the way the log shows: the average discounted return from there. This page shortens it to \(V\). It is one number we do not know yet.</li>
+      <li>\(\pi_\beta\) is the behavior policy, the one that produced the data. Here it is you on the gamepad: at \(s_A\) you advance; at \(s_B\) you grasp half the time and back off half the time.</li>
+      <li>The two orange \(0.5\)s are those two halves.</li>
+      <li>\(0.8 + 0.18\,V\) is what one grasp is worth if you keep driving like you afterward. \(0.8 = 0.8 \times 1\) is the 80% chance of collecting \(+1\) right now. \(0.18\,V = 0.2 \times (0 + 0.9\,V)\): a 20% slip pays 0 now, and you are back at \(s_B\) one step later, so the future \(V\) is discounted once by \(\gamma = 0.9\).</li>
+      <li>\(0.81\,V\) is what one back-off is worth. It takes two steps, back off and then advance, before you are at \(s_B\) again, so \(V\) is discounted twice: \(0.9 \times 0.9 = 0.81\).</li>
+      <li>\(\Longrightarrow\) means "therefore". The numbers \(0.4\), \(0.495\) and \(0.505\) are arithmetic on the line above it.</li>
+    </ul>
+  </div>
+
+  <figure style="margin:22px 0 0">
+    <div class="diagram bench" style="padding:10px 8px;margin:0">
+      <svg viewBox="0 0 720 300" role="img" aria-label="The toy: s_A advances to s_B. At s_B you choose: grasp or back off. After a grasp the world decides: it holds 80 percent of the time and ends the episode, or slips 20 percent of the time and leaves you at s_B. Back off returns you to s_A. You grasp half the time and back off half the time.">
+        <defs>
+          <marker id="wnaHarr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="sv-arrow"/></marker>
+          <marker id="wnaHarrY" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="sv-arrow-you"/></marker>
+          <marker id="wnaHarrB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="sv-arrow-world"/></marker>
+        </defs>
+        <text x="20" y="30" class="sv-tm">γ = 0.9</text>
+        <circle cx="120" cy="150" r="36" class="sv-node"/>
+        <text x="120" y="156" text-anchor="middle" class="sv-tb">s<tspan dy="4" font-size="11">A</tspan></text>
+        <circle cx="400" cy="150" r="36" class="sv-node"/>
+        <text x="400" y="156" text-anchor="middle" class="sv-tb">s<tspan dy="4" font-size="11">B</tspan></text>
+        <rect x="600" y="118" width="110" height="64" rx="6" class="sv-end"/>
+        <text x="655" y="146" text-anchor="middle" class="sv-tb">end</text>
+        <text x="655" y="166" text-anchor="middle" class="sv-tm">episode over</text>
+        <line x1="156" y1="150" x2="361" y2="150" class="sv-edge" marker-end="url(#wnaHarr)"/>
+        <text x="258" y="140" text-anchor="middle" class="sv-t">advance, r = 0</text>
+        <line x1="436" y1="150" x2="597" y2="150" class="sv-edge-world" marker-end="url(#wnaHarrB)"/>
+        <text x="517" y="140" text-anchor="middle" class="sv-t">grasp holds (80%)</text>
+        <text x="517" y="170" text-anchor="middle" class="sv-tm">r = +1, d = 1</text>
+        <path d="M382 118 C352 44, 448 44, 418 118" class="sv-edge-world" marker-end="url(#wnaHarrB)"/>
+        <text x="400" y="36" text-anchor="middle" class="sv-t">grasp slips (20%): r = 0, still at s<tspan dy="3" font-size="10">B</tspan></text>
+        <path d="M380 182 C340 258, 180 258, 140 182" class="sv-edge-you" marker-end="url(#wnaHarrY)"/>
+        <text x="260" y="268" text-anchor="middle" class="sv-t">back off, r = 0, to s<tspan dy="3" font-size="10">A</tspan></text>
+        <line x1="425" y1="176" x2="452" y2="206" stroke-dasharray="3 3" class="sv-edge-you"/>
+        <rect x="452" y="200" width="248" height="52" rx="6" class="sv-tag-you"/>
+        <text x="466" y="221" class="sv-to">You on the pad, at s<tspan dy="3" font-size="10">B</tspan><tspan dy="-3">:</tspan></text>
+        <text x="466" y="241" class="sv-to">grasp 50%, back off 50%</text>
+        <text x="20" y="294" class="sv-tm">s<tspan dy="3" font-size="9">A</tspan><tspan dy="-3">: 6 cm from the cube</tspan></text>
+        <text x="200" y="294" class="sv-tm">s<tspan dy="3" font-size="9">B</tspan><tspan dy="-3">: 2 cm above it</tspan></text>
+        <text x="370" y="294" class="sv-tm"><tspan class="sv-to">orange</tspan>: your choice · <tspan class="sv-tbl">blue</tspan>: the world's</text>
+      </svg>
+    </div>
+    <p class="swipe-hint">Swipe the diagram sideways to see all of it.</p>
+    <figcaption class="small" style="margin-top:8px;max-width:68ch">The toy of Section 5.2.2, redrawn. Orange is your choice, blue is the world's. At \(s_B\) you choose whether to grasp or back off. After a grasp, the world chooses whether it holds or slips. Two of the three ways out of \(s_B\) bring you back to \(s_B\): a slip at once, and a back-off after one advance. That is why \(V\) shows up again on the right side of the equation.</figcaption>
+  </figure>
+
+  <p style="margin-top:18px">What we want is one number, \(V^{\pi_\beta}(s_B)\). Part 2 gets it the obvious way, by playing many episodes and averaging. Part 3 gets it from a single visit to \(s_B\), as an equation. Part 4 solves the equation, and Part 5 checks it two more ways. Parts 6 and 7 show why the book needs this number. It is what a critic learns when it reads \(a'\) off your log, and SAC's critic is built so that it never does.</p>
+
+  <nav class="chips" aria-label="Parts of this page">
+    <a href="#top">1 · The question</a>
+    <a href="#play">2 · Watch yourself play</a>
+    <a href="#branches">3 · One visit, three branches</a>
+    <a href="#slow">4 · The last step, slowly</a>
+    <a href="#roads">5 · Two more roads</a>
+    <a href="#learners">6 · Same log, two learners</a>
+    <a href="#sac">7 · SAC's critic</a>
+    <a href="#words">8 · Words and checkpoint</a>
+  </nav>
+</header>
+
+<!-- =========================================================== 2. MONTE CARLO -->
+<section id="play">
+  <h2><span class="num" aria-hidden="true">2</span><span class="sr-only">Part 2: </span>Watch yourself play</h2>
+  <p>Start at \(s_B\) and drive like the log. Flip a fair coin: heads you grasp, tails you back off. A grasp holds 8 times in 10. The only reward is the \(+1\) when a grasp holds, and every step before it costs a factor of 0.9. So one episode's return is 0.9 multiplied by itself once per step before the success: 1 if the first grasp holds, 0.9 after one slip, 0.81 after a back-off and an advance, and so on.</p>
+  <p>\(V^{\pi_\beta}(s_B)\) is the average of that return over many episodes. That is its definition. Press Play and watch the average settle.</p>
+
+  <div class="bench" id="walk">
+    <div class="bench-h"><span class="t">Episodes from \(s_B\), driven by you</span><span class="s" id="walkNote">Loaded sample: 200 episodes already played with a fixed random seed.</span></div>
+    <div class="diagram">
+      <svg id="walkSvg" viewBox="0 0 720 280" role="img" aria-label="The toy with an orange token that walks one episode at a time">
+        <defs>
+          <marker id="wnaWarr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="sv-arrow"/></marker>
+        </defs>
+        <circle cx="120" cy="150" r="36" class="sv-node"/>
+        <text x="120" y="135" text-anchor="middle" class="sv-tb">s<tspan dy="4" font-size="11">A</tspan></text>
+        <circle cx="400" cy="150" r="36" class="sv-node"/>
+        <text x="400" y="135" text-anchor="middle" class="sv-tb">s<tspan dy="4" font-size="11">B</tspan></text>
+        <rect x="600" y="118" width="110" height="64" rx="6" class="sv-end"/>
+        <text x="655" y="136" text-anchor="middle" class="sv-tb">end</text>
+        <text x="655" y="176" text-anchor="middle" class="sv-tm">+1, then stop</text>
+        <line x1="156" y1="150" x2="361" y2="150" class="sv-edge" marker-end="url(#wnaWarr)"/>
+        <text x="258" y="140" text-anchor="middle" class="sv-t">advance (×0.9)</text>
+        <line x1="436" y1="150" x2="597" y2="150" class="sv-edge" marker-end="url(#wnaWarr)"/>
+        <text x="517" y="140" text-anchor="middle" class="sv-t">grasp holds</text>
+        <path d="M382 118 C352 44, 448 44, 418 118" class="sv-edge" marker-end="url(#wnaWarr)"/>
+        <text x="400" y="36" text-anchor="middle" class="sv-t">grasp slips (×0.9)</text>
+        <path d="M380 182 C340 258, 180 258, 140 182" class="sv-edge" marker-end="url(#wnaWarr)"/>
+        <text x="260" y="270" text-anchor="middle" class="sv-t">back off (×0.9)</text>
+        <path id="mvAdv" class="sv-hidden" d="M120 150 L400 150"/>
+        <path id="mvHold" class="sv-hidden" d="M400 150 L655 150"/>
+        <path id="mvSlip" class="sv-hidden" d="M400 150 L382 118 C352 44, 448 44, 418 118 L400 150"/>
+        <path id="mvBack" class="sv-hidden" d="M400 150 L380 182 C340 258, 180 258, 140 182 L120 150"/>
+        <g id="floatLayer"></g>
+        <circle id="wTok" cx="400" cy="150" r="11" class="tok"/>
+      </svg>
+    </div>
+    <p class="swipe-hint">Swipe the diagram sideways to see all of it.</p>
+    <div class="walk-status">
+      <div><div class="label">Episode</div><div class="v" id="wEp">201</div></div>
+      <div><div class="label">Last move</div><div class="v" id="wLast">waiting at s<sub>B</sub></div></div>
+      <div><div class="label">Discount so far</div><div class="v" id="wMult">1</div></div>
+      <div><div class="label">Average return</div><div class="v" id="wAvg">0.796</div></div>
+    </div>
+    <div class="trail" id="wTrail"><span class="small">This episode's moves appear here.</span></div>
+    <div class="controls">
+      <button id="wPlay">Play</button>
+      <button class="ghost" id="wStep">Step one move</button>
+      <button class="ghost" id="wRun">Run 1,000 instantly</button>
+      <button class="ghost" id="wReset">Reset</button>
+    </div>
+    <div class="grid2 charts" style="margin-top:18px">
+      <div>
+        <div class="label">Running average of returns</div>
+        <svg id="mcChart" class="chart" viewBox="0 0 480 270" role="img" aria-label="Running average of the episode returns, with a dashed reference line at 0.792"></svg>
+        <p class="vlegend">Dots: single episode returns (1, 0.9, 0.81, ...). Blue line: the average so far. Dashed line: 0.792.</p>
+      </div>
+      <div>
+        <div class="label">First move of each episode</div>
+        <div class="tally" id="mcTally"></div>
+        <p class="vlegend" style="margin-top:6px">Tick marks show the chances the tree in Part 3 uses.</p>
+        <div class="label" style="margin-top:14px">Latest episodes</div>
+        <ul class="eplog" id="mcLog"></ul>
+      </div>
+    </div>
+  </div>
+
+  <p>This is the definition of \(V^{\pi_\beta}(s_B)\), acted out, and it works. It is also slow. The returns jump between 1, 0.9, 0.81 and smaller, so the average wanders. After 100 episodes the average lands within about 0.044 of the answer 19 times in 20. After 1,000 episodes, within about 0.014. A run of 100,000 episodes averaged 0.7925.</p>
+  <p>Why so slow? One return's spread is about 0.22. The average's spread shrinks only with the square root of the number of episodes: ten times more episodes, about three times less noise. So one more correct decimal, ten times less noise, costs a hundred times more episodes, and on a real arm every episode is time at the pad.</p>
+  <p>The first-move tally hints at something better. About 40% of episodes end on the very first grasp, about 10% slip first, and about 50% back off first. Those three cases are the whole story of one visit to \(s_B\). Reasoning about that one visit gives the exact number.</p>
+</section>
+
+<!-- =========================================================== 3. TREE -->
+<section id="branches">
+  <h2><span class="num" aria-hidden="true">3</span><span class="sr-only">Part 3: </span><span>One visit to <span class="nw">\(s_B\),</span> three branches</span></h2>
+  <p>Stand at \(s_B\) once, about to flip your coin. Three things can happen. One of them ends the episode. The other two bring you back to \(s_B\), in the same spot, facing the same coin. From there, the rest of the episode is worth \(V\) again: the very number we are looking for, shrunk by the discount for the steps it took to come back.</p>
+
+  <div class="bench" id="treeBench">
+    <div class="bench-h"><span class="t">Every way one visit can go</span><span class="s">On the tree, orange is your coin and blue is the world's.</span></div>
+    <div class="diagram">
+      <svg id="treeSvg" viewBox="0 0 720 250" role="img" aria-label="Probability tree: from s_B you grasp with chance 0.5, then it holds with chance 0.8 or slips with chance 0.2; or you back off with chance 0.5.">
+        <line x1="344" y1="58" x2="252" y2="111" class="sv-edge" data-b="0 1" stroke-width="2"/>
+        <line x1="376" y1="58" x2="592" y2="188" class="sv-edge" data-b="2" stroke-width="2"/>
+        <line x1="230" y1="128" x2="132" y2="188" class="sv-edge" data-b="0" stroke-width="2"/>
+        <line x1="250" y1="128" x2="348" y2="188" class="sv-edge" data-b="1" stroke-width="2"/>
+        <circle cx="360" cy="38" r="26" class="sv-node"/>
+        <text x="360" y="44" text-anchor="middle" class="sv-tb">s<tspan dy="4" font-size="11">B</tspan></text>
+        <circle cx="240" cy="120" r="12" class="sv-node"/>
+        <text x="290" y="78" text-anchor="end" class="sv-to">you grasp · 0.5</text>
+        <text x="492" y="112" text-anchor="start" class="sv-to">you back off · 0.5</text>
+        <text x="166" y="160" text-anchor="end" class="sv-tbl">holds · 0.8</text>
+        <text x="306" y="160" text-anchor="start" class="sv-tbl">slips · 0.2</text>
+        <rect x="30" y="192" width="180" height="46" rx="6" class="sv-end"/>
+        <text x="120" y="212" text-anchor="middle" class="sv-t" font-weight="700">grasp, holds</text>
+        <text x="120" y="230" text-anchor="middle" class="sv-tm">chance 0.5 × 0.8 = 0.4</text>
+        <rect x="270" y="192" width="180" height="46" rx="6" class="sv-node"/>
+        <text x="360" y="212" text-anchor="middle" class="sv-t" font-weight="700">grasp, slips</text>
+        <text x="360" y="230" text-anchor="middle" class="sv-tm">chance 0.5 × 0.2 = 0.1</text>
+        <rect x="510" y="192" width="180" height="46" rx="6" class="sv-node"/>
+        <text x="600" y="212" text-anchor="middle" class="sv-t" font-weight="700">back off</text>
+        <text x="600" y="230" text-anchor="middle" class="sv-tm">chance 0.5</text>
+      </svg>
+    </div>
+    <p class="swipe-hint">Swipe the diagram sideways to see all of it.</p>
+    <div class="leaves">
+      <div class="leaf" data-leaf="0">
+        <h4>Grasp, and it holds</h4>
+        <div class="path">chance 0.5 × 0.8 = 0.4</div>
+        <p>You collect +1 right now. The episode is over, so nothing comes after it.</p>
+        <div class="contrib">adds 0.4 × 1 = <span class="chip" data-src="0">0.4</span></div>
+      </div>
+      <div class="leaf" data-leaf="1">
+        <h4>Grasp, and it slips</h4>
+        <div class="path">chance 0.5 × 0.2 = 0.1</div>
+        <p>You collect 0. One step later you are at \(s_B\) again, still you. The future from there is worth \(V\), discounted once: \(0.9\,V\).</p>
+        <div class="contrib">adds 0.1 × 0.9 × <i>V</i> = <span class="chip cv" data-src="1">0.09<i>V</i></span></div>
+      </div>
+      <div class="leaf" data-leaf="2">
+        <h4>Back off</h4>
+        <div class="path">chance 0.5</div>
+        <p>You collect 0. Back off, then advance: two steps later you are at \(s_B\) again. Discounted twice: \(0.9 \times 0.9 = 0.81\).</p>
+        <div class="contrib">adds 0.5 × 0.81 × <i>V</i> = <span class="chip cv" data-src="2">0.405<i>V</i></span></div>
+      </div>
+    </div>
+    <div class="label" style="margin-top:16px;text-align:center">Add the three branches</div>
+    <div class="sumrow" id="sumRow">
+      <span><i>V</i></span><span class="op">=</span>
+      <span class="chip" data-slot="0">0.4</span><span class="op">+</span>
+      <span class="chip cv" data-slot="1">0.09<i>V</i></span><span class="op">+</span>
+      <span class="chip cv" data-slot="2">0.405<i>V</i></span><span class="op">=</span>
+      <span class="chip" data-slot="3">0.4</span><span class="op">+</span>
+      <span class="chip cv" data-slot="4">0.495<i>V</i></span>
+    </div>
+    <div class="controls" style="justify-content:center">
+      <button id="treePlay">Replay the three branches</button>
+    </div>
+  </div>
+
+  <p>Why do we add? \(V\) is an average over everything that can happen. Each branch contributes its chance times what it is worth, and the three chances cover every case: \(0.4 + 0.1 + 0.5 = 1\).</p>
+  <p>Read the result in words. One visit to \(s_B\) is worth 0.4 from this visit's reward, plus 0.495 of a fresh copy of itself. You come back to \(s_B\) with chance \(0.1 + 0.5 = 0.6\). The 0.495 is that chance with each way of coming back weighted by its discount: \(0.1 \times 0.9 + 0.5 \times 0.81\) \(= 0.09 + 0.405\) \(= 0.495\).</p>
+
+  <h3>The book's line is the same sum, grouped by your choice</h3>
+  <p>The book does not split the grasp into holds and slips. It groups by what you chose first, so each group is an action value of yours:</p>
+  <div class="bench scrollx" style="padding:14px 10px">
+    <div class="brace-eq" role="group" aria-label="V equals 0.5 times the bracket 0.8 plus 0.18 V, plus 0.5 times 0.81 V">
+      <div class="g"><div class="e"><i>V</i> =</div></div>
+      <div class="gg">
+        <div class="g you"><div class="e">0.5</div><div class="u"></div><div class="n">you grasp half the time</div></div>
+        <div class="g qg"><div class="e"><span class="inner">(0.8 + 0.18<i>V</i>)</span></div><div class="u"></div><div class="n">Q<sup>π<sub>β</sub></sup>(s<sub>B</sub>, grasp): one grasp, then you keep driving like you</div></div>
+      </div>
+      <div class="g"><div class="e">+</div></div>
+      <div class="gg">
+        <div class="g you"><div class="e">0.5</div><div class="u"></div><div class="n">you back off half the time</div></div>
+        <div class="g"><div class="e">×</div></div>
+        <div class="g qb"><div class="e"><span class="inner">0.81<i>V</i></span></div><div class="u"></div><div class="n">Q<sup>π<sub>β</sub></sup>(s<sub>B</sub>, back off): back off, advance, and you are at s<sub>B</sub> again</div></div>
+      </div>
+    </div>
+  </div>
+  <ul class="prose">
+    <li>\(0.8\) inside the bracket is \(0.8 \times 1\): the grasp holds 80% of the time and pays \(+1\).</li>
+    <li>\(0.18\,V\) is \(0.2 \times 0.9 \times V\): a 20% slip, one step of discount, and then the value of standing at \(s_B\) as you.</li>
+    <li>\(0.81\,V\) is \(0.9 \times 0.9 \times V\): two steps of discount, then the same value.</li>
+  </ul>
+  <p>Open the bracket and the tree's three branches fall out: \(0.5 \times 0.8 = 0.4\), \(0.5 \times 0.18\,V = 0.09\,V\), and \(0.5 \times 0.81\,V = 0.405\,V\). The book's line and the tree are the same sum.</p>
+
+  <h3>After a slip, the future is worth \(V\)</h3>
+  <p>This is the one subtle point in the setup, and it is where 5.2.4 differs from 5.2.2. After a slip you are back at \(s_B\). What happens next depends on who is driving.</p>
+  <div class="contrast">
+    <div style="border-color:var(--green-line)">
+      <div class="h pol">Section 5.2.2: the policy \(\pi\) always grasps</div>
+      <p>After a slip, \(\pi\) grasps again. So the future is worth \(Q^\pi(s_B,\text{grasp})\), the grasp's own value. Write \(Q\) for it:</p>
+      <div class="mlines">
+        <span class="m"><i>Q</i> = 0.8 + 0.18 <i>Q</i></span>
+        <span class="m"><i>Q</i> − 0.18 <i>Q</i> = 0.8, &nbsp;so&nbsp; 0.82 <i>Q</i> = 0.8</span>
+        <span class="m"><i>Q</i> = 0.8 / 0.82 = 0.976</span>
+      </div>
+      <p class="small">(The same move Part 4 does slowly.)</p>
+    </div>
+    <div style="border-color:var(--orange-line)">
+      <div class="h you">Section 5.2.4: you drive 50/50</div>
+      <p>After a slip, you flip your coin again. You might grasp, you might back off. So the future is worth \(V^{\pi_\beta}(s_B)\), the value of being at \(s_B\) as you:</p>
+      <div class="mlines">
+        <span class="m">Q<sup>π<sub>β</sub></sup>(s<sub>B</sub>, grasp) = 0.8 + 0.18 <i>V</i></span>
+      </div>
+    </div>
+  </div>
+  <p><strong>Why \(V\) and not \(Q(\text{grasp})\)?</strong> Under \(\pi\) the next move after a slip is certain: grasp. So the value of standing at \(s_B\) is simply \(Q^\pi(s_B, \text{grasp})\). The two are one number. Under you, standing at \(s_B\) is a coin flip between two action values, so its value is their 50/50 average:</p>
+  <p>\[ \begin{aligned} V &= 0.5 \times Q^{\pi_\beta}(s_B, \text{grasp}) \\ &\quad + 0.5 \times Q^{\pi_\beta}(s_B, \text{back off}). \end{aligned} \]</p>
+  <p>This is 5.2.4's whole question in one transition. The slip itself is the world's doing. What it is worth afterward depends only on who picks the next action.</p>
+  <p>Once \(V = 0.792\) is known (Part 4), both of your action values follow, and their 50/50 average is \(V\), by the line above:</p>
+  <div class="scrollx mlines">
+    <span class="m">Q<sup>π<sub>β</sub></sup>(s<sub>B</sub>, grasp) = 0.8 + 0.18 × 0.792 = 0.8 + 0.143 = 0.943</span>
+    <span class="m">Q<sup>π<sub>β</sub></sup>(s<sub>B</sub>, back off) = 0.81 × 0.792 = 0.642</span>
+    <span class="m">0.5 × 0.943 + 0.5 × 0.642 = 0.4715 + 0.321 = 0.7925</span>
+  </div>
+  <p class="small">0.7925 is 0.792 up to rounding: the last digit moves only because 0.943 and 0.642 are rounded. With all their decimals, 0.4713 + 0.3208 = 0.7921.</p>
+</section>
+
+<!-- =========================================================== 4. SLOW MOTION -->
+<section id="slow">
+  <h2><span class="num" aria-hidden="true">4</span><span class="sr-only">Part 4: </span>The last step in slow motion</h2>
+  <p>What we want: the number \(V\) in \(V = 0.4 + 0.495\,V\).</p>
+  <p>The obvious attempt is to compute the right side. That fails at once. The right side needs \(V\), and \(V\) is the number we do not have. The line looks like a circular definition, a word defined using itself.</p>
+  <p>The fix is to read the line as a puzzle: which number \(V\) makes the two sides equal? Try 0.5. The right side gives \(0.4 + 0.495 \times 0.5\) \(= 0.4 + 0.2475\) \(= 0.6475\). That is bigger than 0.5, so 0.5 is too small. Try 1.0. The right side gives \(0.4 + 0.495 \times 1.0\) \(= 0.4 + 0.495\) \(= 0.895\). That is smaller than 1.0, so 1.0 is too big. The answer is somewhere between 0.5 and 1.0.</p>
+  <p>There is only one answer, for a simple reason. When the guess goes up by 1, the left side goes up by 1, but the right side goes up by only 0.495. So the left side catches up with the right side exactly once.</p>
+
+  <div class="box plain">
+    <div class="bt">Warm-up with round numbers</div>
+    <p>"A number is 4 plus half of itself." What is the number?</p>
+    <p>Take half of the number away from both sides. On the left, the whole number minus half of it leaves half the number. On the right, 4 plus half the number minus half the number leaves 4. So half the number is 4, and the number is 8.</p>
+    <p>Check: 4 + half of 8 = 4 + 4 = 8. Our line is the same puzzle, with 0.4 in place of 4 and 0.495 in place of one half.</p>
+  </div>
+
+  <p>The goal of every step below is a line that reads "\(V\) = a plain number". To get there, every \(V\) has to end up on one side. Each step makes one move. The earlier lines stay on screen, and copies of the terms fly down so you can see where each new term came from.</p>
+
+  <div class="bench stepper" id="stepper" role="group" aria-label="Step-through of the algebra">
+    <div class="step-top">
+      <span class="stepcount">Step <b id="dNum">1</b> of 8</span>
+      <div class="pbar" aria-hidden="true"><i id="dBar"></i></div>
+    </div>
+    <div class="controls" style="margin-top:10px">
+      <button class="ghost" id="dPrev" aria-label="Previous step">← Prev</button>
+      <button id="dNext" aria-label="Next step">Next →</button>
+      <button class="ghost" id="dAuto">Auto-play</button>
+      <button class="ghost" id="dRestart">Restart</button>
+      <span class="small">The left and right arrow keys also step.</span>
+    </div>
+    <ol class="deriv" id="deriv" aria-label="The derivation so far"></ol>
+    <div class="dnote" id="dNote" aria-live="polite"></div>
+  </div>
+
+  <div class="grid2">
+    <div class="bench" style="margin:0">
+      <div class="bench-h"><span class="t">The bar picture</span><span class="s">Steps 4 to 7 in one drawing</span></div>
+      <svg id="barSvg" class="barfig" viewBox="0 0 360 236" role="img" aria-label="A bar V split into 50.5 percent, which is 0.4, and 49.5 percent, which is 0.495 V. If 50.5 percent is 0.4, then 1 percent is 0.00792 and the whole bar is 0.792.">
+        <g id="barG">
+          <text x="180" y="18" text-anchor="middle" class="sv-t" font-weight="700">the whole bar is <tspan font-style="italic">V</tspan></text>
+          <path d="M10 38 L10 28 L350 28 L350 38" fill="none" class="sv-axis"/>
+          <rect x="10" y="44" width="171.7" height="48" rx="3" class="seg-a"/>
+          <rect x="181.7" y="44" width="168.3" height="48" rx="3" class="seg-b"/>
+          <text x="96" y="75" text-anchor="middle" class="sv-tbig">0.4</text>
+          <text x="266" y="75" text-anchor="middle" class="sv-tbig">0.495 <tspan font-style="italic">V</tspan></text>
+          <text x="96" y="113" text-anchor="middle" class="sv-t">50.5% of the bar</text>
+          <text x="96" y="130" text-anchor="middle" class="sv-tm">earned on this visit</text>
+          <text x="266" y="113" text-anchor="middle" class="sv-t">49.5% of the bar</text>
+          <text x="266" y="130" text-anchor="middle" class="sv-tm">earned on later visits</text>
+          <text x="10" y="166" class="sv-t">50.5% of <tspan font-style="italic">V</tspan> is 0.4.</text>
+          <text x="10" y="190" class="sv-t">So 1% of <tspan font-style="italic">V</tspan> is 0.4 ÷ 50.5 = 0.00792.</text>
+          <text x="10" y="214" class="sv-t" font-weight="700">So 100% of <tspan font-style="italic">V</tspan> is 100 × 0.00792 = 0.792.</text>
+        </g>
+      </svg>
+      <p class="small" style="margin:8px 0 0">\(V = 0.4 + 0.495\,V\) says: the whole bar is 0.4 plus 49.5% of itself. The rest of the bar, 100% − 49.5% = 50.5%, must be the 0.4.</p>
+    </div>
+    <div class="bench" style="margin:0">
+      <div class="bench-h"><span class="t">Guess and check</span><span class="s">The balance levels only at 0.792</span></div>
+      <svg id="balSvg" viewBox="0 0 360 236" role="img" aria-label="A balance: the left pan holds your guess, the right pan holds 0.4 plus 0.495 times your guess"></svg>
+      <div class="guess-row">
+        <label for="guess">Your guess for <i>V</i></label>
+        <output id="gOut" class="gout" for="guess" aria-live="off">0.500</output>
+      </div>
+      <input type="range" id="guess" min="0" max="1" step="0.001" value="0.5" aria-describedby="gMsg">
+      <div class="controls" style="margin-top:4px">
+        <button class="ghost small-btn" data-n="-0.001" aria-label="Lower the guess by 0.001">− 0.001</button>
+        <button class="ghost small-btn" data-n="0.001" aria-label="Raise the guess by 0.001">+ 0.001</button>
+        <button class="ghost small-btn" data-g="0.5">Try 0.5</button>
+        <button class="ghost small-btn" data-g="1">Try 1.0</button>
+        <button class="ghost small-btn" data-g="0.792">Try 0.792</button>
+      </div>
+      <p class="gmsg" id="gMsg" aria-live="polite"></p>
+    </div>
+  </div>
+
+  <div class="box analogy">
+    <div class="bt">Analogy: a level balance</div>
+    <p>An equation is a balance that is level. You may do anything to it, as long as you do the same thing to both pans. Take 0.495&#8202;V off both pans (step 5), or make both pans 1/0.505 = 1.98 times as heavy (step 7), and it stays level. Dividing by 0.505 is that second move.</p>
+    <p>The guess widget above uses the balance differently. It tests a guess, and only the right guess levels it.</p>
+    <p><strong>Where the analogy stops:</strong> on a real balance you can see the weights. Here \(V\) is a covered weight of unknown size, and the right pan holds 0.495 of whatever the left pan holds, so the two pans are linked. The balance pictures the rule "same change on both sides". It does not show why there is only one answer.</p>
+  </div>
+
+  <div class="bench" id="recap">
+    <div class="bench-h"><span class="t">The whole solution on one card</span><span class="s"><i>V</i> is short for V<sup>π<sub>β</sub></sup>(s<sub>B</sub>)</span></div>
+    <ol class="recap">
+      <li><span class="m"><i>V</i> = 0.5 (0.8 + 0.18<i>V</i>) + 0.5 × 0.81<i>V</i></span><span class="w">The book's line. You grasp half the time, you back off half the time.</span></li>
+      <li><span class="m"><i>V</i> = 0.4 + 0.09<i>V</i> + 0.5 × 0.81<i>V</i></span><span class="w">Open the bracket: 0.5 × 0.8 = 0.4 and 0.5 × 0.18<i>V</i> = 0.09<i>V</i>.</span></li>
+      <li><span class="m"><i>V</i> = 0.4 + 0.09<i>V</i> + 0.405<i>V</i></span><span class="w">Multiply: 0.5 × 0.81 = 0.405.</span></li>
+      <li><span class="m"><i>V</i> = 0.4 + 0.495<i>V</i></span><span class="w">Collect the <i>V</i> terms: 0.09 + 0.405 = 0.495. The 0.4 has no <i>V</i>, so it stays on its own.</span></li>
+      <li><span class="m"><i>V</i> − 0.495<i>V</i> = 0.4</span><span class="w">Take 0.495<i>V</i> away from both sides. Now every <i>V</i> is on the left.</span></li>
+      <li><span class="m">0.505<i>V</i> = 0.4</span><span class="w">One <i>V</i> minus 0.495 of a <i>V</i> leaves (1 − 0.495) = 0.505 of a <i>V</i>.</span></li>
+      <li><span class="m"><i>V</i> = 0.4 / 0.505 = 0.792</span><span class="w">Divide both sides by 0.505.</span></li>
+      <li><span class="m">0.4 + 0.495 × 0.792 = 0.4 + 0.392 = 0.792 ✓</span><span class="w">Check in line 4: the right side gives back the number you put in.</span></li>
+    </ol>
+  </div>
+
+  <div class="box check">
+    <div class="bt">Your turn: the same move, anywhere</div>
+    <p>Any line of the form \(V = a + b\,V\), with \(b\) below 1, solves the same way. Take \(b\,V\) from both sides: \(V - b\,V = a\). Factor: \((1 - b)\,V = a\). Divide: \(V = a / (1 - b)\).</p>
+    <ul>
+      <li>Section 5.2.2: \(a = 0.8\), \(b = 0.18\), so \(Q = 0.8 / 0.82 = 0.976\).</li>
+      <li>This page: \(a = 0.4\), \(b = 0.495\), so \(V = 0.4 / 0.505 = 0.792\).</li>
+    </ul>
+    <p>Now try your rig's \(\gamma = 0.97\) in place of 0.9. A slip costs one step of discount, 0.97. A back-off costs two, \(0.97 \times 0.97 = 0.9409\). So the line is \(V = 0.5\,(0.8 + 0.2 \times 0.97\,V)\) \(+\; 0.5 \times 0.9409\,V\). Solve it before you read on.</p>
+    <p><strong>Answer, to check yourself.</strong> \(0.2 \times 0.97 = 0.194\), so the bracket is \(0.8 + 0.194\,V\). Open it: \(0.5 \times 0.8 = 0.4\) and \(0.5 \times 0.194\,V = 0.097\,V\). Multiply: \(0.5 \times 0.9409\,V = 0.47045\,V\). Collect: \(0.097 + 0.47045 = 0.56745\), so \(V = 0.4 + 0.56745\,V\). Take \(0.56745\,V\) from both sides: \(0.43255\,V = 0.4\). Divide: \(V = 0.4 / 0.43255 = 0.925\). A gentler discount makes coming back worth more, so \(V\) rises from 0.792 to 0.925.</p>
+  </div>
+</section>
+
+<!-- =========================================================== 5. TWO MORE ROADS -->
+<section id="roads">
+  <h2><span class="num" aria-hidden="true">5</span><span class="sr-only">Part 5: </span>Two more roads to 0.792</h2>
+  <p>If moving \(V\) across the equals sign still feels like a trick, here are two ways to watch the numbers climb to 0.792 by plain adding and multiplying. They produce the same numbers, sweep for sweep.</p>
+
+  <div class="bench" id="roadsBench">
+    <div class="grid2 charts">
+      <div>
+        <div class="label">Road 1: repeat the update</div>
+        <p class="small" style="margin:4px 0 6px">Start from the guess 0. Put it into the right side, \(0.4 + 0.495 \times \text{guess}\), and use the result as the next guess. Repeat. Each repeat is one sweep, as in Section 5.2.2, done to one number.</p>
+        <svg id="itSvg" class="chart" viewBox="0 0 440 270" role="img" aria-label="Successive guesses 0, 0.4, 0.598, 0.696 and so on, climbing toward 0.792"></svg>
+      </div>
+      <div>
+        <div class="label">Road 2: add up the visits</div>
+        <p class="small" style="margin:4px 0 6px">Visit 1 to \(s_B\) earns 0.4 on average. Visit 2 counts with weight 0.495, visit 3 with \(0.495^2\), and so on: visit \(k\) counts with weight \(0.495^{k-1}\).</p>
+        <svg id="serSvg" class="chart" viewBox="0 0 440 225" role="img" aria-label="A stacked bar of 0.4, then 0.198, then 0.098 and smaller pieces, adding up to 0.792"></svg>
+        <p class="vlegend">Dots: the total after 1, 2, 3, ... visits. Visit \(k\) adds \(0.4 \times 0.495^{k-1}\), about half as much as the visit before.</p>
+      </div>
+    </div>
+    <div class="controls">
+      <button id="rdPlay">Play both, one sweep at a time</button>
+      <button class="ghost" id="rdAll">Show all sweeps</button>
+      <span class="sweepline" id="rdNote">Showing all 11 sweeps.</span>
+    </div>
+    <div class="scrollx" style="margin-top:12px">
+      <table class="data" id="rdTable" aria-label="Iteration and series side by side"></table>
+    </div>
+  </div>
+
+  <p>Road 2 written as one line:</p>
+  <p>\[ \begin{aligned} V &= 0.4\,\big(1 + 0.495 + 0.495^2 + 0.495^3 + \cdots\big) \\ &= \frac{0.4}{1 - 0.495} = \frac{0.4}{0.505} = 0.792 . \end{aligned} \]</p>
+  <div class="box plain">
+    <div class="bt">In plain words</div>
+    <ul>
+      <li>\(0.4\) is what one visit to \(s_B\) earns from its own reward, on average: \(0.5 \times 0.8 \times 1\).</li>
+      <li>Visit 1 counts with weight 1, visit 2 with weight \(0.495\), visit 3 with \(0.495^2\), and so on. Each weight is how likely you are to get that far, with the discount for the steps taken.</li>
+      <li>The bracket adds up the weights of all visits. The table reaches 0.792 by adding these, no algebra needed.</li>
+      <li>To get the exact value without adding forever, you need Part 4's move once more. Call the bracket \(S\). Then \(0.495 + 0.495^2 + 0.495^3 + \cdots\) \(= 0.495 \times (1 + 0.495 + 0.495^2 + \cdots)\) \(= 0.495\,S\), so \(S = 1 + 0.495\,S\). Steps 5 to 7 give \(S - 0.495\,S = 1\), then \(0.505\,S = 1\), then \(S = 1/0.505 = 1.980\).</li>
+      <li>\(V = 0.4 \times 1.980 = 0.792\).</li>
+    </ul>
+  </div>
+  <p>The table shows the two roads are one road. The guess after \(k\) sweeps equals the sum of the first \(k\) visits. Watch it happen. Sweep 2: \(0.4 + 0.495 \times 0.4\) \(= 0.4 + 0.198\) \(= 0.598\). Sweep 3: \(0.4 + 0.495 \times (0.4 + 0.198)\) \(= 0.4 + 0.198 + 0.098\) \(= 0.696\). Each sweep pushes the old total one visit later and adds a fresh 0.4 in front.</p>
+  <p>The last two columns show how fast it closes in: the gap to 0.792 shrinks by the factor 0.495 every sweep. Section 5.2.2's table did the same with the factor \(0.18 = 0.2 \times 0.9\), the chance of looping times the discount. Here the loop factor is 0.495.</p>
+
+  <div class="box analogy">
+    <div class="bt">Analogy: an echo</div>
+    <p>Shout into a canyon. You hear the shout, then an echo, then an echo of the echo, each quieter than the last by the same factor. The total sound is the shout plus a fixed fraction of the total sound. <strong>Where the analogy stops:</strong> an echo is one sound fading with distance. Here the "echoes" are later visits that may or may not happen, weighted by their chance and by the discount. The total is finite only because the factor 0.495 is below 1. With 1.0 in its place, the line would read \(V = 0.4 + V\), which no number satisfies: the canyon would ring forever.</p>
+  </div>
+</section>
+
+<!-- =========================================================== 6. TWO LEARNERS -->
+<section id="learners">
+  <h2><span class="num" aria-hidden="true">6</span><span class="sr-only">Part 6: </span>Same log, two learners</h2>
+  <p>Now the question 5.2.4 is about. The robot never hands you the chances 0.5, 0.8 and 0.2. It hands you a replay buffer of transitions from your teleop. A critic learns \(Q\) from them with Section 5.2.3's target, \(y = r + \gamma\,(1-d)\,Q(s', a')\), one target per stored transition.</p>
+  <p>Every fact the target needs from the world, \(r\), \(s'\) and \(d\), is in the buffer. \(Q\) is the learner's own current estimate: here a table of three numbers, one per state-action pair. The one choice left is \(a'\).</p>
+  <p>The obvious move is to read \(a'\) off the log as well. Each stored transition into \(s_B\) is followed in the log by your next move, so a candidate \(a'\) is right there. Below, two learners train on the same 30 transitions. They differ in one symbol.</p>
+
+  <div class="key-wrap">
+    \[ \begin{aligned}
+    \text{Learner L:}\quad y &= r + \gamma\,(1-d)\,Q\big(s',\, \class{fromlog}{a'_{\text{log}}}\big) \\
+    \text{Learner P:}\quad y &= r + \gamma\,(1-d)\,Q\big(s',\, \class{nowpart}{\pi(s')}\big)
+    \end{aligned} \]
+  </div>
+  <div class="box plain">
+    <div class="bt">In plain words</div>
+    <ul>
+      <li>\(y\) is the target that \(Q(s,a)\) is pulled toward, one per stored transition \((s, a, r, s', d)\).</li>
+      <li>\(r\) is that transition's reward, and \(\gamma = 0.9\) is the discount.</li>
+      <li>\(d\) is the termination flag: 1 when the grasp held and the episode ended. Then \((1-d) = 0\) switches the future off.</li>
+      <li>\(s'\) is the stored next state.</li>
+      <li>\(Q(s', a')\) is the learner's current estimate for the next state and next action.</li>
+      <li><span class="you">\(a'_{\text{log}}\)</span> is the move you actually made next, as the log shows.</li>
+      <li><span class="pol">\(\pi(s')\)</span> is what the current policy does at \(s'\): advance at \(s_A\), grasp at \(s_B\).</li>
+      <li>L stands for log, P for policy.</li>
+      <li>One sweep moves every \(Q\) entry to the average of its targets, because a squared-error fit lands on the average (Section 5.2.3).</li>
+    </ul>
+  </div>
+
+  <div class="bench" id="bufBench">
+    <div class="bench-h"><span class="t">Your replay buffer: 30 logged transitions</span><span class="s">Exact proportions of your 50/50 driving. Tap a card to see its two targets.</span></div>
+    <div class="bufgroups" id="bufGroups"></div>
+    <div class="example" id="example"></div>
+    <div class="controls">
+      <button id="fSweep">Sweep once</button>
+      <button class="ghost" id="fRun">Run</button>
+      <button class="ghost" id="fReset">Reset to zero</button>
+      <span class="sweepline" id="fNote">After 40 sweeps.</span>
+    </div>
+    <div class="learners">
+      <div class="L">
+        <h4>Learner L: \(a'\) read off the log</h4>
+        <div class="tgt">y = r + γ(1 − d) Q(s′, <span class="ap">a′<sub>log</sub></span>)</div>
+        <p class="tgt-note">a′ is the next move you made, as stored.</p>
+        <div id="qL"></div>
+      </div>
+      <div class="P">
+        <h4>Learner P: \(a'\) from the current policy</h4>
+        <div class="tgt">y = r + γ(1 − d) Q(s′, <span class="ap">π(s′)</span>)</div>
+        <p class="tgt-note">a′ is what π does at s′: grasp at s<sub>B</sub>, advance at s<sub>A</sub>.</p>
+        <div id="qP"></div>
+      </div>
+    </div>
+    <p class="vlegend" style="margin-top:8px">Tick marks show where each estimate settles, computed by running the same sweep 500 times.</p>
+  </div>
+  <p>Learner P's sweeps reproduce Section 5.2.2's sweep table row for row. Press Reset to zero, then Sweep once three times. Learner P shows advance 0.850, grasp 0.970 and back off 0.648, the table's sweep 3.</p>
+
+  <h3>How it fails</h3>
+  <p>Both learners settle, in different places. Nothing in Learner L is broken. Its numbers are exact. They answer a different question.</p>
+  <p>Take Learner L's ten targets for \((s_A, \text{advance})\). Five used your logged grasp: \(0.9 \times Q(s_B, \text{grasp}) = 0.9 \times 0.943\). Five used your logged back off: \(0.9 \times Q(s_B, \text{back off}) = 0.9 \times 0.642\). Their average is \(0.9 \times (0.5 \times 0.943 + 0.5 \times 0.642)\). The bracket is your 50/50 average of your two action values, which is \(V = 0.792\) (Part 3). So the average target is \(0.9 \times 0.792 = 0.713\). The log's 5/5 split flipped your coin for the learner.</p>
+  <p>The same happens after the two slips. After one you grasped, and after the other you backed off. So those two targets also average to \(0.9 \times V = 0.713\), the same mix. That is Part 3's subtle point, now coming out of the data: \(Q(s_B, \text{grasp})\) \(= (8 \times 1 + 2 \times 0.713) / 10\) \(= 0.8 + 0.1426\) \(= 0.943\).</p>
+  <p>So Learner L has learned \(Q^{\pi_\beta}\), the values of the policy that wrote the buffer. Its three numbers are Part 3's: \(0.9 \times 0.792 = 0.713\), \(0.8 + 0.18 \times 0.792 = 0.943\), \(0.81 \times 0.792 = 0.642\). Those are the values of advancing and then dithering the way the log did.</p>
+  <p>Learner P's ten targets for \((s_A, \text{advance})\) all use \(\pi(s_B) = \text{grasp}\): \(0.9 \times 0.976 = 0.878\). It ends at 0.878, 0.976 and 0.790, the numbers of Figure 5.2: the values of advancing and then grasping, \(Q^\pi\). Same transitions, one different symbol, different answers.</p>
+
+  <h3>The fix, and why it works</h3>
+  <p>If you are improving a grasping policy, you need Learner P's numbers. Improving a policy means comparing its own options, so you need their values under that policy. Learner P can get them from your data because everything else in the target is a fact about the world. The 8 holds and 2 slips in 10 grasps came from the cube and the gripper, whoever was driving. Only \(a'\) says who drives next, and Learner P fills it in with the policy being learned.</p>
+  <p>Fed the same buffer, Learner L would keep reporting 0.713 however much the actor improves. It cannot see the new policy.</p>
+  <div class="box key">
+    <div class="bt">The point of 5.2.4</div>
+    <p>Same transitions, different \(a'\), different number. To improve a policy, the critic must ask that policy for \(a'\).</p>
+  </div>
+  <p><strong>The names you will see.</strong> A target that reads \(a'\) off the log is the method called SARSA, after the five things it uses: \(s, a, r, s', a'\). It learns the values of whatever policy produced the data, which is why it counts as on-policy. A target that asks the current policy for \(a'\) is what DQN, DDPG, TD3 and SAC all do, and it is why each of them is off-policy.</p>
+  <p><strong>Learner L is still good for one thing.</strong> Read its critic at \(s_B\): grasp 0.943 beats back off 0.642. A greedy choice, meaning "pick the action with the larger \(Q\)", picks grasp. The policy now always grasps, and the value of \(s_B\) rises from 0.792 to 0.976, the always-grasp value Section 5.2.2 computed. That is one round of policy improvement, which Section 5.4.1 takes up. After that round the policy is no longer you, and Learner L, still reading your moves off the log, keeps scoring you. Only a critic that asks the current policy for \(a'\) scores the policy you actually have.</p>
+
+  <div class="box analogy">
+    <div class="bt">Analogy: rating an opening from your old games</div>
+    <p>You have a database of your own past chess games. To rate an opening move, you can score it by how your old self went on to play (Learner L), or by how you would play the rest now (Learner P). Only the second tells you whether to play the opening today. <strong>Where the analogy stops:</strong> in chess the opponent's replies would change too, because the opponent reacts to how you play. In the toy, the world's response to \((s, a)\) does not care who is driving. That is what makes the stored transitions reusable.</p>
+  </div>
+</section>
+
+<!-- =========================================================== 7. SAC -->
+<section id="sac">
+  <h2><span class="num" aria-hidden="true">7</span><span class="sr-only">Part 7: </span>Why this is SAC's critic</h2>
+  <p>Chapter 6 builds SAC's critic target. It has more parts than Learner P's, and Chapter 6 gives each a reason. You have not met most of them yet: slow target copies come in Section 5.3, the min of two critics in Section 5.6.6, the entropy term in Chapter 6. For this page, treat them as extras.</p>
+  <p>Start from Learner P, \(y = r + \gamma\,(1-d)\,Q(s', \pi(s'))\), and add one extra at a time:</p>
+  <ol class="build">
+    <li>Let the policy be random, and draw \(a'\) from it: \(a' \sim \pi_\theta(\cdot \mid s')\).</li>
+    <li>Keep two critics, and take the smaller of their two values: \(\min_{j}\).</li>
+    <li>Read those values from slowly updated copies of the critics, \(Q_{\bar\phi_j}\), for stability.</li>
+    <li>Subtract \(\alpha \log \pi_\theta(a' \mid s')\), a small bonus for keeping the policy spread out.</li>
+  </ol>
+  <p>None of these changes where \(a'\) comes from. The result is SAC's target:</p>
+  <div class="key-wrap only-wide">
+    \[ \begin{aligned}
+    y \;&=\; \class{fromlog}{r} \;+\; \gamma\,(1-\class{fromlog}{d})\,\Big(\, \min_{j=1,2}\, Q_{\bar\phi_j}(\class{fromlog}{s'}, \class{nowpart}{a'}) \;-\; \alpha \log \pi_\theta(\class{nowpart}{a'} \mid \class{fromlog}{s'}) \Big), \\
+    \class{nowpart}{a'} \;&\class{nowpart}{\sim\; \pi_\theta(\cdot \mid s')}, \quad \text{drawn fresh from the current actor}
+    \end{aligned} \]
+  </div>
+  <div class="key-wrap only-narrow">
+    \[ \begin{aligned}
+    y \;&=\; \class{fromlog}{r} \;+\; \gamma\,(1-\class{fromlog}{d})\,\Big(\, \min_{j=1,2}\, Q_{\bar\phi_j}(\class{fromlog}{s'}, \class{nowpart}{a'}) \\
+    &\qquad\quad -\; \alpha \log \pi_\theta(\class{nowpart}{a'} \mid \class{fromlog}{s'}) \Big), \\
+    \class{nowpart}{a'} \;&\class{nowpart}{\sim\; \pi_\theta(\cdot \mid s')}, \\
+    &\text{drawn fresh from the current actor}
+    \end{aligned} \]
+  </div>
+  <div class="box plain">
+    <div class="bt">In plain words</div>
+    <ul>
+      <li>\(y\) is the number the critics are pulled toward for one stored transition.</li>
+      <li><span class="you">Orange</span> symbols come from the buffer: the reward \(r\), the termination flag \(d\) and the next state \(s'\).</li>
+      <li>\(\gamma\) is the discount, 0.97 on your rig.</li>
+      <li><span class="pol">Green</span> is computed at training time. \(a'\) is one action sampled now from the current actor \(\pi_\theta\) at \(s'\). \(\theta\) is the actor's parameters, and \(\sim\) means "drawn from".</li>
+      <li>\(Q_{\phi_1}\) and \(Q_{\phi_2}\) are the two critics being trained, with parameters \(\phi_1\) and \(\phi_2\). \(Q_{\bar\phi_j}\) are slowly updated copies of them, with parameters \(\bar\phi_j\).</li>
+      <li>\(\min_{j=1,2}\) keeps the smaller of the two copies' values (Section 5.6.6).</li>
+      <li>\(\log \pi_\theta(a' \mid s')\) measures how likely the actor was to draw that \(a'\). Subtracting \(\alpha \log \pi_\theta\) adds a small bonus when the actor's choices are spread out. Chapter 6 calls this entropy, and \(\alpha\), the temperature, sets how much it counts.</li>
+    </ul>
+  </div>
+
+  <div class="split">
+    <div class="fl">
+      <div class="h">From the log: the world's one step</div>
+      <ul>
+        <li>\(s, a\): they choose which \(Q_\phi(s,a)\) gets trained</li>
+        <li>\(r\): the reward that step paid</li>
+        <li>\(s'\): where the world put you</li>
+        <li>\(d\): whether the episode really ended</li>
+      </ul>
+    </div>
+    <div class="cn">
+      <div class="h">Computed or set now, not read from the log</div>
+      <ul>
+        <li>\(a' \sim \pi_\theta(\cdot \mid s')\): the actor's fresh sample</li>
+        <li>\(Q_{\bar\phi_j}(s', a')\): the target critics' values for it</li>
+        <li>\(\log \pi_\theta(a' \mid s')\): how likely that same sample was</li>
+        <li>\(\gamma\), a setting, and the temperature \(\alpha\) (set by hand, or tuned automatically as on your rig, Section 6.6)</li>
+      </ul>
+    </div>
+  </div>
+  <p>The logged next action is in neither list. SAC never reads it. Learner P is this target with the extras switched off: no entropy term (\(\alpha = 0\)), one critic instead of the min of two, its own current values instead of slow copies, and a deterministic policy. The extras change the size of the target. The source of \(a'\) stays the same: the current actor.</p>
+  <p><strong>On the toy.</strong> Take the stored card \((s_A, \text{advance}, r = 0, s_B, d = 0)\) whose logged next move was back off. SAC asks the current actor at \(s_B\) for \(a'\). If the actor says grasp, the target is built from \(Q(s_B, \text{grasp})\). The logged back off is never looked at. The buffer tuple \((s, a, r, s', d)\) has no slot for it.</p>
+
+  <h3>No ratio to correct</h3>
+  <div class="contrast">
+    <div style="border-color:var(--red-line)">
+      <div class="h bad">PPO's loss</div>
+      <p>PPO's data has to look as if the current policy collected it. So each sample is reweighted by \(\pi_\theta(a \mid s) / \pi_{\theta_{old}}(a \mid s)\): how much more or less likely the new policy is to take that action than the policy that collected it.</p>
+      <p>The denominator needs the collecting policy's probability for the logged action \(a\). For your pad commands no such number exists: you are not a network that outputs probabilities.</p>
+    </div>
+    <div style="border-color:var(--green-line)">
+      <div class="h pol">SAC's critic target</div>
+      <p>Uses the stored \(s, a, r, s', d\) and the current actor's sample at \(s'\).</p>
+      <p>\(Q(s, a)\) takes the logged \(a\) as an input. It asks what this action is worth. How likely the action was never enters. So who chose \(a\) does not matter (Section 5.1.4), and nothing needs reweighting.</p>
+    </div>
+  </div>
+
+  <div class="box pitfall">
+    <div class="bt">Pitfall: the one requirement left (Section 4.2)</div>
+    <p>A critic learns \(Q(s,a)\) only where transitions exist. The target asks \(Q\) about \(a'\), and the current actor chooses \(a'\). If the actor picks an action the buffer never shows near \(s'\), the target uses whatever number the network extrapolates there, and Section 4.2 showed how badly that can go. In the toy, both of your moves at \(s_B\) were logged, so every \(a'\) the policy picks has data behind it.</p>
+  </div>
+
+  <div class="box rig">
+    <div class="bt">On your rig</div>
+    <p>Your HIL-SERL buffers treat every transition as a fact. When you take over with the pad, your interventions are stored as transitions like any other, with your command as the action. They are \(\pi_\beta\) data, like the teleop log on this page.</p>
+    <p>The critic's target still asks the current actor for \(a'\) at every \(s'\), so it values the policy being trained, never your style of driving. Your gripper's three-way discrete head works the same way: its \(a'\) is the argmax of its own live critic (Section 5.6.7's rig box). That is still the current policy, never the log.</p>
+    <p>Your config uses \(\gamma = 0.97\), so the toy's discounts 0.9 and 0.81 become 0.97 and \(0.97^2 = 0.9409\). The "Your turn" card in Part 4 solves the toy with those numbers.</p>
+  </div>
+</section>
+
+<!-- =========================================================== 8. WORDS + CHECKPOINT -->
+<section id="words">
+  <h2><span class="num" aria-hidden="true">8</span><span class="sr-only">Part 8: </span>Words and checkpoint</h2>
+  <div class="box jargon">
+    <div class="bt">Words you will hear</div>
+    <dl class="words">
+      <dt>Behavior policy, \(\pi_\beta\)</dt>
+      <dd>The policy that produced the data. Papers also say logging policy or data-collection policy. On this page it is you on the pad.</dd>
+      <dt>Fixed point, self-consistent equation</dt>
+      <dd>A fixed point is a number an update gives back unchanged: 0.792 is the fixed point of "guess becomes 0.4 + 0.495 × guess". Bellman equations are self-consistency conditions. The value appears on both sides, and the answer is the value that agrees with itself.</dd>
+      <dt>Bootstrapping</dt>
+      <dd>Updating an estimate toward a target built from another estimate (Section 5.2.2). Every TD target in Chapter 5 bootstraps.</dd>
+      <dt>SARSA</dt>
+      <dd>A TD method named after the tuple it uses, \((s, a, r, s', a')\), with \(a'\) taken from the data. It learns the values of the policy that produced the data. Learner L is SARSA.</dd>
+      <dt>On-policy target, off-policy target</dt>
+      <dd>An on-policy target uses the next action of the policy that collected the data, so it learns that policy's values. An off-policy target computes \(a'\) from the policy being learned, so it learns that policy's values from anyone's data, as long as the data covers the actions it asks about (Section 4.2). Q-learning, DQN, DDPG, TD3 and SAC use off-policy targets.</dd>
+    </dl>
+  </div>
+
+  <div class="box check">
+    <div class="bt">Checkpoint: what you can now explain</div>
+    <ul>
+      <li>Where every number in \(V = 0.5(0.8 + 0.18V)\) \(+\; 0.5 \times 0.81V\) comes from, including why the slip leads to \(V\) and not to \(Q(s_B, \text{grasp})\). If not, re-read Part 3.</li>
+      <li>How to solve \(V = 0.4 + 0.495\,V\) by hand, and why \(V\) on both sides still has exactly one answer. If not, Part 4.</li>
+      <li>Two more ways to get 0.792: repeating the update from 0, and adding \(0.4 \times 0.495^{k-1}\) over all visits \(k\). If not, Part 5.</li>
+      <li>Why the same 30 transitions give 0.713 for advancing when \(a'\) is read off the log, and 0.878 when the current policy chooses it, and which one you need. If not, Part 6.</li>
+      <li>Which symbols in SAC's target come from the buffer and which are computed fresh, and why no importance ratio is needed. If not, Part 7.</li>
+      <li>The one requirement that remains: the data must cover the actions the critic is asked about. If not, the pitfall box in Part 7 and Section 4.2.</li>
+    </ul>
+  </div>
+</section>
+
+<footer>
+  <p>Companion page to Section 5.2.4 of <em>Reinforcement Learning for Real Robots</em>. The toy and its numbers come from Sections 5.2.2 to 5.2.4. Everything that moves on this page is computed live in your browser from the toy's rules.</p>
+</footer>
+
+</div>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] },
+  svg: { fontCache: 'global' },
+  options: { enableMenu: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+
+<script>
+(function () {
+  'use strict';
+  /* ================================================================ shared */
+  var G = 0.9;
+  var VSTAR = 0.4 / 0.505;
+  var mq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  function reduced() { return !!(mq && mq.matches); }
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  /* Round half up, the way a reader rounds by hand. toFixed alone turns 0.6475 into 0.647,
+     because the float is 0.64749999... ; the tiny nudge fixes that. Values here are never negative. */
+  function fx(x, n) { var p = Math.pow(10, n); return (Math.round(x * p + 1e-7) / p).toFixed(n); }
+  function f3(x) { return fx(x, 3); }
+  function f4(x) { return fx(x, 4); }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function fmtInt(n) { return n.toLocaleString('en-US'); }
+  /* One polite live region for the whole page: widgets announce outcomes, never every frame. */
+  var srLive = $('#srLive'), srTimer = null;
+  function announce(text) {
+    if (srTimer) clearTimeout(srTimer);
+    srLive.textContent = '';
+    srTimer = setTimeout(function () { srLive.textContent = text; }, 60);
+  }
+  /* Busy buttons stay focusable (aria-disabled), so keyboard focus never drops to the page. */
+  function setBusy(btn, on) { if (on) btn.setAttribute('aria-disabled', 'true'); else btn.removeAttribute('aria-disabled'); }
+  function isBusy(btn) { return btn.getAttribute('aria-disabled') === 'true'; }
+
+  /* A copy of src flies to dst's position, then fades. Used by the tree and the algebra.
+     opts.reg collects the animation so a caller can cancel it; opts.fit shrinks a wide copy onto a narrow target. */
+  function flyGhost(src, dst, dur, opts) {
+    opts = opts || {};
+    return new Promise(function (res) {
+      if (!src || !dst || reduced() || !src.animate) { res(); return; }
+      var sr = src.getBoundingClientRect(), dr = dst.getBoundingClientRect();
+      var cs = getComputedStyle(src);
+      var g = src.cloneNode(true);
+      g.removeAttribute('id');
+      g.removeAttribute('data-slot');
+      g.removeAttribute('data-src');
+      g.removeAttribute('data-k');
+      g.setAttribute('aria-hidden', 'true');
+      g.classList.add('flyer');
+      g.classList.remove('chg', 'src', 'on');
+      var st = g.style;
+      st.left = (sr.left + window.scrollX) + 'px';
+      st.top = (sr.top + window.scrollY) + 'px';
+      st.width = sr.width + 'px';
+      st.height = sr.height + 'px';
+      st.fontFamily = cs.fontFamily; st.fontSize = cs.fontSize; st.fontWeight = cs.fontWeight;
+      st.fontStyle = cs.fontStyle; st.color = cs.color; st.lineHeight = cs.lineHeight;
+      st.display = 'inline-flex'; st.alignItems = 'center'; st.justifyContent = 'center';
+      st.opacity = '1';
+      if (opts.hl) { st.background = 'var(--hl)'; st.borderRadius = '6px'; st.boxShadow = '0 0 0 1.5px var(--orange-line)'; }
+      document.body.appendChild(g);
+      var dx = (dr.left + dr.width / 2) - (sr.left + sr.width / 2);
+      var dy = (dr.top + dr.height / 2) - (sr.top + sr.height / 2);
+      var sc = (opts.fit && sr.width > dr.width * 1.3) ? Math.max(0.35, dr.width / sr.width) : 1;
+      var end = 'translate(' + dx + 'px,' + dy + 'px) scale(' + sc + ')';
+      var a = g.animate([
+        { transform: 'translate(0px,0px) scale(1)', opacity: 1 },
+        { transform: end, opacity: 1, offset: 0.82 },
+        { transform: end, opacity: 0 }
+      ], { duration: dur || 800, easing: 'cubic-bezier(.45,0,.25,1)' });
+      var done = function () { if (g.parentNode) g.parentNode.removeChild(g); res(); };
+      a.onfinish = done; a.oncancel = done;
+      if (opts.reg) opts.reg.push(a);
+    });
+  }
+  function pulse(el) {
+    if (!el || reduced() || !el.animate) return;
+    el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' });
+  }
+
+  /* ================================================================ Part 2: Monte Carlo walk */
+  var MV = {
+    hold: { label: 'grasp, holds', cls: 'ok', path: 'mvHold' },
+    slip: { label: 'grasp, slips', cls: 'world', path: 'mvSlip' },
+    back: { label: 'back off', cls: 'you', path: 'mvBack' },
+    adv: { label: 'advance', cls: '', path: 'mvAdv' }
+  };
+  var W = {
+    rng: mulberry32(14), eps: [], sum: 0, avgs: [], tally: { hold: 0, slip: 0, back: 0 }, log: [],
+    st: 'B', mult: 1, moves: [], done: false, busy: false, pending: false, playing: false, gen: 0
+  };
+  function decideMove(st, rng) {
+    if (st === 'A') return 'adv';
+    if (rng() < 0.5) return rng() < 0.8 ? 'hold' : 'slip';
+    return 'back';
+  }
+  function simulateEpisode(rng) {
+    var st = 'B', mult = 1, moves = [];
+    for (var guard = 0; guard < 100000; guard++) {
+      var mv = decideMove(st, rng);
+      moves.push(mv);
+      if (mv === 'hold') return { moves: moves, ret: mult };
+      mult *= G;
+      st = (mv === 'back') ? 'A' : 'B';
+    }
+    return { moves: moves, ret: 0 };
+  }
+  function recordEpisode(moves, ret) {
+    W.eps.push(ret);
+    W.sum += ret;
+    W.avgs.push(W.sum / W.eps.length);
+    W.tally[moves[0]]++;
+    W.log.unshift({ n: W.eps.length, moves: moves, ret: ret });
+    if (W.log.length > 5) W.log.length = 5;
+  }
+  function retHTML(ret, k) {
+    if (k === 0) return '1';
+    if (k === 1) return '0.9';
+    return '0.9<sup>' + k + '</sup> = ' + f3(ret);
+  }
+  var tok = $('#wTok');
+  function setTok(x, y) { tok.setAttribute('cx', x); tok.setAttribute('cy', y); }
+  function floatText(txt, x, y) {
+    if (reduced()) return;
+    var layer = $('#floatLayer');
+    var t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    t.setAttribute('x', x + 14); t.setAttribute('y', y - 14);
+    t.setAttribute('class', 'sv-to'); t.style.fontSize = '16px';
+    t.textContent = txt;
+    layer.appendChild(t);
+    if (t.animate) {
+      var a = t.animate([{ transform: 'translateY(0px)', opacity: 1 }, { transform: 'translateY(-22px)', opacity: 0 }], { duration: 1100, easing: 'ease-out' });
+      a.onfinish = function () { t.remove(); };
+    } else { setTimeout(function () { t.remove(); }, 1000); }
+  }
+  function animateAlong(pathId, dur, gen) {
+    var path = document.getElementById(pathId);
+    var len = path.getTotalLength();
+    if (reduced() || dur <= 0) {
+      var p = path.getPointAtLength(len); setTok(p.x, p.y); return Promise.resolve();
+    }
+    return new Promise(function (res) {
+      var t0 = null;
+      function frame(now) {
+        if (gen !== W.gen) { res(); return; }
+        if (t0 === null) t0 = now;
+        var u = Math.min(1, (now - t0) / dur);
+        var e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+        var p = path.getPointAtLength(e * len);
+        setTok(p.x, p.y);
+        if (u < 1) requestAnimationFrame(frame); else res();
+      }
+      requestAnimationFrame(frame);
+    });
+  }
+  function renderTrail() {
+    var el = $('#wTrail');
+    if (!W.moves.length) { el.innerHTML = '<span class="small">Episode ' + fmtInt(W.eps.length + 1) + ' starts at s<sub>B</sub> with discount 1. Its moves appear here.</span>'; return; }
+    var h = [], m = 1;
+    W.moves.forEach(function (mv, i) {
+      if (i) h.push('<span class="arr">→</span>');
+      if (mv === 'hold') {
+        h.push('<span class="mv ok">' + MV[mv].label + ': +1 × ' + (i === 0 ? '1' : f3(m)) + '</span>');
+      } else {
+        m *= G;
+        h.push('<span class="mv ' + MV[mv].cls + '">' + MV[mv].label + ' ×0.9</span>');
+      }
+    });
+    if (W.done) {
+      var k = W.moves.length - 1;
+      h.push('<span class="arr">=</span><span class="mv ok"><b>return ' + retHTML(W.eps[W.eps.length - 1], k) + '</b></span>');
+    }
+    el.innerHTML = h.join('');
+  }
+  function renderWalkStatus() {
+    var n = W.eps.length;
+    $('#wEp').textContent = fmtInt(W.done ? n : n + 1);
+    $('#wMult').textContent = W.mult === 1 ? '1' : f3(W.mult);
+    $('#wAvg').textContent = n ? f3(W.sum / n) : '–';
+  }
+  function niceMax(n) {
+    var c = [10, 20, 50, 100, 200, 300, 500, 1000, 2000, 3000, 5000, 10000, 20000, 30000, 50000, 100000, 200000, 500000, 1000000];
+    for (var i = 0; i < c.length; i++) if (c[i] >= n) return c[i];
+    return Math.ceil(n / 1e6) * 1e6;
+  }
+  /* whole-number ticks: the smallest step that divides the axis into at most 5 parts */
+  function tickStep(xmax) {
+    var c = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000, 20000, 25000, 50000, 100000, 200000, 250000, 500000, 1000000];
+    for (var i = 0; i < c.length; i++) if (xmax % c[i] === 0 && xmax / c[i] <= 5) return c[i];
+    return xmax / 4;
+  }
+  function renderChart() {
+    var svg = $('#mcChart');
+    var Wd = 480, H = 270, ml = 44, mr = 30, mt = 14, mb = 38;
+    var n = W.eps.length, xmax = niceMax(Math.max(n, 10));
+    var y0 = 0, y1 = 1.05;
+    function X(i) { return ml + (i / xmax) * (Wd - ml - mr); }
+    function Y(v) { return mt + (1 - (clamp(v, y0, y1) - y0) / (y1 - y0)) * (H - mt - mb); }
+    var s = [];
+    [0, 0.2, 0.4, 0.6, 0.8, 1.0].forEach(function (v) {
+      s.push('<line x1="' + ml + '" x2="' + (Wd - mr) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" class="sv-grid"/>');
+      s.push('<text x="' + (ml - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end" class="sv-tm">' + v.toFixed(1) + '</text>');
+    });
+    var ts = tickStep(xmax);
+    for (var xv = 0; xv <= xmax + 1e-9; xv += ts) {
+      s.push('<text x="' + X(xv) + '" y="' + (H - mb + 18) + '" text-anchor="middle" class="sv-tm">' + fmtInt(Math.round(xv)) + '</text>');
+    }
+    s.push('<line x1="' + ml + '" x2="' + (Wd - mr) + '" y1="' + (H - mb) + '" y2="' + (H - mb) + '" class="sv-axis"/>');
+    s.push('<text x="' + (Wd - mr) + '" y="' + (H - 2) + '" text-anchor="end" class="sv-tm">episodes played</text>');
+    if (n) {
+      var step = Math.max(1, Math.ceil(n / 500)), d = [];
+      for (var i = 0; i < n; i += step) d.push('<circle cx="' + X(i + 1).toFixed(1) + '" cy="' + Y(W.eps[i]).toFixed(1) + '" r="2.4" class="mc-dot"/>');
+      s.push(d.join(''));
+      var pts = [], m = Math.min(n, 400);
+      for (var j = 0; j < m; j++) {
+        var idx = m === 1 ? 0 : Math.round(j * (n - 1) / (m - 1));
+        pts.push((j ? 'L' : 'M') + X(idx + 1).toFixed(1) + ' ' + Y(W.avgs[idx]).toFixed(1));
+      }
+      s.push('<path d="' + pts.join(' ') + '" class="mc-line"/>');
+    } else {
+      s.push('<text x="' + ((ml + Wd - mr) / 2) + '" y="' + (Y(0.45)) + '" text-anchor="middle" class="sv-tm">No episodes yet. Press Play, Step or Run.</text>');
+    }
+    s.push('<line x1="' + ml + '" x2="' + (Wd - mr) + '" y1="' + Y(VSTAR) + '" y2="' + Y(VSTAR) + '" class="sv-ref"/>');
+    /* the 0.792 label sits on a small chip at the left end, so the running average never hides it */
+    s.push('<rect x="' + (ml + 3) + '" y="' + (Y(VSTAR) - 27) + '" width="52" height="20" rx="4" class="sv-chipbg"/>');
+    s.push('<text x="' + (ml + 6) + '" y="' + (Y(VSTAR) - 11) + '" class="sv-tref">0.792</text>');
+    if (n) s.push('<circle cx="' + X(n) + '" cy="' + Y(W.avgs[n - 1]) + '" r="4.5" class="it-pt"/>');
+    svg.innerHTML = s.join('');
+  }
+  function renderTally() {
+    var n = W.eps.length;
+    var rows = [['hold', 'grasp, holds', 40], ['slip', 'grasp, slips', 10], ['back', 'back off', 50]];
+    $('#mcTally').innerHTML = rows.map(function (r) {
+      var p = n ? 100 * W.tally[r[0]] / n : 0;
+      return '<div class="row"><span>' + r[1] + ' <span class="small">(' + r[2] + '%)</span></span>' +
+        '<span class="bar"><i style="width:' + p.toFixed(1) + '%"></i><b style="left:calc(' + r[2] + '% - 1px)"></b></span>' +
+        '<span class="pct">' + (n ? p.toFixed(1) + '%' : '–') + '</span></div>';
+    }).join('');
+  }
+  function renderLog() {
+    var el = $('#mcLog');
+    if (!W.log.length) { el.innerHTML = '<li><span>none yet</span><span></span></li>'; return; }
+    el.innerHTML = W.log.map(function (e) {
+      var names = e.moves.map(function (mv) { return mv === 'hold' ? 'holds' : mv === 'slip' ? 'slip' : mv === 'back' ? 'back off' : 'advance'; });
+      return '<li><span>#' + fmtInt(e.n) + ' ' + names.join(' → ') + '</span><span>' + retHTML(e.ret, e.moves.length - 1) + '</span></li>';
+    }).join('');
+  }
+  function renderWalkAll() { renderTrail(); renderWalkStatus(); renderChart(); renderTally(); renderLog(); }
+  function setWalkNote(t) { $('#walkNote').textContent = t; }
+  function avgText() { return 'Average of ' + fmtInt(W.eps.length) + ' episodes: ' + f3(W.sum / W.eps.length) + '.'; }
+
+  async function doMove() {
+    if (W.busy) { W.pending = true; return; }   // a quick second tap is queued, never dropped
+    W.busy = true;
+    var gen = W.gen;
+    if (W.done) { W.done = false; W.moves = []; W.mult = 1; W.st = 'B'; setTok(400, 150); }
+    var mv = decideMove(W.st, W.rng);
+    W.moves.push(mv);
+    $('#wLast').innerHTML = MV[mv].label;
+    if (mv !== 'hold') { renderTrail(); }
+    var dur = mv === 'slip' || mv === 'back' ? 1000 : 700;
+    await animateAlong(MV[mv].path, dur, gen);
+    if (gen !== W.gen) return;
+    if (mv === 'hold') {
+      recordEpisode(W.moves.slice(), W.mult);
+      W.done = true;
+      renderWalkAll();
+      setWalkNote(fmtInt(W.eps.length) + ' episodes played so far.');
+      if (!W.playing) announce('Episode ' + fmtInt(W.eps.length) + ' ends with return ' + f3(W.mult) + '. ' + avgText());
+      await sleep(reduced() ? 250 : 750);
+      if (gen !== W.gen) return;
+      setTok(400, 150);
+    } else {
+      W.mult *= G;
+      W.st = mv === 'back' ? 'A' : 'B';
+      floatText('×0.9', +tok.getAttribute('cx'), +tok.getAttribute('cy'));
+      renderWalkStatus();
+    }
+    W.busy = false;
+    if (W.pending && !W.playing) { W.pending = false; doMove(); }
+  }
+  async function playLoop() {
+    var gen = W.gen;
+    while (W.playing && gen === W.gen) {
+      await doMove();
+      if (gen !== W.gen) return;
+      await sleep(reduced() ? 300 : 220);
+    }
+  }
+  function setPlaying(on) {
+    var was = W.playing;
+    W.playing = on;
+    W.pending = false;
+    $('#wPlay').textContent = on ? 'Pause' : 'Play';
+    if (on) playLoop();
+    else if (was && W.eps.length) announce('Paused. ' + avgText());
+  }
+  function cancelWalk() {
+    W.playing = false;
+    $('#wPlay').textContent = 'Play';
+    W.gen++;
+    W.busy = false; W.pending = false;
+    W.moves = []; W.mult = 1; W.st = 'B'; W.done = false;
+    setTok(400, 150);
+    $('#wLast').innerHTML = 'waiting at s<sub>B</sub>';
+  }
+  $('#wPlay').addEventListener('click', function () { setPlaying(!W.playing); });
+  $('#wStep').addEventListener('click', function () { if (W.playing) setPlaying(false); doMove(); });
+  $('#wRun').addEventListener('click', function () {
+    cancelWalk();
+    for (var i = 0; i < 1000; i++) { var e = simulateEpisode(W.rng); recordEpisode(e.moves, e.ret); }
+    renderWalkAll();
+    setWalkNote(fmtInt(W.eps.length) + ' episodes played so far (1,000 just added at once).');
+    announce('1,000 episodes added. ' + avgText());
+  });
+  $('#wReset').addEventListener('click', function () {
+    cancelWalk();
+    W.eps = []; W.sum = 0; W.avgs = []; W.tally = { hold: 0, slip: 0, back: 0 }; W.log = [];
+    renderWalkAll();
+    setWalkNote('No episodes yet. Press Play, Step one move, or Run 1,000.');
+    announce('Cleared. No episodes yet.');
+  });
+  // the sample that is visible at rest
+  (function preRun() {
+    for (var i = 0; i < 200; i++) { var e = simulateEpisode(W.rng); recordEpisode(e.moves, e.ret); }
+    setWalkNote('Loaded sample: 200 episodes already played, fixed random seed. Average so far ' + f3(W.sum / 200) + '.');
+    renderWalkAll();
+  })();
+
+  /* ================================================================ Part 3: the three branches */
+  (function tree() {
+    var btn = $('#treePlay');
+    var leaves = $$('.leaf'), srcChips = $$('.leaf [data-src]');
+    var slots = $$('#sumRow [data-slot]');
+    var edges = $$('#treeSvg [data-b]');
+    function lightBranch(i, on) {
+      leaves[i].classList.toggle('on', on);
+      edges.forEach(function (e) { if (e.getAttribute('data-b').split(' ').indexOf(String(i)) >= 0) e.classList.toggle('tree-on', on); });
+    }
+    btn.addEventListener('click', async function () {
+      if (isBusy(btn)) return;
+      setBusy(btn, true);
+      if (reduced()) {
+        for (var r = 0; r < 3; r++) lightBranch(r, true);
+        await sleep(900);
+        for (var q = 0; q < 3; q++) lightBranch(q, false);
+        setBusy(btn, false); return;
+      }
+      slots.forEach(function (s) { s.style.transition = 'opacity .3s'; s.style.opacity = '0.18'; });
+      for (var i = 0; i < 3; i++) {
+        lightBranch(i, true);
+        await sleep(650);
+        await flyGhost(srcChips[i], slots[i], 850);
+        slots[i].style.opacity = '1'; pulse(slots[i]);
+        await sleep(450);
+        lightBranch(i, false);
+      }
+      await sleep(250);
+      await Promise.all([flyGhost(slots[0], slots[3], 800), flyGhost(slots[1], slots[4], 800), flyGhost(slots[2], slots[4], 800)]);
+      slots[3].style.opacity = '1'; slots[4].style.opacity = '1'; pulse(slots[4]);
+      setBusy(btn, false);
+    });
+  })();
+
+  /* ================================================================ Part 4: the algebra, one move per step */
+  (function stepper() {
+    var V = '<i>V</i>';
+    function T(k, h, o) { o = o || {}; o.k = k; o.h = h; return o; }
+    var STEPS = [
+      { why: 'the book’s line',
+        toks: [T('V', V), T('eq', '=', { op: 1 }), T('a5', '0.5', { you: 1 }), T('lp', '(', { op: 1 }), T('a8', '0.8'), T('p1', '+', { op: 1 }), T('a18', '0.18' + V), T('rp', ')', { op: 1 }), T('p2', '+', { op: 1 }), T('b5', '0.5', { you: 1 }), T('x', '×', { op: 1 }), T('b81', '0.81' + V)],
+        note: '<p>This is the book’s line. <span class="m"><i>V</i></span> is short for V<sup>π<sub>β</sub></sup>(s<sub>B</sub>): one number we do not know yet. The two orange 0.5s are your coin. The bracket is what a grasp is worth; <span class="m">0.81<i>V</i></span> is what a back-off is worth.</p>',
+        scratch: 'Nothing to compute yet. Press Next.' },
+      { why: 'open the bracket',
+        toks: [T('V', V, { from: ['V'] }), T('eq', '=', { op: 1, from: ['eq'] }), T('c4', '0.4', { from: ['a5', 'a8'], chg: 1 }), T('p1', '+', { op: 1, from: ['p1'] }), T('c09', '0.09' + V, { from: ['a5', 'a18'], chg: 1 }), T('p2', '+', { op: 1, from: ['p2'] }), T('b5', '0.5', { from: ['b5'], you: 1 }), T('x', '×', { op: 1, from: ['x'] }), T('b81', '0.81' + V, { from: ['b81'] })],
+        note: '<p>Open the bracket. The 0.5 in front multiplies each thing inside it, one at a time. The rest of the line is copied down unchanged.</p>',
+        scratch: '0.5 × 0.8 = 0.4 &nbsp;·&nbsp; 0.5 × 0.18<i>V</i> = 0.09<i>V</i>' },
+      { why: 'multiply 0.5 × 0.81',
+        toks: [T('V', V, { from: ['V'] }), T('eq', '=', { op: 1, from: ['eq'] }), T('c4', '0.4', { from: ['c4'] }), T('p1', '+', { op: 1, from: ['p1'] }), T('c09', '0.09' + V, { from: ['c09'] }), T('p2', '+', { op: 1, from: ['p2'] }), T('c405', '0.405' + V, { from: ['b5', 'x', 'b81'], chg: 1 })],
+        note: '<p>Multiply out the back-off term. Half of 0.81 is 0.405.</p>',
+        scratch: '0.5 × 0.81 = 0.405, so 0.5 × 0.81<i>V</i> = 0.405<i>V</i>' },
+      { why: 'collect the V terms',
+        toks: [T('V', V, { from: ['V'] }), T('eq', '=', { op: 1, from: ['eq'] }), T('c4', '0.4', { from: ['c4'] }), T('p1', '+', { op: 1, from: ['p1'] }), T('c495', '0.495' + V, { from: ['c09', 'p2', 'c405'], chg: 1 })],
+        note: '<p>Two terms are "some amount of <span class="m"><i>V</i></span>". Add the amounts, the way 0.09 of an apple plus 0.405 of an apple is 0.495 of an apple. The 0.4 has no <span class="m"><i>V</i></span> attached, so it stays on its own. This is the book’s line <span class="m">= 0.4 + 0.495<i>V</i></span>.</p>',
+        scratch: '0.09 + 0.405 = 0.495, so 0.09<i>V</i> + 0.405<i>V</i> = 0.495<i>V</i>' },
+      { why: 'take 0.495V from both sides',
+        toks: [T('V', V, { from: ['V'] }), T('mn', '−', { op: 1, from: ['p1'], chg: 1 }), T('d495', '0.495' + V, { from: ['c495'], chg: 1 }), T('eq', '=', { op: 1, from: ['eq'] }), T('c4', '0.4', { from: ['c4'] })],
+        note: '<p><span class="m"><i>V</i></span> is on both sides. Gather every <span class="m"><i>V</i></span> on the left. Take <span class="m">0.495<i>V</i></span> away from both sides. The right side loses its <span class="m">0.495<i>V</i></span>; the left side becomes <span class="m"><i>V</i> − 0.495<i>V</i></span>. Both sides lost the same amount, so they are still equal.</p><p>You do not need to know <span class="m"><i>V</i></span> to do this. Whatever <span class="m"><i>V</i></span> is, <span class="m">0.495<i>V</i></span> is the same amount on both sides.</p>',
+        scratch: 'right: 0.4 + 0.495<i>V</i> − 0.495<i>V</i> = 0.4 &nbsp;·&nbsp; left: <i>V</i> − 0.495<i>V</i>' },
+      { why: 'one V minus 0.495 of a V',
+        toks: [T('c505', '0.505' + V, { from: ['V', 'mn', 'd495'], chg: 1 }), T('eq', '=', { op: 1, from: ['eq'] }), T('c4', '0.4', { from: ['c4'] })],
+        note: '<p><span class="m"><i>V</i> − 0.495<i>V</i></span> means one whole <span class="m"><i>V</i></span> minus 0.495 of a <span class="m"><i>V</i></span>. What is left is 0.505 of a <span class="m"><i>V</i></span>. In words: 50.5% of <span class="m"><i>V</i></span> is 0.4. The bar picture below draws this line.</p>',
+        scratch: '1 − 0.495 = 0.505, so <i>V</i> − 0.495<i>V</i> = (1 − 0.495)<i>V</i> = 0.505<i>V</i>' },
+      { why: 'divide both sides by 0.505',
+        toks: [T('V', V, { from: ['c505'] }), T('eq', '=', { op: 1, from: ['eq'] }), T('fr', '<span class="frac"><span>0.4</span><span>0.505</span></span>', { from: ['c4', 'c505'], chg: 1 }), T('eq2', '=', { op: 1 }), T('res', '0.792', { chg: 1 })],
+        note: '<p>To get one whole <span class="m"><i>V</i></span> out of 0.505 of it, divide by 0.505. Do it to both sides, so they stay equal. This is the book’s <span class="m">⟹ <i>V</i> = 0.4 / 0.505 = 0.792</span>.</p>',
+        scratch: '0.4 ÷ 0.505 = 400 ÷ 505 = 0.79208..., which rounds to 0.792. Sanity check: 0.4 ÷ 0.5 would be 0.8, and dividing by a bit more than 0.5 gives a bit less than 0.8.' },
+      { why: 'check it in line 4',
+        toks: [T('k4', '0.4', { from: ['4:c4'] }), T('kp', '+', { op: 1, from: ['4:p1'] }), T('k495', '0.495', { from: ['4:c495'] }), T('kx', '×', { op: 1 }), T('kv', '0.792', { from: ['res'], chg: 1 }), T('ke', '=', { op: 1 }), T('k4b', '0.4'), T('kp2', '+', { op: 1 }), T('k392', '0.392', { chg: 1 }), T('ke2', '=', { op: 1 }), T('kr', '0.792', { chg: 1 }), T('ok', '✓', { cls: 'ok' })],
+        note: '<p>Check by putting 0.792 into the right side of line 4. It gives back 0.792, the number you put in. That is all "<span class="m"><i>V</i></span> on both sides" ever asked for: a number that agrees with itself.</p>',
+        scratch: '0.495 × 0.792 = 0.39204, about 0.392 &nbsp;·&nbsp; 0.4 + 0.392 = 0.792' }
+    ];
+    var N = STEPS.length, cur = -1, autoTimer = null;
+    var visible = !('IntersectionObserver' in window);
+    var running = [];   // in-flight ghosts and fade-ins, cancelled whenever the step changes
+    var box = $('#stepper'), list = $('#deriv'), note = $('#dNote');
+    var bPrev = $('#dPrev'), bNext = $('#dNext'), bAuto = $('#dAuto'), bRestart = $('#dRestart');
+
+    function cancelRunning() {
+      var r = running; running = [];
+      r.forEach(function (a) { try { a.cancel(); } catch (e) { /* already gone */ } });
+    }
+    function makeLine(i) {
+      var s = STEPS[i];
+      var li = document.createElement('li');
+      li.className = 'dline';
+      li.setAttribute('data-line', String(i + 1));
+      var html = '<span class="dn">' + (i + 1) + '</span><span class="dx">';
+      s.toks.forEach(function (t) {
+        var cls = 'tk' + (t.op ? ' op' : '') + (t.chg ? ' chg' : '') + (t.cls ? ' ' + t.cls : '') + (t.you ? ' you' : '');
+        html += '<span class="' + cls + '" data-k="' + t.k + '">' + t.h + '</span>';
+      });
+      html += '</span><span class="dw">' + s.why + '</span>';
+      li.innerHTML = html;
+      return li;
+    }
+    function srcFor(ref, prevLi) {
+      var m = /^(\d+):(.+)$/.exec(ref);
+      if (m) { var li = list.querySelector('[data-line="' + m[1] + '"]'); return li ? li.querySelector('[data-k="' + m[2] + '"]') : null; }
+      return prevLi ? prevLi.querySelector('[data-k="' + ref + '"]') : null;
+    }
+    function animateIn(li, i) {
+      if (reduced() || !li.animate) return;
+      var prevLi = list.querySelector('[data-line="' + i + '"]');
+      var s = STEPS[i], dur = 950;
+      s.toks.forEach(function (t) {
+        var el = li.querySelector('[data-k="' + t.k + '"]');
+        var from = t.from || [];
+        if (!from.length) {
+          running.push(el.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay: dur * 0.72, fill: 'backwards', easing: 'ease-out' }));
+          return;
+        }
+        from.forEach(function (ref) {
+          var src = srcFor(ref, prevLi);
+          if (!src) return;
+          if (t.chg && src.animate) running.push(src.animate([{ backgroundColor: 'transparent' }, { backgroundColor: 'var(--hl)', offset: 0.3 }, { backgroundColor: 'transparent' }], { duration: dur }));
+          flyGhost(src, el, dur, { hl: !!t.chg, fit: true, reg: running });
+        });
+        running.push(el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: dur * 0.74, fill: 'backwards' }));
+      });
+    }
+    var bar = $('#barG');
+    function render() {
+      $$('.dline', list).forEach(function (li, j) {
+        li.classList.toggle('cur', j === cur);
+        li.classList.toggle('past', j !== cur);
+      });
+      var s = STEPS[cur];
+      note.innerHTML = s.note + '<span class="scratch"><span class="m" style="white-space:normal">' + s.scratch + '</span></span>';
+      $('#dNum').textContent = String(cur + 1);
+      $('#dBar').style.width = (100 * (cur + 1) / N) + '%';
+      /* move focus off a button before it disables itself, so keyboard users keep their place */
+      var act = document.activeElement;
+      if (cur >= N - 1 && act === bNext) bRestart.focus();
+      if (cur <= 0 && act === bPrev) bNext.focus();
+      bPrev.disabled = cur <= 0;
+      bNext.disabled = cur >= N - 1;
+      bar.setAttribute('class', cur >= 6 ? 'f-whole' : cur === 5 ? 'f-rest' : (cur === 3 || cur === 4) ? 'f-loop' : '');
+    }
+    function go(n, animate) {
+      n = clamp(n, 0, N - 1);
+      if (n === cur) return;
+      cancelRunning();
+      if (n === cur + 1) {
+        var li = makeLine(n);
+        list.appendChild(li);
+        cur = n;
+        render();
+        if (animate) animateIn(li, n);
+      } else if (n === cur - 1) {
+        var last = list.lastElementChild;
+        if (last) list.removeChild(last);
+        cur = n;
+        render();
+      } else {
+        list.innerHTML = '';
+        for (var i = 0; i <= n; i++) list.appendChild(makeLine(i));
+        cur = n;
+        render();
+      }
+    }
+    function stopAuto() {
+      if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+      bAuto.textContent = 'Auto-play';
+    }
+    function startAuto() {
+      if (cur >= N - 1) go(0, false);
+      bAuto.textContent = 'Stop auto-play';
+      autoTimer = setInterval(function () {
+        if (cur >= N - 1) { stopAuto(); return; }
+        go(cur + 1, true);
+      }, 3800);
+    }
+    bNext.addEventListener('click', function () { stopAuto(); go(cur + 1, true); });
+    bPrev.addEventListener('click', function () { stopAuto(); go(cur - 1, false); });
+    bRestart.addEventListener('click', function () { stopAuto(); go(0, false); });
+    bAuto.addEventListener('click', function () { if (autoTimer) stopAuto(); else startAuto(); });
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (es) { es.forEach(function (e) { visible = e.isIntersecting; }); }, { threshold: 0.15 }).observe(box);
+    }
+    /* Arrow keys step only when focus is inside the stepper, or on the page itself with the stepper in view.
+       Focused sliders, scroll boxes and other buttons keep their own arrow keys. */
+    document.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      var t = e.target;
+      var inside = box.contains(t);
+      var onPage = t === document.body || t === document.documentElement || !t;
+      if (!(inside || (onPage && visible))) return;
+      e.preventDefault(); stopAuto();
+      if (e.key === 'ArrowRight') go(cur + 1, true); else go(cur - 1, false);
+    });
+    go(0, false);
+  })();
+
+  /* ---------------------------------------------------------------- guess and check */
+  (function balance() {
+    var svg = $('#balSvg'), inp = $('#guess'), out = $('#gOut'), msg = $('#gMsg'), msgTimer = null;
+    function message(g) {
+      var p = 0.495 * g, right = 0.4 + p, diff = right - g;
+      var level = Math.abs(g - VSTAR) < 0.0006, close = Math.abs(g - VSTAR) < 0.004;
+      var sum = '0.4 + 0.495 × ' + f3(g) + ' = 0.4 + ' + f4(p) + ' = ' + f4(right);
+      if (level) return '<b>Level.</b> With a guess of 0.792 the right side is ' + sum + ', which is 0.792 again, the number you put in. No other guess does this.';
+      if (close) return 'Almost level. Your guess is ' + f4(g) + ' and the right side is ' + sum + '. They differ by ' + f4(Math.abs(diff)) + '. Nudge the guess ' + (diff > 0 ? 'up' : 'down') + ' a little.';
+      if (diff > 0) return 'The right side is ' + sum + '. That is <b>bigger</b> than your guess ' + f3(g) + ', so guess higher.';
+      return 'The right side is ' + sum + '. That is <b>smaller</b> than your guess ' + f3(g) + ', so guess lower.';
+    }
+    function draw(g, msgNow) {
+      var right = 0.4 + 0.495 * g, diff = right - g, level = Math.abs(g - VSTAR) < 0.0006;
+      var deg = level ? 0 : clamp(diff * 55, -14, 14);
+      var th = deg * Math.PI / 180, cx = 180, cy = 70, L = 105;
+      var lx = cx - L * Math.cos(th), ly = cy - L * Math.sin(th), rx = cx + L * Math.cos(th), ry = cy + L * Math.sin(th);
+      var pw = 150, ph = 58, sl = 30;
+      var s = [];
+      s.push('<polygon points="180,74 158,196 202,196" class="sv-fulcrum"/>');
+      s.push('<line x1="144" y1="197" x2="216" y2="197" class="sv-axis"/>');
+      s.push('<line x1="' + lx + '" y1="' + ly + '" x2="' + lx + '" y2="' + (ly + sl) + '" class="sv-string"/>');
+      s.push('<line x1="' + rx + '" y1="' + ry + '" x2="' + rx + '" y2="' + (ry + sl) + '" class="sv-string"/>');
+      s.push('<line x1="' + lx + '" y1="' + ly + '" x2="' + rx + '" y2="' + ry + '" class="sv-beam"/>');
+      s.push('<circle cx="180" cy="70" r="5" class="' + (level ? 'sv-ok' : 'sv-fulcrum') + '"/>');
+      s.push('<rect x="' + (lx - pw / 2) + '" y="' + (ly + sl) + '" width="' + pw + '" height="' + ph + '" rx="8" class="sv-pan-l"/>');
+      s.push('<text x="' + lx + '" y="' + (ly + sl + 22) + '" text-anchor="middle" class="sv-to">your guess</text>');
+      s.push('<text x="' + lx + '" y="' + (ly + sl + 46) + '" text-anchor="middle" class="sv-tb">' + f3(g) + '</text>');
+      s.push('<rect x="' + (rx - pw / 2) + '" y="' + (ry + sl) + '" width="' + pw + '" height="' + ph + '" rx="8" class="sv-pan-r"/>');
+      s.push('<text x="' + rx + '" y="' + (ry + sl + 22) + '" text-anchor="middle" class="sv-tbl" style="font-size:12px">0.4 + 0.495 × guess</text>');
+      s.push('<text x="' + rx + '" y="' + (ry + sl + 46) + '" text-anchor="middle" class="sv-tb">' + f4(right) + '</text>');
+      s.push('<text x="180" y="226" text-anchor="middle" class="' + (level ? 'sv-tref' : 'sv-tm') + '">' + (level ? 'level: both sides 0.792' : 'the heavier side sinks') + '</text>');
+      svg.innerHTML = s.join('');
+      out.textContent = f3(g);
+      /* the sentence (a live region) waits until a drag pauses, so a screen reader hears it once */
+      if (msgTimer) clearTimeout(msgTimer);
+      if (msgNow) msg.innerHTML = message(g);
+      else msgTimer = setTimeout(function () { msg.innerHTML = message(g); }, 300);
+    }
+    function setGuess(g) { g = clamp(Math.round(g * 1000) / 1000, 0, 1); inp.value = g.toFixed(3); draw(g, true); }
+    inp.addEventListener('input', function () { draw(parseFloat(inp.value), false); });
+    $$('[data-g]').forEach(function (b) {
+      b.addEventListener('click', function () { setGuess(parseFloat(b.getAttribute('data-g'))); });
+    });
+    $$('[data-n]').forEach(function (b) {
+      b.addEventListener('click', function () { setGuess(parseFloat(inp.value) + parseFloat(b.getAttribute('data-n'))); });
+    });
+    draw(parseFloat(inp.value), true);
+  })();
+
+  /* ================================================================ Part 5: two more roads */
+  (function roads() {
+    var K = 11, Vk = [0], Sk = [0];
+    for (var k = 1; k <= K; k++) Vk.push(0.4 + 0.495 * Vk[k - 1]);
+    for (var j = 1; j <= K; j++) Sk.push(Sk[j - 1] + 0.4 * Math.pow(0.495, j - 1));
+    var itSvg = $('#itSvg'), serSvg = $('#serSvg'), table = $('#rdTable'), note = $('#rdNote');
+    var bPlay = $('#rdPlay'), PLAY = 'Play both, one sweep at a time';
+    var shown = K, timer = null;
+    function drawIt() {
+      var Wd = 440, H = 270, ml = 40, mr = 16, mt = 16, mb = 40;
+      function X(k) { return ml + (k / K) * (Wd - ml - mr); }
+      function Y(v) { return mt + (1 - v / 0.9) * (H - mt - mb); }
+      var s = [];
+      [0, 0.2, 0.4, 0.6, 0.8].forEach(function (v) {
+        s.push('<line x1="' + ml + '" x2="' + (Wd - mr) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" class="sv-grid"/>');
+        s.push('<text x="' + (ml - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end" class="sv-tm">' + v.toFixed(1) + '</text>');
+      });
+      for (var k = 0; k <= K; k++) s.push('<text x="' + X(k) + '" y="' + (H - mb + 18) + '" text-anchor="middle" class="sv-tm">' + k + '</text>');
+      s.push('<text x="' + (Wd - mr) + '" y="' + (H - 2) + '" text-anchor="end" class="sv-tm">sweeps done</text>');
+      s.push('<line x1="' + ml + '" x2="' + (Wd - mr) + '" y1="' + Y(VSTAR) + '" y2="' + Y(VSTAR) + '" class="sv-ref"/>');
+      s.push('<text x="' + (Wd - mr) + '" y="' + (Y(VSTAR) - 7) + '" text-anchor="end" class="sv-tref">0.792</text>');
+      for (var g = 1; g <= Math.min(shown, 4); g++) {
+        s.push('<line x1="' + X(g) + '" x2="' + X(g) + '" y1="' + Y(Vk[g]) + '" y2="' + Y(VSTAR) + '" class="it-gap"/>');
+      }
+      var d = [];
+      for (var i = 0; i <= shown; i++) d.push((i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(Vk[i]).toFixed(1));
+      s.push('<path d="' + d.join(' ') + '" class="it-line"/>');
+      for (var q = 0; q <= shown; q++) {
+        var big = q === shown && shown < K;
+        s.push('<circle cx="' + X(q) + '" cy="' + Y(Vk[q]) + '" r="' + (big ? 7 : 4.5) + '" class="' + (big ? 'it-now' : 'it-pt') + '"/>');
+      }
+      [[1, '0.4'], [2, '0.598'], [3, '0.696']].forEach(function (l) {
+        if (l[0] <= shown) s.push('<text x="' + (X(l[0]) + 6) + '" y="' + (Y(Vk[l[0]]) + 18) + '" class="sv-tbl">' + l[1] + '</text>');
+      });
+      if (shown >= 1) s.push('<text x="' + (X(1) + 5) + '" y="' + (Y(0.69) + 4) + '" class="sv-tr">gap</text>');   // right of the first gap line, above the curve, clear of the axis labels
+      itSvg.innerHTML = s.join('');
+    }
+    function drawSer() {
+      var x0 = 20, sc = 500, y = 62, h = 44, s = [];
+      s.push('<text x="' + x0 + '" y="24" class="sv-t" font-weight="700">V = 0.4 + 0.198 + 0.098 + 0.049 + ...</text>');
+      var x = x0;
+      for (var j = 0; j < shown; j++) {
+        var w = 0.4 * Math.pow(0.495, j) * sc;
+        s.push('<rect x="' + x.toFixed(2) + '" y="' + y + '" width="' + w.toFixed(2) + '" height="' + h + '" class="ser-blk ser-' + Math.min(j, 6) + '"/>');
+        if (j < 3) s.push('<text x="' + (x + w / 2).toFixed(1) + '" y="' + (y + h + 18) + '" text-anchor="middle" class="sv-t">' + ['0.4', '0.198', '0.098'][j] + '</text>');
+        x += w;
+      }
+      s.push('<rect x="' + x0 + '" y="' + y + '" width="' + (VSTAR * sc).toFixed(2) + '" height="' + h + '" class="ser-out" stroke-dasharray="4 3"/>');
+      var xr = x0 + VSTAR * sc;
+      s.push('<line x1="' + xr + '" x2="' + xr + '" y1="' + (y - 14) + '" y2="' + (y + h + 10) + '" class="sv-ref"/>');
+      s.push('<text x="' + xr + '" y="' + (y - 18) + '" text-anchor="end" class="sv-tref">0.792</text>');
+      // partial sums on an axis
+      var ay = 190;
+      s.push('<line x1="' + x0 + '" x2="' + (x0 + 0.8 * sc) + '" y1="' + ay + '" y2="' + ay + '" class="sv-axis"/>');
+      [0, 0.2, 0.4, 0.6, 0.8].forEach(function (v) {
+        s.push('<line x1="' + (x0 + v * sc) + '" x2="' + (x0 + v * sc) + '" y1="' + (ay - 4) + '" y2="' + (ay + 4) + '" class="sv-axis"/>');
+        s.push('<text x="' + (x0 + v * sc) + '" y="' + (ay + 22) + '" text-anchor="middle" class="sv-tm">' + v.toFixed(1) + '</text>');
+      });
+      var labs = ['0.4', '0.598', '0.696', '0.745'];
+      for (var k = 1; k <= Math.min(shown, K); k++) {
+        var px = x0 + Sk[k] * sc;
+        s.push('<circle cx="' + px.toFixed(1) + '" cy="' + ay + '" r="4" class="it-pt"/>');
+        if (k <= 4) {
+          var up = k % 2 === 1;
+          s.push('<text x="' + px.toFixed(1) + '" y="' + (up ? ay - 12 : ay - 36) + '" text-anchor="middle" class="sv-tbl">' + labs[k - 1] + '</text>');
+        }
+      }
+      serSvg.innerHTML = s.join('');
+    }
+    function drawTable() {
+      var h = '<thead><tr><th>sweep k</th><th>guess after k sweeps</th><th>sum of first k visits</th><th>gap to 0.79208</th><th>gap ÷ previous gap</th></tr></thead><tbody>';
+      for (var k = 0; k <= K; k++) {
+        var gap = VSTAR - Vk[k], prev = k ? VSTAR - Vk[k - 1] : null;
+        var cls = k > shown ? 'dim' : (k === shown && shown < K ? 'now' : '');
+        h += '<tr class="' + cls + '"><td>' + k + '</td><td>' + f4(Vk[k]) + '</td><td>' + f4(Sk[k]) + '</td><td>' + f4(gap) + '</td><td>' + (prev ? f3(gap / prev) : '–') + '</td></tr>';
+      }
+      table.innerHTML = h + '</tbody>';
+    }
+    function drawAll() { drawIt(); drawSer(); drawTable(); }
+    function stop() { if (timer) { clearInterval(timer); timer = null; } bPlay.textContent = PLAY; }
+    bPlay.addEventListener('click', function () {
+      if (timer) { stop(); note.textContent = 'Paused at sweep ' + shown + '.'; return; }
+      if (reduced()) { shown = K; drawAll(); note.textContent = 'Showing all 11 sweeps.'; announce('Both roads reach ' + f4(Vk[K]) + ' after 11 sweeps.'); return; }
+      shown = 0; drawAll();
+      note.textContent = 'Sweep 0: guess 0, no visits counted yet.';
+      bPlay.textContent = 'Pause';
+      timer = setInterval(function () {
+        shown++;
+        drawAll();
+        note.textContent = 'Sweep ' + shown + ': guess ' + f4(Vk[shown]) + ', the same as the sum of the first ' + shown + (shown === 1 ? ' visit.' : ' visits.');
+        if (shown >= K) {
+          stop();
+          note.textContent = 'Sweep 11: both roads at ' + f4(Vk[K]) + ', still closing in on 0.792.';
+          announce(note.textContent);
+        }
+      }, 900);
+    });
+    $('#rdAll').addEventListener('click', function () { stop(); shown = K; drawAll(); note.textContent = 'Showing all 11 sweeps.'; });
+    drawAll();
+  })();
+
+  /* ================================================================ Part 6: same log, two learners */
+  (function learners() {
+    var buf = [];
+    var i;
+    for (i = 0; i < 10; i++) buf.push({ s: 'A', a: 'adv', r: 0, s2: 'B', d: 0, next: i < 5 ? 'grasp' : 'back', grp: 0 });
+    for (i = 0; i < 8; i++) buf.push({ s: 'B', a: 'grasp', r: 1, s2: 'end', d: 1, next: null, grp: 1 });
+    buf.push({ s: 'B', a: 'grasp', r: 0, s2: 'B', d: 0, next: 'grasp', grp: 1 });
+    buf.push({ s: 'B', a: 'grasp', r: 0, s2: 'B', d: 0, next: 'back', grp: 1 });
+    for (i = 0; i < 10; i++) buf.push({ s: 'B', a: 'back', r: 0, s2: 'A', d: 0, next: 'adv', grp: 2 });
+    var KEYS = ['A|adv', 'B|grasp', 'B|back'];
+    var QLAB = {
+      'A|adv': 'Q(s<sub>A</sub>, advance)', 'B|grasp': 'Q(s<sub>B</sub>, grasp)', 'B|back': 'Q(s<sub>B</sub>, back off)'
+    };
+    var ANAME = { adv: 'advance', grasp: 'grasp', back: 'back off' };
+    var PI = { A: 'adv', B: 'grasp' };
+    function zero() { return { 'A|adv': 0, 'B|grasp': 0, 'B|back': 0 }; }
+    function nextA(t, mode) { return mode === 'L' ? t.next : PI[t.s2]; }
+    function target(t, Q, mode) { return t.d ? t.r : t.r + G * (1 - t.d) * Q[t.s2 + '|' + nextA(t, mode)]; }
+    function sweep(Q, mode) {
+      var sum = {}, cnt = {};
+      buf.forEach(function (t) {
+        var k = t.s + '|' + t.a;
+        sum[k] = (sum[k] || 0) + target(t, Q, mode);
+        cnt[k] = (cnt[k] || 0) + 1;
+      });
+      var out = {};
+      KEYS.forEach(function (k) { out[k] = sum[k] / cnt[k]; });
+      return out;
+    }
+    var LIM = { L: zero(), P: zero() };
+    for (i = 0; i < 500; i++) { LIM.L = sweep(LIM.L, 'L'); LIM.P = sweep(LIM.P, 'P'); }
+    var S = { L: zero(), P: zero(), n: 0, sel: 5, timer: null };
+    var RUN_TO = 40;
+    for (i = 0; i < RUN_TO; i++) { S.L = sweep(S.L, 'L'); S.P = sweep(S.P, 'P'); }
+    S.n = RUN_TO;
+
+    // replay buffer cards; each button's visible text is its accessible name
+    var groups = [
+      { title: '10 × advance at s<sub>A</sub> → s<sub>B</sub>, r = 0. Your next move in the log: 5 grasp, 5 back off.' },
+      { title: '10 × grasp at s<sub>B</sub>: 8 held (r = 1, episode over), 2 slipped (r = 0, still at s<sub>B</sub>).' },
+      { title: '10 × back off at s<sub>B</sub> → s<sub>A</sub>, r = 0. Your next move in the log: advance.' }
+    ];
+    var gh = '';
+    groups.forEach(function (g, gi) {
+      gh += '<div class="bufgroup"><div class="gl">' + g.title + '</div><div class="bufrow">';
+      buf.forEach(function (t, ti) {
+        if (t.grp !== gi) return;
+        var tr, rw, nx;
+        if (t.a === 'adv') { tr = 's<sub>A</sub>→s<sub>B</sub>'; rw = 'r = 0'; }
+        else if (t.a === 'back') { tr = 's<sub>B</sub>→s<sub>A</sub>'; rw = 'r = 0'; }
+        else if (t.d) { tr = 'holds'; rw = 'r = 1, end'; }
+        else { tr = 'slips'; rw = 'r = 0, s<sub>B</sub>'; }
+        nx = t.next ? 'then ' + ANAME[t.next] : '<span style="color:var(--muted);font-weight:400">no next move</span>';
+        gh += '<button type="button" class="tcard' + (t.d ? ' win' : '') + '" data-t="' + ti + '" aria-pressed="false"><span class="tr">' + tr + '</span><span class="rw">' + rw + '</span><span class="nx">' + nx + '</span></button>';
+      });
+      gh += '</div></div>';
+    });
+    $('#bufGroups').innerHTML = gh;
+    var cards = $$('.tcard');
+    cards.forEach(function (c) {
+      c.addEventListener('click', function () {
+        S.sel = +c.getAttribute('data-t');
+        renderExample();
+        var t = buf[S.sel];
+        announce(t.d ? 'Both learners: target 1. The episode ended.' :
+          'Learner L target ' + tgt(t, 'L').shown + '. Learner P target ' + tgt(t, 'P').shown + '.');
+      });
+    });
+
+    function qRows(mode) {
+      var Q = S[mode];
+      return KEYS.map(function (k) {
+        var v = Q[k], lim = LIM[mode][k];
+        return '<div class="qrow"><span class="ql">' + QLAB[k] + '</span><span class="qbar"><i style="width:' + (100 * clamp(v, 0, 1)).toFixed(2) + '%"></i><b style="left:calc(' + (100 * lim).toFixed(2) + '% - 1px)"></b><em style="left:' + (100 * lim).toFixed(2) + '%">settles at ' + f3(lim) + '</em></span><span class="qv">' + f3(v) + '</span></div>';
+      }).join('');
+    }
+    function buildBars() { $('#qL').innerHTML = qRows('L'); $('#qP').innerHTML = qRows('P'); }
+    function updateBars() {
+      ['L', 'P'].forEach(function (mode) {
+        var rows = $$('#q' + mode + ' .qrow');
+        KEYS.forEach(function (k, j) {
+          var v = S[mode][k];
+          rows[j].querySelector('i').style.width = (100 * clamp(v, 0, 1)).toFixed(2) + '%';
+          rows[j].querySelector('.qv').textContent = f3(v);
+        });
+      });
+    }
+    function sname(s) { return s === 'end' ? 'end' : 's<sub>' + s + '</sub>'; }
+    /* One transition's target as the panel shows it. The product is computed from the operand on screen
+       (4 decimals), so every line checks by hand. `exact` is the unrounded value the sweep uses. */
+    function tgt(t, mode) {
+      if (t.d) return { shown: String(t.r), val: t.r, exact: t.r, a2: null };
+      var a2 = nextA(t, mode), q = S[mode][t.s2 + '|' + a2], qs = f4(q);
+      var shown = f4(G * +qs);
+      return { shown: shown, val: +shown, exact: t.r + G * q, a2: a2, qs: qs };
+    }
+    /* "The next sweep sets Q(s, a) to the average of its 10 targets": the targets grouped by value. */
+    function avgLine(t, mode) {
+      var key = t.s + '|' + t.a, order = [], cnt = {}, n = 0, sum = 0;
+      buf.forEach(function (u) {
+        if (u.s + '|' + u.a !== key) return;
+        var x = tgt(u, mode);
+        if (!(x.shown in cnt)) { cnt[x.shown] = 0; order.push(x.shown); }
+        cnt[x.shown]++; n++; sum += x.val;
+      });
+      var lab = 'Q<sub>' + mode + '</sub>(' + sname(t.s) + ', ' + ANAME[t.a] + ')';
+      /* "settled" only when the whole table is a fixed point, never for one entry that happens to stand still */
+      var nx = sweep(S[mode], mode), settled = KEYS.every(function (k) { return Math.abs(nx[k] - S[mode][k]) < 5e-5; });
+      var txt;
+      if (order.length === 1) txt = 'All ' + n + ' targets for ' + lab + ' are ' + order[0] + ', so the next sweep sets it to ' + order[0] + '.';
+      else txt = 'The next sweep sets ' + lab + ' to the average of its ' + n + ' targets: (' +
+        order.map(function (v) { return cnt[v] + ' × ' + v; }).join(' + ') + ') / ' + n + ' = ' + f4(sum / n) + '.';
+      return txt + (settled ? ' That is already its value: this learner has settled.' : '');
+    }
+    function renderExample() {
+      cards.forEach(function (c, j) { c.setAttribute('aria-pressed', j === S.sel ? 'true' : 'false'); });
+      var t = buf[S.sel];
+      var head = 'Selected: (' + sname(t.s) + ', ' + ANAME[t.a] + ', r = ' + t.r + ', ' + sname(t.s2) + ', d = ' + t.d + ')' +
+        (t.next ? '. Your next move in the log: <span class="you">' + ANAME[t.next] + '</span>.' : '. The episode ended here.') +
+        ' <span class="small">Values to 4 decimals.</span>';
+      var rows = '';
+      var X = { L: tgt(t, 'L'), P: tgt(t, 'P') };
+      ['L', 'P'].forEach(function (mode) {
+        var who = mode === 'L' ? '<span class="you">Learner L</span>' : '<span class="pol">Learner P</span>';
+        var x = X[mode], body;
+        if (t.d) {
+          body = 'y = ' + t.r + ' + 0.9 × (1 − 1) × ... = ' + t.r + '. No future, so no a′ needed.';
+        } else {
+          body = 'y = ' + t.r + ' + 0.9 × (1 − 0) × Q(' + sname(t.s2) + ', <span class="' + (mode === 'L' ? 'you' : 'pol') + '">' + ANAME[x.a2] + '</span>) = 0.9 × ' + x.qs + ' = <b>' + x.shown + '</b>';
+        }
+        rows += '<div class="exrow"><span>' + who + '</span><span><span class="m">' + body + '</span><span class="exavg">' + avgLine(t, mode) + '</span></span></div>';
+      });
+      var tail = '';
+      if (!t.d && nextA(t, 'L') === nextA(t, 'P')) {
+        if (Math.abs(X.L.exact - X.P.exact) < 5e-4) tail = 'Here both learners use the same a′, and at this sweep the Q values they look up are still equal, so the targets match. They part once the values further along differ.';
+        else tail = 'Here both learners use the same a′. Their targets still differ, because the Q values they look up differ: each learner keeps its own table.';
+      } else if (!t.d) tail = 'Same stored transition, two different a′. Only the next action differs.';
+      $('#example').innerHTML = '<div>' + head + '</div>' + rows + (tail ? '<p class="small" style="margin:8px 0 0">' + tail + '</p>' : '');
+    }
+    function noteText() { return S.n === 0 ? 'Sweep 0: every estimate starts at 0.' : 'After ' + S.n + (S.n === 1 ? ' sweep.' : ' sweeps.') + (S.n >= 30 ? ' Both learners have settled.' : ''); }
+    function barsText() {
+      return 'Learner L: ' + KEYS.map(function (k) { return f3(S.L[k]); }).join(', ') + '. Learner P: ' + KEYS.map(function (k) { return f3(S.P[k]); }).join(', ') + '.';
+    }
+    function renderAll() { updateBars(); renderExample(); $('#fNote').textContent = noteText(); }
+    var bRun = $('#fRun');
+    function stopRun() { if (S.timer) { clearInterval(S.timer); S.timer = null; } bRun.textContent = 'Run'; }
+    function doSweep() { S.L = sweep(S.L, 'L'); S.P = sweep(S.P, 'P'); S.n++; renderAll(); }
+    $('#fSweep').addEventListener('click', function () { stopRun(); doSweep(); announce(noteText() + ' ' + barsText()); });
+    $('#fReset').addEventListener('click', function () { stopRun(); S.L = zero(); S.P = zero(); S.n = 0; renderAll(); announce(noteText()); });
+    bRun.addEventListener('click', function () {
+      if (S.timer) { stopRun(); announce('Paused. ' + noteText() + ' ' + barsText()); return; }
+      if (S.n >= RUN_TO) { S.L = zero(); S.P = zero(); S.n = 0; renderAll(); }
+      if (reduced()) { while (S.n < RUN_TO) { S.L = sweep(S.L, 'L'); S.P = sweep(S.P, 'P'); S.n++; } renderAll(); announce(noteText() + ' ' + barsText()); return; }
+      bRun.textContent = 'Pause';
+      S.timer = setInterval(function () {
+        doSweep();
+        if (S.n >= RUN_TO) { stopRun(); announce(noteText() + ' ' + barsText()); }
+      }, 260);
+    });
+    buildBars();
+    renderAll();
+  })();
+})();
+</script>
+
+</body>
+</html>

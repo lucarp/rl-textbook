@@ -1,23 +1,23 @@
-<section class="chapter" id="ch15">
-<h1>Chapter 15 &mdash; Capstone: replicating LeHome</h1>
+<section class="chapter" id="ch18">
+<h1>Chapter 18 &mdash; Capstone: replicating LeHome</h1>
 
-<p>You now hold every piece of the machine: policy gradients and advantage estimation (Chapters 2 and 3), why they do not transfer to flow-matching policies (Chapter 9), generative action models and the VLA that wraps one (Chapters 5 through 8), the two ways such a system consumes an advantage (Chapters 4 and 10), reward and advantage engineering (Chapter 11), inference-time optimization (Chapter 12), the human in the loop (Chapter 13), and the asynchronous simulation flywheel (Chapter 14).</p>
+<p>You now hold every piece of the machine: policy gradients and advantage estimation (Chapters 2 and 3), the off-policy learner your rig runs and why a flow-matching VLA cannot use it (Chapters 5 to 7), why they do not transfer to flow-matching policies (Chapter 12), generative action models and the VLA that wraps one (Chapters 8 through 11), the two ways such a system consumes an advantage (Chapters 4 and 13), reward and advantage engineering (Chapter 14), inference-time optimization (Chapter 15), the human in the loop (Chapter 16), and the asynchronous simulation flywheel (Chapter 17).</p>
 
 <p>This chapter contains almost no new theory. It contains a plan: how to assemble all of that into one project you can finish on hardware you own, ending in a portfolio artifact a hiring manager can verify. The project is to replicate Ilia Larchenko's prizewinning LeHome solution. Each stage has a goal, a deliverable, and a numeric gate. You advance on numbers, not on the feeling that things are going well.</p>
 
-<h2>15.1 What you are replicating, and how you will know</h2>
+<h2>18.1 What you are replicating, and how you will know</h2>
 
-<h3>15.1.1 The challenge and the two rounds</h3>
+<h3>18.1.1 The challenge and the two rounds</h3>
 
-<p>The LeHome Challenge 2026, held at ICRA, asked teams to fold garments &mdash; long-sleeved tops, short-sleeved tops, long pants, shorts &mdash; on a bimanual SO-ARM101 rig: two six-degree-of-freedom arms, a twelve-dimensional joint action space, three RGB cameras. Success is binary and geometric. Each garment carries labeled keypoints, and an episode succeeds when a conjunction of pairwise keypoint-distance conditions holds: certain pairs must come within a threshold, certain others must stay apart. Five conditions for tops, four for pants (the official checker; Larchenko expanded long pants to seven for his own reward &mdash; Chapter 8). The garment category is not given at evaluation time; the policy must infer what it is looking at.</p>
+<p>The LeHome Challenge 2026, held at ICRA, asked teams to fold garments &mdash; long-sleeved tops, short-sleeved tops, long pants, shorts &mdash; on a bimanual SO-ARM101 rig: two six-degree-of-freedom arms, a twelve-dimensional joint action space, three RGB cameras. Success is binary and geometric. Each garment carries labeled keypoints, and an episode succeeds when a conjunction of pairwise keypoint-distance conditions holds: certain pairs must come within a threshold, certain others must stay apart. Five conditions for tops, four for pants (the official checker; Larchenko expanded long pants to seven for his own reward &mdash; Chapter 11). The garment category is not given at evaluation time; the policy must infer what it is looking at.</p>
 
 <p>There were two rounds. The online round ran inside an NVIDIA Isaac Lab simulation released by the organizers, ranked by overall success rate with no partial credit; sixty-two teams submitted, and Larchenko won it at 79.63% overall, with per-type rates of 74.5, 70.0, 80.5, and 93.5 percent. The real-world final at ICRA in Vienna took the top eight teams under different rules &mdash; partial credit, jury-scored quality, a bonus on unseen garments &mdash; and he placed second (Larchenko, 2026). His solution is the subject of most of this book: a \(\pi_{0.5}\)-derived VLA (Physical Intelligence, 2025a) with auxiliary value heads, sampler-side AWR, RECAP-style advantage conditioning from \(\pi^*_{0.6}\) (Physical Intelligence, 2025b), and an asynchronous flywheel on the Hugging Face Hub.</p>
 
-<h3>15.1.2 Why this is replicable at all</h3>
+<h3>18.1.2 Why this is replicable at all</h3>
 
 <p>Most impressive results are not reproducible by one person with one GPU. This one nearly is, because four things are public at once: the tech report, the Apache-2.0 solution repo, the organizers' environment and success checker, and both sim and real checkpoints on the Hub. Open code plus open weights plus an open evaluator turns replication into an engineering task rather than an admiration exercise. The software-engineering analogy: a bug report saying "it crashes sometimes" is useless, while one with a minimal reproduction script and exact dependency versions is something you can act on in an afternoon. LeHome is the second kind. <em>Where the analogy breaks down:</em> a reproduction script is deterministic &mdash; you run it, it crashes or it does not. A policy evaluation is a noisy estimate: run the identical checkpoint on the identical environment twice and you get different numbers, and that difference is not a bug. Which brings us to the part of this chapter that matters most.</p>
 
-<h3>15.1.3 The measurement problem, felt before it is solved</h3>
+<h3>18.1.3 The measurement problem, felt before it is solved</h3>
 
 <p>What you want is simple: a way to tell whether a change helped. The obvious way to get it is equally simple. Run your policy, count successes, write down the rate. Change something. Run it again, count again, compare. If the second number is bigger, the change helped.</p>
 
@@ -35,7 +35,7 @@ The left side is the typical amount by which your measured success rate misses t
 
 <p>Two consequences shape this chapter. Your error bar shrinks like \(1/\sqrt{n}\), not like \(1/n\): to halve it you need four times the episodes, not twice as many. And near a 50% success rate &mdash; where robot policies live during the interesting phase of a project &mdash; you sit at the worst point on the curve. A 95% confidence interval is roughly \(\hat{p}_{succ} \pm 1.96\,\mathrm{SE}\).</p>
 
-<h3>15.1.4 Worked example: is a +8 point improvement real?</h3>
+<h3>18.1.4 Worked example: is a +8 point improvement real?</h3>
 
 <p>This is the calculation you run before every gate below, so do it once slowly. Stage B, your behavior-cloning baseline, lands at \(\hat{p}_{succ} = 0.42\) over \(n = 200\) episodes. Stage C, after all the RL machinery, lands at \(0.50\) over another 200. Is the 8-point gain real?</p>
 
@@ -85,15 +85,15 @@ print(n_needed(0.46, 0.08, z=2.80))        # 608.6 -> 600 if you also want the p
 </pre>
 
 <div class="box jargon"><div class="box-title">Words you will hear</div>
-<strong>Checkpoint</strong> &mdash; two things: a saved snapshot of model weights, and a mid-episode reward milestone (Chapter 11). Context disambiguates; papers rarely bother. <strong>Eval harness</strong> &mdash; the code that runs a policy for \(n\) episodes, scores them, and reports rates; infrastructure, not an experiment. <strong>LoRA</strong> &mdash; low-rank adaptation: freeze the base weights, train small added matrices, ship those. <strong>VRAM</strong> &mdash; memory on the GPU board itself; the constraint deciding whether you fine-tune fully or with adapters. <strong>Confidence interval</strong> &mdash; the range that would cover the true value in 95 of 100 repeated experiments. <strong>Ablation</strong> &mdash; removing one component to measure what it contributed.
+<strong>Checkpoint</strong> &mdash; two things: a saved snapshot of model weights, and a mid-episode reward milestone (Chapter 14). Context disambiguates; papers rarely bother. <strong>Eval harness</strong> &mdash; the code that runs a policy for \(n\) episodes, scores them, and reports rates; infrastructure, not an experiment. <strong>LoRA</strong> &mdash; low-rank adaptation: freeze the base weights, train small added matrices, ship those. <strong>VRAM</strong> &mdash; memory on the GPU board itself; the constraint deciding whether you fine-tune fully or with adapters. <strong>Confidence interval</strong> &mdash; the range that would cover the true value in 95 of 100 repeated experiments. <strong>Ablation</strong> &mdash; removing one component to measure what it contributed.
 </div>
 
-<p>Put these in your harness on day one and make every table print intervals automatically. If a number cannot print an interval, it does not go in the table. Figure 15.1 shows the pipeline those intervals guard.</p>
+<p>Put these in your harness on day one and make every table print intervals automatically. If a number cannot print an interval, it does not go in the table. Figure 18.1 shows the pipeline those intervals guard.</p>
 
 <figure>
 <svg viewBox="0 0 700 200" width="700" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <marker id="ch15f1arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+    <marker id="ch18f1arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
       <path d="M0,0 L8,4 L0,8 z" fill="#666"/>
     </marker>
   </defs>
@@ -117,10 +117,10 @@ print(n_needed(0.46, 0.08, z=2.80))        # 608.6 -> 600 if you also want the p
   <text x="634" y="50" text-anchor="middle" font-family="Noto Sans" font-size="12" fill="#333" font-weight="bold">Stage E</text>
   <text x="634" y="66" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#333">real robot</text>
   <text x="634" y="82" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#666">6&#8211;8 wk &#183; ~140 h</text>
-  <line x1="130" y1="61" x2="150" y2="61" stroke="#666" stroke-width="1.5" marker-end="url(#ch15f1arr)"/>
-  <line x1="272" y1="61" x2="292" y2="61" stroke="#666" stroke-width="1.5" marker-end="url(#ch15f1arr)"/>
-  <line x1="414" y1="61" x2="434" y2="61" stroke="#666" stroke-width="1.5" marker-end="url(#ch15f1arr)"/>
-  <line x1="556" y1="61" x2="576" y2="61" stroke="#666" stroke-width="1.5" marker-end="url(#ch15f1arr)"/>
+  <line x1="130" y1="61" x2="150" y2="61" stroke="#666" stroke-width="1.5" marker-end="url(#ch18f1arr)"/>
+  <line x1="272" y1="61" x2="292" y2="61" stroke="#666" stroke-width="1.5" marker-end="url(#ch18f1arr)"/>
+  <line x1="414" y1="61" x2="434" y2="61" stroke="#666" stroke-width="1.5" marker-end="url(#ch18f1arr)"/>
+  <line x1="556" y1="61" x2="576" y2="61" stroke="#666" stroke-width="1.5" marker-end="url(#ch18f1arr)"/>
   <text x="70" y="120" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#b04a4a">gate: his checkpoint</text>
   <text x="70" y="134" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#b04a4a">scores as published</text>
   <text x="212" y="120" text-anchor="middle" font-family="Noto Sans" font-size="10" fill="#b04a4a">gate: BC success</text>
@@ -134,10 +134,10 @@ print(n_needed(0.46, 0.08, z=2.80))        # 608.6 -> 600 if you also want the p
   <line x1="10" y1="152" x2="690" y2="152" stroke="#ddd" stroke-width="1"/>
   <text x="350" y="176" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#666">durations assume ~15&#8211;20 h/week; do not start a stage before the previous gate passes</text>
 </svg>
-<figcaption>Figure 15.1 &mdash; The staged replication pipeline. Notice that every arrow is guarded by a red gate written in units you can measure, and that most gates mention an interval or a sample size rather than a bare number. A stage that has not passed its gate is not a foundation; it is a liability you pay for two stages later, when you can no longer tell which layer broke.</figcaption>
+<figcaption>Figure 18.1 &mdash; The staged replication pipeline. Notice that every arrow is guarded by a red gate written in units you can measure, and that most gates mention an interval or a sample size rather than a bare number. A stage that has not passed its gate is not a foundation; it is a liability you pay for two stages later, when you can no longer tell which layer broke.</figcaption>
 </figure>
 
-<h2>15.2 Stage A &mdash; run before you build (1&ndash;2 weeks)</h2>
+<h2>18.2 Stage A &mdash; run before you build (1&ndash;2 weeks)</h2>
 
 <p><strong>The goal, in one sentence:</strong> prove his published result runs on your machine and scores what he says, before you change a line.</p>
 
@@ -149,19 +149,19 @@ print(n_needed(0.46, 0.08, z=2.80))        # 608.6 -> 600 if you also want the p
 
 <p><strong>How it most likely goes wrong.</strong> Not the science &mdash; the plumbing. Installing Isaac Lab against your driver and CUDA version is the largest time sink, and the worst failure mode is silent: everything runs, no error appears, and your numbers come out fifteen points low because an image-resize path differs. If your reproduction is far off, resist the urge to "improve" anything; diff your config against his first.</p>
 
-<h2>15.3 Stage B &mdash; the behavior-cloning baseline (2&ndash;3 weeks)</h2>
+<h2>18.3 Stage B &mdash; the behavior-cloning baseline (2&ndash;3 weeks)</h2>
 
 <p><strong>The goal, in one sentence:</strong> train your own policy on the same data with none of the RL machinery, so every later claim has something honest to be compared against.</p>
 
 <p>Be explicit about why this stage exists, because it is the one people skip. You want to know what the RL machinery buys, and the obvious approach is to build the full system and compare against his published number. That fails subtly: his number reflects his compute budget, his pool of roughly 12,500 rollout episodes, and three months of iteration. If your system scores 55%, you have learned nothing about whether your advantage computation is correct &mdash; only that you have less compute. A baseline you trained yourself is the only comparison that isolates what you are testing. In software terms: you would never accept a performance optimization without benchmarking the unoptimized build on the same machine.</p>
 
-<p><strong>What you actually do.</strong> Fine-tune the base policy on the organizers' scripted-demonstration dataset with plain flow-matching behavior cloning, exactly as Chapter 7 described it: sample a flow time \(u\), form the interpolant, regress the velocity field. No advantage signal, no reward pipeline, no conditioning. If you start from his checkpoint rather than a clean \(\pi_{0.5}\) base, keep its advantage token masked to neutral throughout &mdash; otherwise the policy is quietly conditioning on a signal you are not computing, and your "baseline" is not one. A clean \(\pi_{0.5}\) base has no advantage token and needs no such care.</p>
+<p><strong>What you actually do.</strong> Fine-tune the base policy on the organizers' scripted-demonstration dataset with plain flow-matching behavior cloning, exactly as Chapter 10 described it: sample a flow time \(u\), form the interpolant, regress the velocity field. No advantage signal, no reward pipeline, no conditioning. If you start from his checkpoint rather than a clean \(\pi_{0.5}\) base, keep its advantage token masked to neutral throughout &mdash; otherwise the policy is quietly conditioning on a signal you are not computing, and your "baseline" is not one. A clean \(\pi_{0.5}\) base has no advantage token and needs no such care.</p>
 
 <p>Stage B also forces you through his training code at your scale: the multi-dataset sampler, the smooth per-timestep action normalization, the frozen SigLIP encoder (a contrastively pretrained vision encoder that stays fixed while the rest trains). Downscale deliberately &mdash; LoRA adapters (low-rank adapters: freeze the original weights, train small added matrices instead) or a reduced batch with gradient accumulation.</p>
 
 <p>LoRA deserves an analogy, since it is everywhere in this literature. A LoRA adapter is the patch file, not the fork: instead of shipping a modified copy of a 2.7-billion-parameter model, you ship a small diff applied at load time, and you can keep several diffs against one base. <em>Where the analogy breaks down:</em> a patch file can express any change, given enough lines. A low-rank adapter cannot &mdash; restricted to updates of limited rank, it genuinely has less capacity than full fine-tuning. Usually fine, sometimes even helpful in limiting drift, but a real constraint and not just a storage trick.</p>
 
-<p><strong>The deliverable:</strong> per-type success rates with intervals at the sample sizes from Section 15.1, plus training throughput &mdash; steps per second, VRAM used (the memory on the GPU card itself, the binding constraint here), wall-clock hours per 10,000 steps. Record it even though it feels like bookkeeping; Stage C's feasibility is a function of that number.</p>
+<p><strong>The deliverable:</strong> per-type success rates with intervals at the sample sizes from Section 18.1, plus training throughput &mdash; steps per second, VRAM used (the memory on the GPU card itself, the binding constraint here), wall-clock hours per 10,000 steps. Record it even though it feels like bookkeeping; Stage C's feasibility is a function of that number.</p>
 
 <p><strong>The gate:</strong> a per-type BC success rate with a confidence interval, written down and committed. Every later stage must beat it or explain itself.</p>
 
@@ -171,33 +171,33 @@ print(n_needed(0.46, 0.08, z=2.80))        # 608.6 -> 600 if you also want the p
 Skipping Stages A and B to "start with the interesting part" means debugging reinforcement learning on top of an unverified stack. When success rates stall, you face three unknowns at once: the advantage math might be wrong, the evaluation harness might be wrong, or the policy might never have trained correctly. Each is a week to rule out, and they interact. A reproduced checkpoint score and a measured BC baseline collapse three unknowns into one. That is the whole argument for staging.
 </div>
 
-<h2>15.4 Stage C &mdash; the RL loop (4&ndash;6 weeks)</h2>
+<h2>18.4 Stage C &mdash; the RL loop (4&ndash;6 weeks)</h2>
 
 <p><strong>The goal, in one sentence:</strong> add the learning loop in dependency order, so when something breaks you know which layer broke it.</p>
 
 <p>Dependency order is not a preference: each piece consumes the output of the previous one, and a bug in an early piece looks exactly like a bug in a later one.</p>
 
-<h3>15.4.1 Layer one: the auxiliary heads</h3>
+<h3>18.4.1 Layer one: the auxiliary heads</h3>
 
-<p>Four of the five heads (Chapter 8) are linear probes: one matrix multiply from a representation the network has already computed to the quantity you want. That makes them nearly free, and it makes them informative &mdash; if a linear map can read the answer off the representation, the representation already contained it.</p>
+<p>Four of the five heads (Chapter 11) are linear probes: one matrix multiply from a representation the network has already computed to the quantity you want. That makes them nearly free, and it makes them informative &mdash; if a linear map can read the answer off the representation, the representation already contained it.</p>
 
 <p>All four hang off the shared query token, the single vector the backbone hands to the action expert. The success head predicts the probability that this episode ends in success. The garment-type head predicts which of the four categories the policy is looking at, which matters because the category is withheld at evaluation time. The completion head predicts how far through the fold the episode is, as a fraction. The keypoint-distance head predicts the pairwise distances the success checker will eventually measure.</p>
 
-<p>The fifth head is different in kind. It sits at the tail of the action expert rather than on the query token, and it reads the sampled action chunk, which makes it action-conditional: it answers "if I execute <em>this</em> chunk, what happens?" rather than "from this state, what tends to happen?" That is the distinction between \(Q^\pi(s,a)\) and \(V^\pi(s)\) from Chapter 3, which is why the report calls it Q-like. It predicts future keypoint distances and a success residual &mdash; how much this particular chunk moves the episode's success probability.</p>
+<p>The fifth head is different in kind. It sits at the tail of the action expert rather than on the query token, and it reads the sampled action chunk, which makes it action-conditional: it answers "if I execute <em>this</em> chunk, what happens?" rather than "from this state, what tends to happen?" That is the distinction between \(Q^\pi(s,a)\) and \(V^\pi(s)\) from Section 1.3.1, which is why the report calls it Q-like. It is Q-like only in what it reads: its targets are what actually happened in the episode, not Chapter 5's Bellman target. It predicts future keypoint distances and a success residual &mdash; how much this particular chunk moves the episode's success probability.</p>
 
 <p>The keypoint targets need sim-privileged state, meaning ground truth the simulator knows and your cameras do not; that is why this layer belongs to Stage C and could not have been built in Stage B. Verify each head alone before anything consumes it. Garment type should reach very high accuracy within a few thousand steps; if it does not, suspect your data pipeline before your head. And write down the success head's correlation with actual outcomes on held-out episodes, because a weak correlation there is your earliest warning that layer three will produce noise.</p>
 
-<h3>15.4.2 Layer two: reward</h3>
+<h3>18.4.2 Layer two: reward</h3>
 
-<p>The reward is derived from the success checker rather than invented alongside it (Chapter 11). Any reward you write by hand is a second specification of the task, and the moment it disagrees with the checker your policy optimizes the wrong one. Three mechanisms sit on top of it.</p>
+<p>The reward is derived from the success checker rather than invented alongside it (Chapter 14). Any reward you write by hand is a second specification of the task, and the moment it disagrees with the checker your policy optimizes the wrong one. Three mechanisms sit on top of it.</p>
 
-<p><strong>Checkpoint densification</strong> pays partial credit at one intermediate milestone, exactly as Chapter 11 §11.2 specifies. Tops and long pants get a mid checkpoint worth 0.5 &mdash; for a long-sleeved top, "sleeves folded onto the body" &mdash; with the remaining 0.5 paid at full success, so cumulative reward tops out at 1.0 on precisely the episodes the official checker accepts. Shorts get no mid checkpoint: one fold has no halfway point. For tops that first 0.5 is not a lump but is granted gradually, in proportion to the reduction of the primary proximity distance, under the running-min rule that stops a policy farming it by sliding the sleeve back and forth. Implement Chapter 11's version verbatim; a policy that half-folds and then thrashes must end the episode at zero, which is what reward withdrawal is for.</p>
+<p><strong>Checkpoint densification</strong> pays partial credit at one intermediate milestone, exactly as Chapter 14 §14.2 specifies. Tops and long pants get a mid checkpoint worth 0.5 &mdash; for a long-sleeved top, "sleeves folded onto the body" &mdash; with the remaining 0.5 paid at full success, so cumulative reward tops out at 1.0 on precisely the episodes the official checker accepts. Shorts get no mid checkpoint: one fold has no halfway point. For tops that first 0.5 is not a lump but is granted gradually, in proportion to the reduction of the primary proximity distance, under the running-min rule that stops a policy farming it by sliding the sleeve back and forth. Implement Chapter 14's version verbatim; a policy that half-folds and then thrashes must end the episode at zero, which is what reward withdrawal is for.</p>
 
 <p><strong>Gradual proximity credit</strong> softens that further for tops, where the conditions are hardest. Instead of paying only when a distance crosses its threshold, you pay on the running minimum: track the smallest value that pair has reached in this episode, and pay whenever that minimum improves. Running minimum rather than current value, for two reasons &mdash; a policy is not punished when a later motion disturbs a pair it already brought together, and it cannot farm reward by oscillating across a threshold.</p>
 
 <p><strong>Failure withdrawal</strong> takes it all back. If the episode ends in failure, every partial payment made during it is subtracted, so the episode's return is exactly zero or exactly the success value. Densification is allowed to change <em>where inside an episode</em> credit lands; it must not change <em>what an episode is worth</em>. If it does, a long failure that collected four partial payments outranks a short clean success, and your advantages will faithfully teach the policy to fail slowly.</p>
 
-<h3>15.4.3 Layer three: advantages</h3>
+<h3>18.4.3 Layer three: advantages</h3>
 
 <p>Four decisions go into the advantage, and they are easier to hold separately than together. First, the value estimate comes from the success head rather than from a separately trained critic &mdash; you trained that head in layer one, and it already predicts what a value function predicts. Second, that prediction becomes a value by subtracting the reward already collected and then damping the result. Third, per-step credit comes from GAE (Chapter 3) with \(\gamma = 0.999\) and \(\lambda = 0.99\): a long horizon and a long trace, because a fold runs for hundreds of frames and the credit for a good grasp is genuinely spread across all of them. Fourth, because rollouts stay in the pool while the policy moves on, that per-step term is blended toward a GRPO-style anchor comparing a segment against the empirical average for its garment type, with the blend shifting toward the anchor as the data ages. Potential-based completion shaping is added on top.</p>
 
@@ -206,28 +206,28 @@ Skipping Stages A and B to "start with the interesting part" means debugging rei
 </div>
 
 <div class="box plain"><div class="box-title">In plain words</div>
-Careful &mdash; \(\hat{p}_{succ}\) means something narrower here than it did in Section 15.1. There it was the fraction of episodes that succeeded, measured after the fact over a whole condition. Here \(\hat{p}_{succ}(s_t)\) is the success head's prediction at one frame: the model's own guess, made while the episode is still running, that this episode will end in success. Same underlying quantity &mdash; a probability of success &mdash; but one is measured over many episodes and the other is predicted at a single frame, which is why this one carries \(s_t\). Both terms on the right are read at that same frame: the head's prediction at \(t\), and \(R_{acc,t}\), the reward already paid out in the frames before \(t\). Their difference is the reward still available to collect. The damping coefficient \(\alpha = 0.5\) shrinks that estimate deliberately, because a noisy baseline subtracted at full strength adds more variance than it removes.
+Careful &mdash; \(\hat{p}_{succ}\) means something narrower here than it did in Section 18.1. There it was the fraction of episodes that succeeded, measured after the fact over a whole condition. Here \(\hat{p}_{succ}(s_t)\) is the success head's prediction at one frame: the model's own guess, made while the episode is still running, that this episode will end in success. Same underlying quantity &mdash; a probability of success &mdash; but one is measured over many episodes and the other is predicted at a single frame, which is why this one carries \(s_t\). Both terms on the right are read at that same frame: the head's prediction at \(t\), and \(R_{acc,t}\), the reward already paid out in the frames before \(t\). Their difference is the reward still available to collect. The damping coefficient \(\alpha = 0.5\) shrinks that estimate deliberately, because a noisy baseline subtracted at full strength adds more variance than it removes.
 </div>
 
 <div class="box plain"><div class="box-title">In plain words</div>
-The second equation is the final advantage for frame \(t\), a weighted sum of three estimates of one thing. \(\hat{A}^{\mathrm{GAE}}_t\) is per-step credit from Chapter 3: accurate, but it leans on value predictions that go stale as the policy moves away from the one that collected the rollout. \(\hat{A}^{\mathrm{grp}}_t\) compares a segment against the empirical average for that garment type &mdash; coarser, but an outcome stays an outcome however old the policy is. \(w\) is the blend weight between them, tied to how heavily that dataset is still sampled; it is unrelated to the AWR weight \(w_i\) below, despite the letter. \(\hat{A}^{\Phi}_t\) is potential-based shaping from the completion head, added at full strength because potential-based shaping (Chapter 11) provably leaves the optimal policy unchanged, so turning it up cannot quietly bend the objective.
+The second equation is the final advantage for frame \(t\), a weighted sum of three estimates of one thing. \(\hat{A}^{\mathrm{GAE}}_t\) is per-step credit from Chapter 3: accurate, but it leans on value predictions that go stale as the policy moves away from the one that collected the rollout. \(\hat{A}^{\mathrm{grp}}_t\) compares a segment against the empirical average for that garment type &mdash; coarser, but an outcome stays an outcome however old the policy is. \(w\) is the blend weight between them, tied to how heavily that dataset is still sampled; it is unrelated to the AWR weight \(w_i\) below, despite the letter. \(\hat{A}^{\Phi}_t\) is potential-based shaping from the completion head, added at full strength because potential-based shaping (Chapter 14) provably leaves the optimal policy unchanged, so turning it up cannot quietly bend the objective.
 </div>
 
-<p>Use \(\alpha = 0.5\), with \(w\) tied to the dataset's decaying sampling share &mdash; Chapter 11's formula verbatim, the \(\hat{A}^{\mathrm{grp}}\) anchor computed per garment-type segment.</p>
+<p>Use \(\alpha = 0.5\), with \(w\) tied to the dataset's decaying sampling share &mdash; Chapter 14's formula verbatim, the \(\hat{A}^{\mathrm{grp}}\) anchor computed per garment-type segment.</p>
 
-<h3>15.4.4 Layer four: spending the advantage twice</h3>
+<h3>18.4.4 Layer four: spending the advantage twice</h3>
 
-<p>The same \(\tilde{A}_t\) is spent twice, in the two ways Chapters 4 and 10 describe. One step the formula below hides: before clipping, divide the advantages by a single global standard deviation computed over the current pool of rollouts. Without it the clip range \([-2, 2]\) means something different every iteration, because raw advantage magnitudes drift as the policy improves. Normalize, then clip.</p>
+<p>The same \(\tilde{A}_t\) is spent twice, in the two ways Chapters 4 and 13 describe. One step the formula below hides: before clipping, divide the advantages by a single global standard deviation computed over the current pool of rollouts. Without it the clip range \([-2, 2]\) means something different every iteration, because raw advantage magnitudes drift as the policy improves. Normalize, then clip.</p>
 
 <p>The first consumer is AWR through the sampler: \(P(i) \propto e^{\mathrm{clip}(\tilde{A}_i,\, -2,\, 2)}\), where \(P(i)\) is the probability that training sample \(i\) is drawn into a batch &mdash; not a weight in the loss, a probability in the sampler. That is Chapter 4's AWR weight \(w_i = \exp(\hat{A}_i/\beta)\) with temperature \(\beta = 1\), moved out of the loss and into the sampler, where it costs nothing because you were going to draw a batch anyway. The clip at \(\pm 2\) caps the ratio between the most and least favored sample at about \(e^{4} \approx 55\), so one freak episode cannot take over training.</p>
 
-<p>The second consumer is the RECAP advantage token from Chapter 10: the advantage is quantized and fed back to the model as an input, so the policy learns what a high-advantage action looks like rather than merely being pushed toward one. Mask that token stochastically during training so the model also learns the unconditional distribution &mdash; that is what makes classifier-free guidance available in Stage D. Without the masking there is no unconditional mode to guide away from.</p>
+<p>The second consumer is the RECAP advantage token from Chapter 13: the advantage is quantized and fed back to the model as an input, so the policy learns what a high-advantage action looks like rather than merely being pushed toward one. Mask that token stochastically during training so the model also learns the unconditional distribution &mdash; that is what makes classifier-free guidance available in Stage D. Without the masking there is no unconditional mode to guide away from.</p>
 
-<h3>15.4.5 Layer five: the flywheel, and the case you will actually build</h3>
+<h3>18.4.5 Layer five: the flywheel, and the case you will actually build</h3>
 
-<p>Conceptually the flywheel (Chapter 14) is three processes that never wait for each other. A <em>trainer</em> reads rollout datasets and writes checkpoints. <em>Rollout workers</em> read the newest checkpoint and write scored episodes. A <em>DAgger station</em> lets a human take over failing episodes and writes corrections. All three talk only through the Hub, and what the absence of synchronization barriers buys is concrete: a slow simulator never leaves the GPU idle, and a long training step never leaves the simulators idle.</p>
+<p>Conceptually the flywheel (Chapter 17) is three processes that never wait for each other. A <em>trainer</em> reads rollout datasets and writes checkpoints. <em>Rollout workers</em> read the newest checkpoint and write scored episodes. A <em>DAgger station</em> lets a human take over failing episodes and writes corrections. All three talk only through the Hub, and what the absence of synchronization barriers buys is concrete: a slow simulator never leaves the GPU idle, and a long training step never leaves the simulators idle.</p>
 
-<p>On one workstation you cannot buy that, because your single GPU can only do one of those jobs at a time. So build the flywheel's degenerate case: the same three roles, the same interfaces, run sequentially in one process &mdash; collect, compute, train, repeat. The pseudocode below is exactly that case, which is why it looks strictly sequential. Keep the roles separate anyway and going asynchronous later is a scheduling change, not a rewrite. When Section 15.8 tells you to cut the flywheel, it is confirming this choice rather than reversing it.</p>
+<p>On one workstation you cannot buy that, because your single GPU can only do one of those jobs at a time. So build the flywheel's degenerate case: the same three roles, the same interfaces, run sequentially in one process &mdash; collect, compute, train, repeat. The pseudocode below is exactly that case, which is why it looks strictly sequential. Keep the roles separate anyway and going asynchronous later is a scheduling change, not a rewrite. When Section 18.8 tells you to cut the flywheel, it is confirming this choice rather than reversing it.</p>
 
 <pre class="code">
 # one Stage C iteration on a single workstation (pseudocode)
@@ -246,27 +246,27 @@ ckpt = train(ckpt, sample_by=prob, adv_token=adv, steps=1000)   # ~6 h at LoRA s
 
 <p><strong>The deliverable</strong> is three artifacts. The trained checkpoint. A per-head validation report &mdash; garment-type accuracy, the success head's correlation with outcomes, keypoint-distance error, each on held-out episodes and each plotted over training. And unit tests for the advantage pipeline, the part you will want to skip and the part that costs a month when it is wrong: a fabricated episode with constant return must give zero advantage everywhere, a shaping-only episode must leave the episode's total return unchanged, and a stale-data episode must use the predictions recorded at collection time rather than fresh ones.</p>
 
-<p><strong>The gate:</strong> a statistically resolved improvement over Stage B on at least one garment type, at the sample sizes from Section 15.1. One type, one resolved delta. That is a real result.</p>
+<p><strong>The gate:</strong> a statistically resolved improvement over Stage B on at least one garment type, at the sample sizes from Section 18.1. One type, one resolved delta. That is a real result.</p>
 
 <p><strong>How it most likely goes wrong.</strong> Turning on all five layers in one weekend. Forgetting that predictions must be recorded at collection time and never re-predicted, which silently corrupts advantages. And a subtler trap about which episodes are allowed to count.</p>
 
 <p>Only rollouts started from the ordinary initial-state distribution count toward success statistics. Three strategies qualify: <em>random</em>, which draws a random initial garment pose; <em>full</em>, which runs a whole episode from the standard reset; and <em>curriculum</em>, which biases which garments appear but not where an episode begins. Two others deliberately start somewhere else. <em>Success replay</em> restarts from a saved physics snapshot of an earlier success and re-runs it under heavier augmentation. <em>Hard mining</em> restarts from snapshots of states where the value prediction collapsed. Both make excellent training data and neither makes a measurement, because their starting states were chosen by looking at outcomes; mix them into a gate and you manufacture improvements that do not exist.</p>
 
-<p>The codebase calls the first three the <em>unbiased</em> strategies, and that word is worth flagging before it misleads you. It has nothing to do with the estimators in Section 15.1: here "unbiased" means "not selection-biased in which state the episode starts from." An episode from an unbiased strategy still gives you a noisy rate with all the same error bars.</p>
+<p>The codebase calls the first three the <em>unbiased</em> strategies, and that word is worth flagging before it misleads you. It has nothing to do with the estimators in Section 18.1: here "unbiased" means "not selection-biased in which state the episode starts from." An episode from an unbiased strategy still gives you a noisy rate with all the same error bars.</p>
 
 <div class="box lehome"><div class="box-title">In the LeHome solution</div>
 Training ran on a single H200: batch 192, bf16, frozen SigLIP, about 300k steps, pushing a new checkpoint roughly every 40 minutes. Separate RTX PRO 6000 machines each ran 3&ndash;5 Isaac Sim instances behind one shared stateless policy server, and scaling up meant starting another machine; the repo asks for 500+ GB of disk. The final pool was about 12,500 rollout episodes over roughly 140 sessions. Your single-GPU loop iterates perhaps ten times slower; scope Stage C to match. One garment type and one resolved improvement beats four types and no measurements.
 </div>
 
-<h2>15.5 Stage D &mdash; inference-time optimization (1 week)</h2>
+<h2>18.5 Stage D &mdash; inference-time optimization (1 week)</h2>
 
-<p><strong>The goal, in one sentence:</strong> with the policy frozen, harvest Chapter 12's cheap wins one at a time, each with an attributable delta.</p>
+<p><strong>The goal, in one sentence:</strong> with the policy frozen, harvest Chapter 15's cheap wins one at a time, each with an attributable delta.</p>
 
-<p><strong>What you actually do,</strong> in this order. First, sweep the classifier-free guidance scale \(g\) &mdash; the knob that controls how hard the sampler is pushed toward the high-advantage mode and away from the unconditional one it also learned (Chapter 12). Sweep it wide. His bandit pinned values of 7 to 9 after he had initially searched only 0 to 2, so sweep at least 0 to 12; the setting that worked was outside the range he first thought reasonable.</p>
+<p><strong>What you actually do,</strong> in this order. First, sweep the classifier-free guidance scale \(g\) &mdash; the knob that controls how hard the sampler is pushed toward the high-advantage mode and away from the unconditional one it also learned (Chapter 15). Sweep it wide. His bandit pinned values of 7 to 9 after he had initially searched only 0 to 2, so sweep at least 0 to 12; the setting that worked was outside the range he first thought reasonable.</p>
 
 <p>Second, add best-of-\(N\): sample \(N\) candidate action chunks instead of one, score each with the action-conditional success-residual head you built in Stage C, and execute the winner. \(N = 2\) or \(3\) helped consistently and larger did not. The cost is linear &mdash; three candidates means three passes through the action expert per chunk &mdash; while the benefit saturates as soon as the scoring head runs out of discrimination.</p>
 
-<p>Only then let the bandit loose. A factorized Thompson-sampling bandit is an online tuner: it keeps a probability distribution over where each knob's best value lies, samples a setting from it, runs episodes, and updates. "Factorized" means it treats the knobs as independent rather than searching their joint space, which is the only reason seven of them are tractable. It tunes the seven per-garment-type knobs &mdash; four sets of seven, one set per garment type, not one per garment &mdash; updating only on episodes started from the ordinary initial-state distribution, for the reason Section 15.4 gave. The seven, with what each physically does:</p>
+<p>Only then let the bandit loose. A factorized Thompson-sampling bandit is an online tuner: it keeps a probability distribution over where each knob's best value lies, samples a setting from it, runs episodes, and updates. "Factorized" means it treats the knobs as independent rather than searching their joint space, which is the only reason seven of them are tractable. It tunes the seven per-garment-type knobs &mdash; four sets of seven, one set per garment type, not one per garment &mdash; updating only on episodes started from the ordinary initial-state distribution, for the reason Section 18.4 gave. The seven, with what each physically does:</p>
 
 <ul>
 <li><strong>Execution length</strong> &mdash; how many actions of each predicted chunk you actually execute before replanning. Shorter means more reactive and more compute.</li>
@@ -280,11 +280,11 @@ Training ran on a single H200: batch 192, bf16, frozen SigLIP, about 300k steps,
 
 <p>The ordering is the lesson: sweeps first, bandit second. A bandit finds a good joint setting but tells you nothing about why. Start there and you end the stage with a config file and no understanding, unable to answer "which of those mattered?" Attribution first, optimization second.</p>
 
-<p><strong>The deliverable and gate</strong> are the same object: a table with one measured delta per accepted knob, each with its interval. Section 15.1's arithmetic applies here &mdash; a 2-point guidance gain needs far more episodes than an 8-point one, and some knobs will not be resolvable on your budget. "Not resolved at \(n=300\)" is a legitimate entry, more honest than a number without an interval.</p>
+<p><strong>The deliverable and gate</strong> are the same object: a table with one measured delta per accepted knob, each with its interval. Section 18.1's arithmetic applies here &mdash; a 2-point guidance gain needs far more episodes than an 8-point one, and some knobs will not be resolvable on your budget. "Not resolved at \(n=300\)" is a legitimate entry, more honest than a number without an interval.</p>
 
-<p><strong>How it most likely goes wrong.</strong> You sweep a knob at \(n = 60\) per setting, see a 2-point win, and keep it. Run Section 15.1's arithmetic before you do. Near \(\hat{p}_{succ} = 0.5\) the standard error of the difference is \(\sqrt{2 \times 0.25 / 60} = 0.091\), so the interval on your 2-point win runs \(+2 \pm 17.9\) points. You have measured nothing, and you have now frozen a knob on it. This is Section 15.1's lesson in a new costume, and it bites hardest here precisely because the stage is cheap: a sweep is a config change and an hour of sim, so you can freeze twenty knobs on noise in a week. The same arithmetic explains the ordering above &mdash; sweeping all seven at honest sample sizes is more simulation than Stage C used, so you buy attribution for two and let the bandit have the rest.</p>
+<p><strong>How it most likely goes wrong.</strong> You sweep a knob at \(n = 60\) per setting, see a 2-point win, and keep it. Run Section 18.1's arithmetic before you do. Near \(\hat{p}_{succ} = 0.5\) the standard error of the difference is \(\sqrt{2 \times 0.25 / 60} = 0.091\), so the interval on your 2-point win runs \(+2 \pm 17.9\) points. You have measured nothing, and you have now frozen a knob on it. This is Section 18.1's lesson in a new costume, and it bites hardest here precisely because the stage is cheap: a sweep is a config change and an hour of sim, so you can freeze twenty knobs on noise in a week. The same arithmetic explains the ordering above &mdash; sweeping all seven at honest sample sizes is more simulation than Stage C used, so you buy attribution for two and let the bandit have the rest.</p>
 
-<h2>15.6 Stage E &mdash; to the real robot (6&ndash;8 weeks)</h2>
+<h2>18.6 Stage E &mdash; to the real robot (6&ndash;8 weeks)</h2>
 
 <p><strong>The goal, in one sentence:</strong> get a policy running on physical hardware, measured, with the protocol written down before the first episode. Here is the honest fork: LeHome is bimanual, and you own one SO-101 leader/follower pair.</p>
 
@@ -300,7 +300,7 @@ Training ran on a single H200: batch 192, bf16, frozen SigLIP, about 300k steps,
 
 <p><em>Strip the model,</em> and here the reason comes first because everything follows from it. On a real robot there is no success checker; no checker means no reward, and no reward means no advantage. Everything in your architecture that consumes an advantage therefore has nothing to consume: the advantage token has no value to be set to, classifier-free guidance has no high-advantage mode to steer toward, and best-of-\(N\) has no way to rank candidates, because the success-residual head scores against a signal you can no longer produce. Take all three out. What remains is the action objective plus the garment-type and completion heads, both predictable from images alone and both unaffected.</p>
 
-<p><strong>Path (b): adapt.</strong> A single-arm garment task &mdash; a towel fold with one arm plus a fixture, a clamp or weighted edge standing in for the second gripper &mdash; reusing the same machinery: teleoperated demonstrations on your rig, a sim scene aligned to your cameras, DAgger corrections with intervention weighting (Chapter 13), then a real fine-tune under heavy augmentation. This is your hil-serl workflow with a VLA policy in place of SAC.</p>
+<p><strong>Path (b): adapt.</strong> A single-arm garment task &mdash; a towel fold with one arm plus a fixture, a clamp or weighted edge standing in for the second gripper &mdash; reusing the same machinery: teleoperated demonstrations on your rig, a sim scene aligned to your cameras, DAgger corrections with intervention weighting (Chapter 16), then a real fine-tune under heavy augmentation. This is your hil-serl workflow with a VLA in place of its small Gaussian actor, and weighted regression in place of the SAC update, which a flow-matching VLA cannot run (Section 7.5).</p>
 
 <p>Either path exercises every skill a robotics-RL interview probes; path (b) costs less and demands more judgment, which is not a downside. <strong>The gate:</strong> a real-robot success rate over at least 50 scored episodes, with the protocol &mdash; garment set, reset procedure, what counts as success, who scores it &mdash; written down <em>before</em> you run it.</p>
 
@@ -309,14 +309,14 @@ Training ran on a single H200: batch 192, bf16, frozen SigLIP, about 300k steps,
 <p>The countermeasures are dull and they work. Write the protocol before the first episode. Photograph the reset state and match the photograph every time. Randomize the order conditions are run in. Have someone who does not know which condition is which score the videos &mdash; or, failing that, score them yourself from video, shuffled and unlabeled, days later.</p>
 
 <div class="box rig"><div class="box-title">On your rig</div>
-You have already run the hardest part of path (b) once. Your hil-serl setup is actor and learner as separate processes, Xbox-pad interventions on a physical SO-101, and a working run at a 98% intervention rate &mdash; the human doing the task, the policy almost nothing. That is the correct starting point, not a failure: Chapter 13's argument is that intervention rate is your progress metric, and watching it fall toward 30% is Section 15.1's discipline in a different unit. Swap SAC for the VLA, keep the topology and keep the pad &mdash; whatever your hand is already trained on for takeover is the right takeover device.
+You have already run the hardest part of path (b) once. Your hil-serl setup is actor and learner as separate processes, Xbox-pad interventions on a physical SO-101, and a working run in which one early session hit about 99% intervention &mdash; the human doing the task, the policy almost nothing. That is the correct starting point, not a failure: Chapter 16's argument is that intervention rate is your progress metric, and watching it fall toward 30% is Section 18.1's discipline in a different unit. Swap SAC for the VLA trained by Section 16.4's weighted regression, keep the topology and keep the pad &mdash; whatever your hand is already trained on for takeover is the right takeover device.
 </div>
 
 <div class="box pitfall"><div class="box-title">Pitfalls</div>
 Letting simulation work expand forever. Larchenko spent roughly three months in sim and one week on sim-to-real &mdash; and zero-shot transfer still failed, because the latest checkpoints had overfit the simulator down to the image-resize pipeline: 640&rarr;224 and 640&rarr;320&rarr;224 were distinguishable by the auxiliary heads, and the difference cost real success rate. Timebox Stages C and D, start transfer from a late-but-not-latest checkpoint, and accept the trade: touching the real arm two weeks earlier beats one more point in sim.
 </div>
 
-<h2>15.7 What to publish</h2>
+<h2>18.7 What to publish</h2>
 
 <p>The portfolio artifact is the point of the capstone, so plan it from week one rather than assembling it from memory at the end. Publish a repository with four things in it. Each one answers a question a reviewer is already asking, whether or not he says so out loud.</p>
 
@@ -338,9 +338,9 @@ C: +AWR +advantage token     300   0.51   [0.453, 0.567]   random+full
 
 <p>This mirrors how Larchenko's own open-sourcing built credibility. His report is an engineering case study with almost no ablations &mdash; by academic standards a weakness &mdash; yet it became a calling card, because every claim ships with runnable code, checkpoints, and an evaluator anyone can rerun. Verifiability substituted for ablations. For a job search, copy that model &mdash; and after this book you can.</p>
 
-<h2>15.8 If you only have three months</h2>
+<h2>18.8 If you only have three months</h2>
 
-<p>Figure 15.2 lays the five stages out on a calendar: at 15&ndash;20 hours a week they occupy 22 weeks and about 380 hours in total, roughly five months. If your job search does not have five months in it, you need triage, and deliberate triage beats panic triage in week 11.</p>
+<p>Figure 18.2 lays the five stages out on a calendar: at 15&ndash;20 hours a week they occupy 22 weeks and about 380 hours in total, roughly five months. If your job search does not have five months in it, you need triage, and deliberate triage beats panic triage in week 11.</p>
 
 <figure>
 <svg viewBox="0 0 700 300" width="700" xmlns="http://www.w3.org/2000/svg">
@@ -386,10 +386,10 @@ C: +AWR +advantage token     300   0.51   [0.453, 0.567]   random+full
   <text x="350" y="276" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#666">at 15&#8211;20 h/week this is about 380 hours in total</text>
   <text x="350" y="292" text-anchor="middle" font-family="Noto Sans" font-size="11" fill="#666">if you must stop at the red line, cut from C and E &#8212; never from A, B, or the write-up</text>
 </svg>
-<figcaption>Figure 15.2 &mdash; The same five stages on a calendar at 15&ndash;20 hours per week. Notice how little of it is the part that sounds exciting: Stage C, the actual reinforcement learning, is six weeks out of twenty-two, and everything before it exists to make its result interpretable. The red line marks three months; Section 15.8 explains what survives to its left. Notice also that the write-up row has two solid blocks, not one &mdash; the small block at weeks 11&ndash;12 is there because a write-up is on the never-cut list, so a plan that stops at the red line has to budget one before the line, not after it.</figcaption>
+<figcaption>Figure 18.2 &mdash; The same five stages on a calendar at 15&ndash;20 hours per week. Notice how little of it is the part that sounds exciting: Stage C, the actual reinforcement learning, is six weeks out of twenty-two, and everything before it exists to make its result interpretable. The red line marks three months; Section 18.8 explains what survives to its left. Notice also that the write-up row has two solid blocks, not one &mdash; the small block at weeks 11&ndash;12 is there because a write-up is on the never-cut list, so a plan that stops at the red line has to budget one before the line, not after it.</figcaption>
 </figure>
 
-<p><strong>What to cut.</strong> Cut Stage C's full asynchronous flywheel, which is a confirmation of Section 15.4.5 rather than a reversal of it: build only the degenerate case described there, the single-process loop that collects, stops, recomputes advantages offline, trains, and repeats. On one workstation you have nothing to be asynchronous <em>with</em>, so the asynchronous version is engineering you would be doing for its own sake. Cut multi-garment coverage: pick one type and stay there. Cut Stage D's bandit, keeping the two sweeps. Cut Stage E path (a) &mdash; do not buy a second arm pair under time pressure &mdash; and run a reduced path (b) with one task and one fixture.</p>
+<p><strong>What to cut.</strong> Cut Stage C's full asynchronous flywheel, which is a confirmation of Section 18.4.5 rather than a reversal of it: build only the degenerate case described there, the single-process loop that collects, stops, recomputes advantages offline, trains, and repeats. On one workstation you have nothing to be asynchronous <em>with</em>, so the asynchronous version is engineering you would be doing for its own sake. Cut multi-garment coverage: pick one type and stay there. Cut Stage D's bandit, keeping the two sweeps. Cut Stage E path (a) &mdash; do not buy a second arm pair under time pressure &mdash; and run a reduced path (b) with one task and one fixture.</p>
 
 <p><strong>What never to cut.</strong> Stage A's reproduction, because without it nothing you report is anchored. Stage B's baseline, because without it your improvement has no denominator. One measured improvement with a real interval, the only part that shows you can do research rather than follow instructions. And the write-up, because unpublished work does not exist for a hiring manager.</p>
 

@@ -241,7 +241,7 @@ logp.backward()   # grad_theta log pi</pre>
 <!-- ============ 3 ============ -->
 <h2 id="s3">3 · The moment it stops being free</h2>
 
-<p>Now change the policy. This is what happens from Chapter 5 onward (Ch.&nbsp;5: why Gaussians fail, Ch.&nbsp;6: diffusion, Ch.&nbsp;7: flow matching).</p>
+<p>Now change the policy. This is what happens from Chapter 8 onward (Ch.&nbsp;8: why Gaussians fail, Ch.&nbsp;9: diffusion, Ch.&nbsp;10: flow matching).</p>
 
 <p>A modern robot policy doesn’t emit one action. It emits an <strong>action chunk</strong> \(a_{t:t+H}\): a whole block of \(H\) future actions produced in one shot. And it doesn’t compute a probability — it <em>generates</em>. Start from pure noise, then run the network over and over, each pass nudging the blob a little closer to “looks like real motion”:</p>
 
@@ -392,17 +392,17 @@ logp.backward()   # grad_theta log pi</pre>
     <p style="margin:6px 0 0; font-size:14.5px">Train with weighted regression: chunks with high advantage count more, \(e^{\hat A/\beta}\). No gradient of \(\log \pi\) anywhere — it’s supervised learning with smart weights.</p>
   </div>
   <div class="card">
-    <div class="ch">Chapter 10</div>
+    <div class="ch">Chapter 13</div>
     <div class="ct">Condition on it — RECAP</div>
     <p style="margin:6px 0 0; font-size:14.5px">Feed \(\hat A\) to the policy <em>as an input</em>: “given a high score, produce a good action.” The generative model is never differentiated through a likelihood.</p>
   </div>
   <div class="card">
-    <div class="ch">Chapter 11</div>
+    <div class="ch">Chapter 14</div>
     <div class="ct">Engineer better estimates of it</div>
     <p style="margin:6px 0 0; font-size:14.5px">Value heads, GAE, damped baselines — everything from §2.4–2.5 about making \(\hat A\) lower-variance still applies, untouched.</p>
   </div>
   <div class="card">
-    <div class="ch">Chapter 12</div>
+    <div class="ch">Chapter 15</div>
     <div class="ct">Rank candidates with it at inference time</div>
     <p style="margin:6px 0 0; font-size:14.5px">Generate many candidate chunks, score each with \(\hat A\), pick the best. Policy improvement that happens at <em>test time</em>, not training time.</p>
   </div>
@@ -413,7 +413,7 @@ logp.backward()   # grad_theta log pi</pre>
 
 <div class="box box-lehome">
   <div class="bt">In the LeHome solution</div>
-  <p style="margin:6px 0 0">None of this chapter’s estimators run on Larchenko’s policy. \(\pi_{0.5}\) generates action chunks by flow matching, so \(\log \pi_\theta(a_{t:t+H}\mid o)\) — the term every equation in this chapter differentiates — is not something you can cheaply evaluate, and PPO was off the table from the first day (Larchenko, 2026). The chapter’s central quantity survives intact: his solution estimates advantages with a success-probability value head \(\hat p_{succ}\), GAE, and a damped \(\alpha V\) baseline (Ch.&nbsp;11), then consumes those advantages through AWR weighting (Ch.&nbsp;4) and RECAP conditioning (Ch.&nbsp;10).</p>
+  <p style="margin:6px 0 0">None of this chapter’s estimators run on Larchenko’s policy. \(\pi_{0.5}\) generates action chunks by flow matching, so \(\log \pi_\theta(a_{t:t+H}\mid o)\) — the term every equation in this chapter differentiates — is not something you can cheaply evaluate, and PPO was off the table from the first day (Larchenko, 2026). The chapter’s central quantity survives intact: his solution estimates advantages with a success-probability value head \(\hat p_{succ}\), GAE, and a damped \(\alpha V\) baseline (Ch.&nbsp;14), then consumes those advantages through AWR weighting (Ch.&nbsp;4) and RECAP conditioning (Ch.&nbsp;13).</p>
 </div>
 
 <!-- ============ 6 ============ -->
@@ -444,7 +444,7 @@ logp.backward()   # grad_theta log pi</pre>
     <li><strong>change of variables:</strong> the rule that probability of the output = probability of the input × how much the map stretched space; the continuous version accumulates that stretch (“divergence”) as an integral.</li>
     <li><strong>manifold:</strong> a thin surface in a high-dimensional space — here, the set of action chunks that look physically coherent.</li>
     <li><strong>AWR / AWAC:</strong> Advantage-Weighted Regression (Ch.&nbsp;4) — policy improvement by reweighting, no \(\log\pi\) gradient.</li>
-    <li><strong>RECAP:</strong> advantage-conditioned policy (Ch.&nbsp;10).</li>
+    <li><strong>RECAP:</strong> advantage-conditioned policy (Ch.&nbsp;13).</li>
     <li><strong>DPPO / Flow-GRPO:</strong> methods that treat the denoising steps as their own MDP and run PPO on them.</li>
   </ul>
 </details>

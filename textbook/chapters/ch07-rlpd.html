@@ -1,0 +1,381 @@
+<section class="chapter" id="ch07">
+<h1>Chapter 7 &mdash; RLPD: SAC that starts from your data</h1>
+
+<p>Chapter 6 ended by pricing SAC on your arm. The two real robots of the second SAC paper needed 160,000 and 300,000 environment steps, and both started from nothing. Suppose your arm needed as many steps as they did. At the 5 to 7 steps per second your rig averages over a session, that would be between six and seventeen hours of the arm moving, for one task. That is why, on a real robot, the question that decides everything is not which algorithm reaches the highest score eventually. It is how much an algorithm learns from each second of robot time, and how much it can learn before the first second, from data you already have.</p>
+
+<p>You already have some, and you have already used it. Your lift run started from 30 demonstrations and gained more human data at every takeover. It collected 55,824 environment steps in six sessions, two to three hours of the arm moving. In that time, 63 episodes ran with less than 5% human input, and 39 of them reached the reward. Those numbers come from the training buffer, not a held-out test, and the cube's start position was roughly fixed. Still, that is a working result in a fraction of the six to seventeen hours that SAC from nothing would need at those two robots' step counts. This chapter explains the recipe behind it, and it is honest about the places where your rig departs from that recipe.</p>
+
+<p>The recipe is RLPD, short for <strong>Reinforcement Learning with Prior Data</strong> (Ball, Smith, Kostrikov and Levine, 2023). It is SAC with a handful of changes, each the answer to a specific way the obvious approach fails. Two questions organize them. The first is where each minibatch comes from: you want your demonstrations to keep mattering for the whole run, not only for its first minutes. The second is how hard to train on each transition. Robot time is scarce and GPU time is not, so you want many gradient updates per step of the arm, and that is exactly what makes a critic memorize its first data and extrapolate without limit. The answers are a sampling rule, two regularizers for the critic, and a ratio.</p>
+
+<p>Name the strange part now. RLPD uses your demonstrations without ever imitating them. No term in its losses pulls the actor toward the human's actions. Those actions reach learning only as stored transitions for the critic, scored by the same Bellman target as every other transition. If you expected "learning from demonstrations" to mean "copying the demonstrations", hold that expectation loosely. This chapter puts the demonstrations where the critic can use them, and leaves the actor free to improve past them.</p>
+
+<p>Here is the route. Section 7.1 puts prior data into the online loop, first the obvious way, which dilutes it, then with symmetric sampling. Section 7.2 raises the number of updates per transition, watches the critic overfit and extrapolate, and adds LayerNorm and a critic ensemble to make that safe. Section 7.3 sets the remaining knobs, writes one RLPD update in full, and reads the evidence, in simulation and on a real quadruped. Section 7.4 reads your own learner as a list of RLPD's choices, corrects one number in your notes, and follows the failure that cost your lift run its demonstrations. Section 7.5 closes Part II by adding up what SAC, and so RLPD, needs from its policy: the bill that Part III's generative policies cannot pay.</p>
+
+<h2>7.1 Prior data inside the online loop</h2>
+
+<p>Chapter 6's SAC starts from an empty buffer and an untrained critic. This section gives it your data from the first minute. It says what we want from that data, tries the obvious way of using it, computes exactly how that fails on your own lift run, and fixes it with a sampling rule that costs nothing.</p>
+
+<h3>7.1.1 What we want: demonstrations that keep mattering</h3>
+
+<p>Your robot never starts empty. Your lift run began with the 30 demonstrations Section 6.7.6 counted, 1,913 frames in all, and every intervention adds more human data during the run. We want those frames to shape learning from the first minute and to keep mattering for the whole run, and we want the policy to be free to improve past them.</p>
+
+<p>Chapter 4 offered one route: AWAC pretrains on the data offline, then fine-tunes online, and its selling point was surviving the handoff between the two phases (Section 4.5). RLPD asks whether the offline phase is needed at all: can an ordinary off-policy method use the data "when learning online, without offline RL pre-training or explicit imitation terms that privilege the prior offline data"? Its answer is yes, with "a set of minimal but important changes", and its base is the algorithm Chapter 6 built: "We base our algorithm design on SAC." There is no behavior-cloning term, and the paper calls the method "agnostic to the quality of the data". The prior data is never imitated. Its actions appear only where the critic is trained, as stored transitions scored by the Bellman target, exactly as Section 5.1.4 said any transition can be. Its states also appear among those where the actor is asked to improve.</p>
+
+<p>The paper's evidence comes from simulated benchmarks. Meet them now, before the results arrive, because a finding on one kind of task need not hold on another. <strong>Adroit</strong> is three dexterous-hand tasks, "pen-spinning, door-opening, ball relocation", with a sparse reward. Its prior data mixes a few human demonstrations with many trajectories from a policy cloned from them. <strong>AntMaze</strong> is six tasks in which a simulated four-legged ant must "walk and navigate through a maze to reach a goal", again with a sparse reward, and its prior data is all sub-optimal. <strong>D4RL locomotion</strong> is twelve tasks in which simulated legged bodies move forward, with a dense reward and prior data "with varying levels of expertise". Finally, the paper's <strong>pixel tasks</strong>, the V-D4RL suite, are three DeepMind Control locomotion tasks learned from camera images alone.</p>
+
+<h3>7.1.2 Obvious idea 1: put the demos in the buffer</h3>
+
+<p>The simplest way to use prior data is to load it into the replay buffer before the run starts and sample uniformly from everything, as Chapter 5's buffer does. The RLPD paper compares against exactly this, which it calls buffer initialization. Watch what uniform sampling does as the run goes on. With 1,913 demonstration frames in a buffer that also holds \(N_{\text{on}}\) online transitions, the chance that a sampled transition is a demo frame is \(1{,}913/(1{,}913 + N_{\text{on}})\). In a batch of 256:</p>
+
+<pre class="code">online transitions N_on demo share 1913/(1913+N_on)     demo frames per 256-sample batch
+         0              1.000                           256
+     1,913              0.500                           128
+    10,000              0.161                            41
+    50,000              0.037                             9.4
+    55,824              0.033                             8.5   (your whole lift run)</pre>
+
+<p>That is <strong>dilution</strong>, and Figure 7.1, in the next subsection, draws it. Why does it hurt? Your reward is sparse: 1 on success, 0 otherwise. Without a human rescuing them, most early online episodes of a learner fail, so the demonstrations are where nearly all the successes, and therefore nearly all the reward, live. Uniform sampling hands the critic fewer and fewer of them per batch exactly while it is trying to learn what success is worth. (On your rig the operator's rescues also end in reward, and every intervened frame is written to both buffers, Section 7.4.3; that softens the starvation but does not remove it.)</p>
+
+<p>Dilution also runs the other way. The rover dataset you collected for Lab 2 holds 182,658 transitions from 500 episodes. Pre-load it and collect 10,000 online transitions, and the online share of each batch is \(10{,}000/192{,}658 = 5.2\%\), about 13 samples in 256. The data that says what the <em>current</em> policy actually does is now the diluted part. With a large, mediocre dataset, the RLPD paper reports from its locomotion tasks, buffer initialization "struggles asymptotically, likely due to a lack of on-policy data sampling."</p>
+
+<h3>7.1.3 The fix: symmetric sampling</h3>
+
+<p>Keep two buffers: an online buffer \(\mathcal{D}_{\text{on}}\) for what the agent collects, and an offline buffer \(\mathcal{D}_{\text{off}}\) for the prior data. Build every minibatch from both in fixed halves, whatever their sizes. In the paper's words: "For each batch we sample 50% of the data from our replay buffer, and the remaining 50% from the offline data buffer." RLPD's batch is 128 + 128, and the offline data is never copied into the online buffer. This is <strong>symmetric sampling</strong>.</p>
+
+<figure>
+<svg viewBox="0 0 700 290" width="700" xmlns="http://www.w3.org/2000/svg">
+  <text x="360" y="20" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="bold">share of each 256-sample batch that comes from the 1,913 demonstration frames</text>
+  <line x1="80" y1="250.0" x2="640" y2="250.0" stroke="#666" stroke-width="1"/>
+  <text x="72" y="254.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="end">0%</text>
+  <line x1="80" y1="200.0" x2="640" y2="200.0" stroke="#666" stroke-opacity="0.2" stroke-width="1"/>
+  <text x="72" y="204.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="end">25%</text>
+  <line x1="80" y1="150.0" x2="640" y2="150.0" stroke="#666" stroke-opacity="0.2" stroke-width="1"/>
+  <text x="72" y="154.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="end">50%</text>
+  <line x1="80" y1="100.0" x2="640" y2="100.0" stroke="#666" stroke-opacity="0.2" stroke-width="1"/>
+  <text x="72" y="104.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="end">75%</text>
+  <line x1="80" y1="50.0" x2="640" y2="50.0" stroke="#666" stroke-opacity="0.2" stroke-width="1"/>
+  <text x="72" y="54.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="end">100%</text>
+  <line x1="80.0" y1="250" x2="80.0" y2="255" stroke="#666" stroke-width="1"/>
+  <text x="80.0" y="268" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">0</text>
+  <line x1="180.0" y1="250" x2="180.0" y2="255" stroke="#666" stroke-width="1"/>
+  <text x="180.0" y="268" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">10,000</text>
+  <line x1="280.0" y1="250" x2="280.0" y2="255" stroke="#666" stroke-width="1"/>
+  <text x="280.0" y="268" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">20,000</text>
+  <line x1="380.0" y1="250" x2="380.0" y2="255" stroke="#666" stroke-width="1"/>
+  <text x="380.0" y="268" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">30,000</text>
+  <line x1="480.0" y1="250" x2="480.0" y2="255" stroke="#666" stroke-width="1"/>
+  <text x="480.0" y="268" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">40,000</text>
+  <line x1="580.0" y1="250" x2="580.0" y2="255" stroke="#666" stroke-width="1"/>
+  <text x="580.0" y="268" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">50,000</text>
+  <text x="360" y="285" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">online transitions collected (your lift run collected 55,824 in all)</text>
+  <line x1="80" y1="150.0" x2="640" y2="150.0" stroke="#4878a8" stroke-width="2.5"/>
+  <text x="400" y="142.0" font-family="Noto Sans" font-size="11" fill="#4878a8">symmetric sampling: 128 of 256, always</text>
+  <polyline points="80.0,50.0 81.0,59.9 82.0,68.9 83.0,77.1 84.0,84.6 85.0,91.4 86.0,97.8 87.0,103.6 88.0,109.0 89.0,114.0 90.0,118.7 91.0,123.0 92.0,127.1 93.0,130.9 94.0,134.5 95.0,137.9 96.0,141.1 97.0,144.1 98.0,147.0 99.0,149.7 100.0,152.2 102.0,157.0 105.0,163.3 108.0,168.8 111.0,173.7 114.0,178.0 117.0,181.8 120.0,185.3 123.0,188.4 126.0,191.3 129.0,193.8 132.0,196.2 135.0,198.4 138.0,200.4 141.0,202.3 144.0,204.0 147.0,205.6 150.0,207.1 153.0,208.5 156.0,209.8 159.0,211.0 162.0,212.2 165.0,213.3 168.0,214.3 171.0,215.3 174.0,216.2 177.0,217.1 180.0,217.9 190.0,220.4 200.0,222.5 210.0,224.3 220.0,226.0 230.0,227.4 240.0,228.6 250.0,229.8 260.0,230.8 270.0,231.7 280.0,232.5 290.0,233.3 300.0,234.0 310.0,234.6 320.0,235.2 330.0,235.8 340.0,236.3 350.0,236.8 360.0,237.2 370.0,237.6 380.0,238.0 390.0,238.4 400.0,238.7 410.0,239.0 420.0,239.3 430.0,239.6 440.0,239.9 450.0,240.2 460.0,240.4 470.0,240.6 480.0,240.9 490.0,241.1 500.0,241.3 510.0,241.5 520.0,241.7 530.0,241.8 540.0,242.0 550.0,242.2 560.0,242.3 570.0,242.5 580.0,242.6 590.0,242.8 600.0,242.9 610.0,243.0 620.0,243.2 630.0,243.3 640.0,243.4" fill="none" stroke="#b0703a" stroke-width="2.5"/>
+  <text x="98" y="96" font-family="Noto Sans" font-size="11" fill="#b0703a">one buffer, sampled uniformly</text>
+  <circle cx="99.1" cy="150.0" r="3.5" fill="#b0703a"/>
+  <circle cx="180.0" cy="217.9" r="3.5" fill="#b0703a"/>
+  <circle cx="638.2" cy="243.4" r="3.5" fill="#b0703a"/>
+  <text x="186.0" y="209.9" font-family="Noto Sans" font-size="10" fill="#b0703a">after 10,000: 16%, 41 of 256</text>
+  <text x="636" y="235.4" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="end">after 55,824: 3.3%, about 8 of 256</text>
+  <text x="107.1" y="138.0" font-family="Noto Sans" font-size="10" fill="#b0703a">at 1,913 online, the two lines cross</text>
+</svg>
+<figcaption>Figure 7.1 &mdash; Dilution, computed for the 30 demonstrations (1,913 frames) of your lift run. Put the demos in the same buffer as everything else and sample uniformly (orange), and their share of each batch falls as \(1{,}913/(1{,}913 + N_{\text{on}})\): below a sixth after 10,000 online transitions, about 3% by the end of the run. Notice that the blue line never moves: symmetric sampling draws 128 of every 256 samples from the demonstration buffer however much online data piles up, which is the whole of the fix.</figcaption>
+</figure>
+
+<p>Look at it from one transition's point of view. A demonstration frame is drawn, on average, \(128/1{,}913 = 0.067\) times per batch (sampling is with replacement, so the chance it appears at least once is \(1 - (1 - 1/1{,}913)^{128} = 6.5\%\)), from the first minute to the last, however much online data accumulates. An online frame is drawn on average \(128/N_{\text{on}}\) times per batch, which shrinks as the online buffer grows, as it would in any replay buffer. The blue line in Figure 7.1 is the result: the demos' share is pinned at one half.</p>
+
+<p>Does pinning the share help for the reason Section 7.1.2 gave? For the case Figure 7.1 draws, a handful of expert demonstrations diluted by online data, the paper's evidence comes in two parts, and they should be read together. It compared symmetric sampling with buffer initialization on Adroit, with only the human demonstrations as prior data. On the pen task, symmetric sampling "clearly improves exploration by ensuring increasing reward density within mini-batches", which is the mechanism of Section 7.1.2. On the door task, buffer initialization explored just as well, and symmetric sampling improved "stability and decreases variance" instead. And one of the paper's figure captions warns that the fix "does not work by simply increasing the reward density in a batch". So read "more successes per batch" as the part of the mechanism you can see, not the complete account. Reward density is part of the story, and steadier training is another part.</p>
+
+<p>The paper says the scheme adds no computation and needs no tuning, and that RLPD "is not very sensitive to sampling proportion". A 25% offline share helped slightly on one locomotion task, and cost variance and sample efficiency on the sparse-reward ones. Two cautions from the same paper. First, symmetric sampling alone, bolted onto plain SAC, "does not yield strong performance"; Sections 7.2 and 7.3 are the rest of the recipe.</p>
+
+<p>Second, drawing every batch from the prior data does not make RLPD stronger. If half of every batch from your demonstrations helps, why not all of it? The paper tried that too: every batch drawn from the prior data, none from the agent's own transitions, while the agent kept acting. Its sweep found the 50% split "the best compromise between variance, speed of convergence, and asymptotic performance", and the authors read the all-offline runs as confirming that "RLPD is not an offline method". In their words, the key to its success "is how it controls for divergence without restricting exploration or behavior learning." Unpack that with what you already know. Nothing in RLPD keeps the actor near the prior data; LayerNorm, Section 7.2.2 will show, bounds the critic's values but constrains no policy. Online, that freedom is safe, because the agent's own transitions show the critic what the actor's choices really earn. Train on prior data alone and nothing does. The actor can chase the critic's errors on actions the data never tried, and no new transition arrives to correct them. That is Section 4.2's failure, back again.</p>
+
+<p>An analogy: a study plan that spends half of every session on the textbook's worked examples and half on your own attempts, however many attempts pile up. Without the rule, the worked examples would fade into a sliver of each session as your notebook fills. <em>Where the analogy breaks down:</em> a textbook's worked examples are correct, while RLPD's prior data can be mediocre. A student also copies worked examples, while RLPD never imitates its prior data; Section 7.1.1 said where its actions go instead. And the analogy assumes the textbook stays on the shelf. Section 7.4.4 shows what happened on your rig when it did not.</p>
+
+<div class="box lehome"><div class="box-title">In the LeHome solution</div>
+<p>LeHome never merges its datasets; it samples them at run time with a share per source. In simulation, the shares of its rollout datasets, the policy's own recorded attempts, decay \(\times 0.98\) per iteration to a floor of 0.1, while the organizers' scripted demonstrations keep a fixed share. The real round, the final stage on physical robots, used three fixed buckets: the organizers' real-robot demonstrations 60% (187k frames), home teleop plus DAgger corrections (human fixes on the policy's own rollouts, Chapter 16) 30%, sim replays 10% (625k frames). Per frame, \(0.6/187\text{k}\) against \(0.1/625\text{k}\): an organizer frame is drawn twenty times as often. That is symmetric sampling with more than two sources. The same sampler carries AWR (Section 4.6.3), drawing frames in proportion to \(e^{\mathrm{clip}(\hat{A},-2,2)}\). And its training loop, about 1,000 gradient steps per batch of downloaded rollouts, answers Section 7.2's question, how hard to train on each transition, by rhythm rather than by a number.</p></div>
+
+<h2>7.2 Squeezing each transition: the UTD ratio and what breaks</h2>
+
+<p>With your demonstrations in every batch, the next question is how hard to train on each transition. This section tries the obvious answer, many more critic updates per environment step, and shows how it makes the critic memorize its first data and extrapolate without limit. Then it adds the two regularizers RLPD uses to make hard training safe: LayerNorm, which bounds how far the critic's values can run, and an ensemble, which evens out the errors left inside that bound and steadies the surface the actor climbs.</p>
+
+<h3>7.2.1 Obvious idea 2: more gradient steps per transition</h3>
+
+<p>A step of the arm is the expensive part of the loop, as Section 6.7.6 priced it, and a gradient update is cheap by comparison. So squeeze each transition harder: instead of one critic update per environment step, as SAC does, take twenty. The number of gradient updates per environment transition is the <strong>update-to-data ratio</strong>, or <strong>UTD ratio</strong> (also <strong>replay ratio</strong>). Chapter 5's rig boxes already met yours, about two critic updates per collected transition.</p>
+
+<p>Here is how it fails. Count the first 1,000 environment steps of a run. At a UTD ratio of 20 with batches of 256, the critic takes 20,000 gradient steps and draws \(20{,}000 \times 256 = 5.12\) million samples, from a buffer that never holds more than 1,000 transitions. On average each of those transitions is used about 5,000 times, against 256 times at a UTD ratio of 1, and the earliest ones far more. That is fitting a deep network to a tiny dataset for thousands of epochs. Section 5.7.2's pitfall, "a critic fitting its first targets on a tiny buffer learns that buffer by heart", is now the regime you chose.</p>
+
+<p>The evidence agrees. REDQ's authors found that SAC improves slightly at UTD ratios of 5 and 10 "but becomes much worse at 20", and warned that "using a high UTD from the very beginning with a very small amount of data can easily lead to complete divergence". The RLPD paper saw the mechanism directly: the actor queries the critic at actions outside the data, which causes "significant overestimation" and "possible divergence when the critic is trying to catch up with a constantly increasing value". That is Section 4.2's failure, the actor hunting for the critic's flattering errors, and Section 5.6's, the errors copied backward through bootstrapping, both turned up by training harder on less.</p>
+
+<p>Nikishin et al. (2022) named a related effect the <strong>primacy bias</strong>: "a tendency to overfit initial experiences that damages the rest of the learning process." Their starkest experiment gave SAC 100,000 updates on its first 100 transitions; it was "unable to recover" even after nearly a million new ones. Then they trained a fresh agent on a failing agent's replay buffer, and the fresh agent "improve[s] rapidly". The data was fine. In their words, the primacy bias "is not a failure to collect proper data per se, but rather a failure to learn from it." Their fix is to periodically re-initialize the networks, or their last layers, while keeping the buffer; emptying the buffer instead is "highly detrimental", and resets help more the higher the replay ratio. RLPD does not use resets. It attacks the same over-fitting by regularizing the critic, in two ways.</p>
+
+<h3>7.2.2 Fix one: LayerNorm in the critic</h3>
+
+<p>Start from why a plain critic extrapolates so badly. A network built from linear layers and ReLUs is piecewise linear, so far from its training data it simply continues its last linear piece, and its output grows in proportion to how far the input has gone. A computed example: a random two-layer ReLU network, 256 units wide, evaluated along one direction at input scales of 1, 10, 100 and 1,000, returns \(-0.10\), \(-1.08\), \(-11.0\) and \(-110.6\). Ten times farther, ten times larger. An actor that wanders off the data finds values as large as it cares to look for.</p>
+
+<p><strong>Layer normalization</strong> (LayerNorm) standardizes the vector of a hidden layer's values before passing it on: subtract the vector's mean, divide by its standard deviation, then apply a learned scale and shift per unit. Do it by hand on a layer of three units. Suppose the layer's values are \(h = (1, 2, 3)\). The mean is 2 and the standard deviation is \(\sqrt{(1 + 0 + 1)/3} = 0.8165\), so</p>
+
+<p>\[ \mathrm{LN}(1, 2, 3) \;=\; \Big(\frac{1-2}{0.8165},\; \frac{2-2}{0.8165},\; \frac{3-2}{0.8165}\Big) \;=\; (-1.2247,\; 0,\; 1.2247). \]</p>
+
+<p>Now push the input ten times farther, so the layer reads \((10, 20, 30)\): mean 20, standard deviation 8.165, and the output is \((-1.2247, 0, 1.2247)\) again. At \((1000, 2000, 3000)\), the same. Whatever the input's size, the next layer receives a vector of the same length, \(\sqrt{1.5 + 0 + 1.5} = \sqrt{3}\), and in general \(\sqrt{n}\) for a layer of \(n\) units. (Here \(n\) is the layer's width; \(d\) stays the termination flag.)</p>
+
+<p>Follow that to the critic's output. If the last hidden layer is normalized, the output is a weighted sum \(Q = w \cdot \mathrm{relu}(\mathrm{LN}(h))\), where \(w\) holds the output layer's weights (no relation to AWR's weights \(w_i\)). The ReLU only zeroes entries, so it cannot make the vector longer, and a weighted sum is at most the length of the weights times the length of the vector. Take \(w = (0.5, -0.3, 0.8)\). The ReLU turns \((-1.2247, 0, 1.2247)\) into \((0, 0, 1.2247)\), and the bound uses \(\lVert w \rVert = \sqrt{0.25 + 0.09 + 0.64} = 0.990\):</p>
+
+<p>\[ Q \;=\; 0.8 \times 1.2247 \;=\; 0.980 \;\;\le\;\; \lVert w \rVert\,\sqrt{3} \;=\; 0.990 \times 1.732 \;=\; 1.715 . \]</p>
+
+<p>That bound holds however far the input travels, because nothing in it depends on the input. The learned scale and shift enlarge the constant but do not change the conclusion: the output is bounded independently of how far \((s, a)\) is from the data. The same random network as above, with LayerNorm added, returns \(-0.30\), \(-0.22\), \(-0.21\) and \(-0.21\) at input scales of 1 to 1,000, against a bound near 16 (that is \(\lVert w \rVert\sqrt{n}\) for its 256 units).</p>
+
+<p>Put in one line, without the learned scale and shift:</p>
+
+<div class="key-eq">
+\[ \mathrm{LN}(h) \;=\; \frac{h - \bar h}{\mathrm{sd}(h)}, \qquad \big\lVert \mathrm{LN}(h) \big\rVert \;=\; \sqrt{n}, \qquad |Q| \;=\; \big|\, w \cdot \mathrm{relu}\big(\mathrm{LN}(h)\big) \big| \;\le\; \lVert w \rVert\,\sqrt{n} \]
+</div>
+
+<div class="box plain"><div class="box-title">In plain words</div>
+<p>Rescale the last hidden layer to a fixed length, and the critic's output can never exceed a fixed number, however strange its input. \(h\) is the vector of that layer's \(n\) values before normalization. \(\bar h\) is the average of its entries and \(\mathrm{sd}(h)\) their standard deviation; subtracting the first from every entry and dividing by the second is LayerNorm, \(\mathrm{LN}(h)\). \(\lVert \cdot \rVert\) is a vector's length. Every normalized vector has length \(\sqrt{n}\), because its squared entries average 1. \(\mathrm{relu}\) zeroes the negative entries, which can only shorten it. \(w\) holds the output layer's weights, and \(Q\) is their weighted sum. Nothing on the right depends on the state or the action.</p></div>
+
+<p>An analogy: the automatic gain control on a phone's microphone. Whisper or shout, the recording comes out at about the same loudness, because the circuit measures the level of the signal and scales it back to a standard one. LayerNorm does that to a hidden layer: whatever the size of the input, the next layer receives a vector of length \(\sqrt{n}\). <em>Where the analogy breaks down:</em> gain control works over time on one signal and removes only its loudness. LayerNorm works on one vector at a time and removes both its overall size and its average, so two inputs whose hidden values differ only by the same amount added to every unit look identical to the next layer. And neither one checks content. A level-controlled recording of a wrong sentence is still wrong, and the paragraphs below insist on the same about values.</p>
+
+<p>The RLPD paper makes this argument with a constant that leaves out the \(\sqrt{n}\); the conclusion it draws is the same. Its own toy, a network fitted to a disc of data, shows a plain network's "unbounded extrapolation outside of the support", while "LayerNorm bounds the values."</p>
+
+<p>Be clear about what this does not do. It does not keep the policy near the data; the paper says LayerNorm "does not explicitly constrain the policy to remain close to the offline data." It does not make values right: bounded and wrong is still wrong, and the bound moves as the weights learn. What it removes is the runaway, the critic "trying to catch up with a constantly increasing value." In RLPD's code it sits after every hidden layer of the critic, in the order linear, LayerNorm, ReLU; the actor has none.</p>
+
+<p>The evidence is strongest where data is narrow. On the Adroit hand tasks, the paper calls it "crucial", and on an expert-only subset of "just 22 of the 500 trajectories", removing it "results in collapsed performance, with no progress made on any task." It is not uniformly helpful: on the relocate task it "slightly harms mean performance" while greatly reducing variance on pen and door, and on locomotion its impact "is not so clear cut". One finding is aimed at you: "LayerNorm is incredibly effective in a setting whereby we perform a single gradient update per time-step. This may be required for learning on real robots."</p>
+
+<h3>7.2.3 Fix two: an ensemble, and a random pair for the target</h3>
+
+<p>LayerNorm caps how far the critic's values can run. It does nothing about how wrong they are inside that cap, and at a UTD ratio of 20 they are wrong in a particular way. Each transition in a young buffer is fitted thousands of times (Section 7.2.1), so the critic matches its data closely and is free to do almost anything between and around it. Its errors are large where the data is thin, and they change from one state-action pair to the next: too high here, too low a little to the side. REDQ's authors measured this. For every state-action pair the current policy visited, they compared the critic's estimate with the discounted return that actually followed. For SAC at a UTD ratio of 20, the average of that gap "fluctuates during training", and its spread across pairs is high, "indicating that the bias is highly non-uniform, which can be detrimental."</p>
+
+<p>Why does the spread matter, and not just the average? A critic that is too low everywhere by the same amount still ranks actions correctly. As REDQ puts it, "a uniform bias is not necessarily harmful as it does not change the action selection." An uneven error does change it, in two places you have met. In the target, the next action is the actor's pick, and Section 5.6.4 showed the actor drifting toward whatever the critic happens to overrate. In the actor's own update, the pathwise gradient reads the critic's slope, and Section 5.5.5 showed what an uneven surface does to it: on the wiggly critic \(\cos(5a)\), the pathwise estimate's variance was 12.5, against 0.50 for the score function. (Linking high-UTD over-fitting to that cosine is this book's reading, not a sentence from the papers.) So we want two things from the second regularizer. We want target errors that are small and about the same everywhere, and we want a surface for the actor that is smoother than any one over-fitted critic.</p>
+
+<p>The obvious thing to try is more of Chapter 5's medicine. Two critics and a minimum tamed overestimation in Section 5.6.6, because an overrated action survives the minimum only if both critics overrate it. So train ten critics and take the minimum over all ten in the target; a lucky error would then have to fool all ten. It fails, and Section 5.6.6's numbers show why. With independent, unbiased errors of standard deviation \(\sigma_{\text{err}}\) (the spread of the critics' errors, not the policy's \(\sigma\)), the minimum of two estimates sits \(0.564\,\sigma_{\text{err}}\) below the truth on average; the minimum of ten sits \(1.539\,\sigma_{\text{err}}\) below (computed numbers, the mirror image of Section 5.6.2's table). More critics in the min means more underestimation.</p>
+
+<p>But Section 5.6.6 called underestimation the better error. It is, while it stays small. On that section's toy, the minimum's downward pull roughly cancelled the upward pull of the max, and the clipped target landed only slightly below zero (Figure 5.5). With ten critics in the minimum, the downward pull is nearly three times as large, 1.539 against 0.564, far more than the overestimation it was meant to offset. And this shortfall is not confined to actions the actor avoids, which is what made underestimation safe in Section 5.6.6. The minimum is taken at the action the actor does pick, in every target. So bootstrapping copies the shortfall backward, just as Section 5.6.3 copied the overestimation: each target inherits the shortfall of the next and adds its own. REDQ's experiments with the minimum over a whole ensemble found exactly this. Beyond three critics it produced "a highly negative Q bias, which accumulates quickly, leading to instability in the Q networks and poor performance". Within REDQ itself, a larger subset in the minimum created a "large negative bias [that] makes learning difficult."</p>
+
+<p>The fix is REDQ's, "Randomized Ensembled Double Q-learning" (Chen et al., 2021). Keep an ensemble of \(N_Q = 10\) critics, train all of them toward the same target, but build that target from the minimum over a <em>random subset</em> of \(M = 2\), drawn afresh for every minibatch. (This \(M\) is the subset size Section 5.6.6 previewed, and it means that only in Chapters 5 and 7; Chapter 8 uses \(M\) for mixture components and Chapter 17 for simulator instances.) Why do ten critics trained on the same targets stay different at all? Each starts from its own random weights, so each extrapolates differently wherever the data is thin, which is exactly where the errors live.</p>
+
+<p>REDQ's analysis, for tables with independent zero-mean errors, shows that the expected bias of the target depends only on \(M\), not on \(N_Q\): "we can control the post-update bias with M and separately control the variance of the average of the ensemble with N" (the paper's \(N\) is this book's \(N_Q\)). The intuition fits in one sentence. Each draw is just \(M\) critics, whichever pool they came from, so its minimum carries the bias of \(M\) independent estimates: \(0.564\,\sigma_{\text{err}}\) below the truth for \(M = 2\), whether the pool holds two critics or ten. So \(M\) is the pessimism dial, and in that analysis \(M = 2\) gives the same pessimism as Chapter 5's clipped double-Q. \(N_Q\) buys something else.</p>
+
+<p>That something is the actor's view. RLPD's actor, like REDQ's and that of DroQ (a lighter cousin met at the end of this subsection), climbs the <em>mean</em> of all \(N_Q\) critics, not the minimum: the actor maximizes \(\tfrac{1}{N_Q}\sum_j Q_{\phi_j} - \alpha\log\pi\). This is the alternative Section 6.4.3 promised. SAC put the pessimism in two places, the target and the actor. REDQ's split puts it in the target alone, where \(M\) sets it, and gives the actor the average, whose noise \(N_Q\) controls. If the critics' errors were independent, averaging ten would shrink their spread to \(1/\sqrt{10} = 0.316\) of one critic's. Real critics share data and targets, so the shrinkage is smaller, but the actor is still climbing a smoother surface than any single critic offers.</p>
+
+<p>That smoother surface is the second of the two things this subsection set out to want. On it, Section 5.5.5's pathwise gradient reads the critics' shared slope rather than one critic's noise. The larger pool helps with the first want too. In REDQ's experiments, larger ensembles gave "a more stable average bias, a lower std of bias", that is, a smaller spread of errors across pairs, "and stronger performance". And where SAC at a UTD ratio of 20 had a fluctuating, uneven bias, REDQ kept "a small and near-constant under-estimation bias" for most of training.</p>
+
+<p>An analogy: a panel of ten judges, where for every contestant you ask two of them at random and record the lower of their two scores. How harsh the recorded score is depends on how many you ask, two, and not on the size of the panel; that is the bias result above, in everyday terms. What the bigger panel buys is a steadier average, and the average is what the contestant practices against. <em>Where the analogy breaks down:</em> judges form their opinions independently. The ten critics are trained on the same data toward the same target, so their errors are correlated, and averaging them steadies less than ten independent opinions would. And no judge is ever trained toward the recorded score, while all ten critics are trained toward the minimum of the random pair.</p>
+
+<p>RLPD also offers \(M = 1\): the target uses one randomly chosen critic, with no minimum at all. That is not the ensemble mean. On the hardest AntMaze task, "subsetting 1 critic is crucial to recovering strong performance", and the paper's table turns the minimum off for every AntMaze task. The paper warns that the clipped double-Q minimum "may not be universally useful as it can be too conservative", especially with sparse rewards.</p>
+
+<p>The ensemble is the paper's favorite regularizer: "Ensembling is the strongest form of regularization." Dropout, randomly zeroing hidden units during training, did well on one dataset but "does not generalize to challenging sparse reward environments". Weight decay, shrinking every weight slightly toward zero at each step, was "less performant in all domains". On pixel tasks, "the standard 2 member critic ensemble perform[s] worse than the 10 member ensemble." REDQ's own results show what the combination buys. To reach a return of 3,500 on Hopper, SAC needed 933,000 samples and REDQ 116,000; to reach 5,000 on Ant, 771,000 against 153,000. The cost is compute: ten critics at a UTD ratio of 20 is 200 critic updates per environment step. DroQ (Hiraoka et al., 2022) gets close to REDQ's sample efficiency with two critics regularized by dropout and LayerNorm, running "more than two times faster than REDQ" with about a fifth of the parameters.</p>
+
+<h2>7.3 The rest of the recipe, and the evidence</h2>
+
+<p>Sampling and regularization are the two ideas; the rest is settings. This section sets the remaining knobs, including one that reverses an argument from Chapter 6, and writes one RLPD minibatch update in full. Then it reads what the recipe bought: in simulation, from the RLPD paper, and on a real quadruped, from the paper that tested its second half.</p>
+
+<h3>7.3.1 The remaining knobs, and what the recipe bought</h3>
+
+<ul>
+<li><strong>UTD ratio 20</strong> for state-based tasks. In the code, each environment step runs 20 critic updates, each followed by a Polyak update, then one actor update and one temperature update. The ratio multiplies critic updates only. (The pixel-based code defaults to 1.)</li>
+<li><strong>The entropy backup is a per-task choice.</strong> RLPD's table turns the \(-\alpha\log\pi\) term in the critic's target on only for its locomotion tasks, and the recommended starting point is "Remove entropy". The actor still pays \(\alpha\log\pi\) and \(\alpha\) is still tuned, so with the backup off the critic learns plain values and entropy enters only at the current state: the bonus of Section 6.2.4 rather than the objective. On the hardest tasks the paper found that "using entropy backups and smaller networks always results in worse performance."</li>
+<li><strong>Target entropy \(-|\mathcal{A}|/2\)</strong>, initial \(\alpha = 1.0\), \(\gamma = 0.99\), learning rate \(3 \times 10^{-4}\) for everything, 256-unit layers (two for locomotion and pixels, three for the maze and hand tasks), Polyak weight 0.005 on the live network, and, in the published commands, 5,000 uniformly random actions before training starts.</li>
+</ul>
+
+<p>The second bullet reverses Section 6.2.4's argument, so be clear about what is known. The paper offers evidence, not a mechanism. The tasks where it turns the backup off are the mazes, the hand tasks and the pixel tasks, and the first two are its sparse-reward tasks. A guess, this book's reading rather than the paper's: with sparse reward, values stay small for much of a run, and Section 6.7.4 showed that the entropy terms can then be a large share of what the critic learns. What you keep with the backup off is the bonus, pressure to stay random at the current state. What you give up is the corridor-and-room effect: the critic no longer values future slack.</p>
+
+<p>Put the pieces of 7.1.3 to 7.2.3 together, and one RLPD minibatch update reads:</p>
+
+<div class="key-eq">
+\[ \begin{aligned}
+\mathcal{B} \;&=\; 128 \text{ transitions from } \mathcal{D}_{\text{on}} \;+\; 128 \text{ from } \mathcal{D}_{\text{off}}, \\
+\mathcal{M} \;&=\; \text{2 critics drawn at random from the } N_Q = 10, \text{ afresh for every minibatch}, \\
+y \;&=\; r + \gamma(1-d)\Big(\min_{j \in \mathcal{M}} Q_{\bar\phi_j}(s', a') \;-\; \alpha\log\pi_\theta(a' \mid s') \cdot \mathbb{1}[\text{backup}]\Big), \quad a' \sim \pi_\theta(\cdot \mid s'), \\
+J_\pi(\theta) \;&=\; \mathbb{E}_{s \sim \mathcal{B},\; a \sim \pi_\theta}\Big[\, \alpha\log\pi_\theta(a \mid s) \;-\; \frac{1}{N_Q}\sum_{j=1}^{N_Q} Q_{\phi_j}(s, a) \Big]
+\end{aligned} \]
+</div>
+
+<div class="box plain"><div class="box-title">In plain words</div>
+<p>Half of every batch is your prior data, the target trusts the more pessimistic of two randomly chosen critics, and the actor climbs the average of all of them. \(\mathcal{B}\) is one minibatch, half from \(\mathcal{D}_{\text{on}}\), half from \(\mathcal{D}_{\text{off}}\). \(Q_{\phi_j}\), \(j = 1, \dots, N_Q\), are the ten live critics, all regressed toward the one \(y\); \(\bar\phi_j\) are their slow copies; \(\mathcal{M}\) is a random pair, redrawn per minibatch. \(y\), \(r\), \(\gamma\), \(d\), \(\alpha\) and the fresh sample \(a'\) are as in Section 6.3.4. \(\mathbb{1}[\text{backup}]\) is 1 if the entropy term is kept in the target, 0 if not. \(J_\pi\) is Section 6.4.3's actor loss over the actor's parameters \(\theta\), with the minimum replaced by the ensemble mean.</p></div>
+
+<p>Two misprints in the paper's pseudocode, so that you do not copy them. Its entropy line reads "\(y = y + \gamma\alpha\log\pi\)"; the soft backup subtracts, as the equation above does, and so does the code. Its Polyak line puts the weight 0.005 on the old copy; the code puts it on the live network, as Section 5.3.5 did.</p>
+
+<p>What did it buy? The abstract says these recommendations "can provide a 2.5&times; improvement over existing approaches across a diverse set of competitive benchmarks". The body is more precise: "we outperform the best reported performance on the Sparse Adroit 'Door' task by 2.5&times;." Elsewhere the paper says "sometimes by 2.5&times;" and "up to 2.5&times;". So 2.5&times; is the best case, on one task, not an average. The main comparison covers 21 tasks, the three Adroit tasks, six AntMaze tasks and twelve locomotion datasets of Section 7.1.1, with ten seeds each. The paper reports its results as curves, not tables, so there are no per-task numbers to quote. Two verbal claims are worth knowing: RLPD "reaches or surpasses this performance in the order of just 10k online samples", where "this performance" refers to prior methods that pre-train offline first, and it is, to the authors' knowledge, "the first to effectively 'solve' all AntMaze tasks", in "less than a third the time-step budget allocated to prior methods." Against IQL with fine-tuning (an offline method that pre-trains on the data, then fine-tunes online; see Where to go deeper), which starts strong and then "struggles to improve beyond this", RLPD "is able to quickly match, then greatly exceed IQL".</p>
+
+<div class="box pitfall"><div class="box-title">Pitfalls</div>
+<p><strong>Copying the paper's pseudocode.</strong> Its entropy line has the wrong sign and its Polyak line puts the weight on the wrong copy; follow the code (7.3.1). <strong>Symmetric sampling on plain SAC.</strong> Alone, the paper reports, it "does not yield strong performance"; it needs the regularized critic (7.1.3). <strong>A high UTD ratio from the first step, with no regularizer.</strong> On a nearly empty buffer, REDQ's authors warn of "complete divergence" (7.2.1). <strong>Reading \(M = 1\) as the ensemble mean.</strong> It is one randomly chosen critic in the target, with no minimum and no average (7.2.3). <strong>Expecting LayerNorm to keep the policy near the data.</strong> It bounds the critic's values and constrains nothing else (7.2.2).</p></div>
+
+<div class="box jargon"><div class="box-title">Words you will hear</div>
+<p><strong>UTD or replay ratio.</strong> Gradient updates per environment transition (7.2.1). <strong>Symmetric sampling.</strong> Half of each batch from the prior-data buffer, whatever its size (7.1.3). <strong>Buffer initialization, SACfD.</strong> Prior data loaded into the one replay buffer instead, and sampled uniformly with everything else (7.1.2). <strong>Ensemble, REDQ, Maxmin, DroQ.</strong> Many critics; REDQ takes the min over a random subset, Maxmin over all of them, and DroQ keeps two critics regularized by dropout and LayerNorm (7.2.3). <strong>Entropy backup.</strong> The \(-\alpha\log\pi\) term in the critic's target, which RLPD and HIL-SERL may switch off (7.3.1, 7.4.3). <strong>Primacy bias, resets.</strong> Over-fitting early data; re-initializing networks, or their last layers, to recover (7.2.1).</p></div>
+
+<h3>7.3.2 A Walk in the Park: the second half on a real robot</h3>
+
+<p>RLPD's evidence is simulated. The real-robot evidence for its second half, high UTD ratios made safe by a regularized critic, is "A Walk in the Park" (Smith, Kostrikov and Levine, 2022). A Unitree A1 quadruped, twelve joints commanded at 20&nbsp;Hz, learned to walk from scratch in the real world, with no simulator pre-training and no demonstrations: "the robot learns to walk in less than 20,000 samples (roughly 17 minutes' worth of data which amounts to 20 total minutes of wall-clock time due to various minor sources of overhead: jitting (about 1 minute), resetting and reorienting the robot, etc.)." Jitting is compiling the update code once, ahead of time, so that every later call runs fast. Other terrains, memory foam, mulch, a lawn and a hiking trail, each took about the same.</p>
+
+<p>The loop is worth reading against your own. After about a minute of uniformly random actions, they "train synchronously, making a policy update (20 critic updates and an actor update) in between each action executed on the robot every 0.05 seconds." That is a UTD ratio of 20 at 20&nbsp;Hz, so 400 critic updates per second just to keep up. A laptop GPU managed it only after they compiled 20 critic updates into one call, reaching "2400 critic updates per second"; their best PyTorch version ran at 7.5&nbsp;Hz.</p>
+
+<p>The authors are candid that the algorithm is "not novel", building most directly on DroQ, and that "we only see significant improvement from adding Layer Normalization and increasing the update to data ratio." In simulation, LayerNorm alone did best, and they conclude that "the important thing is not any single specific regularization technique, but the use of any suitable regularization so as to enable SAC to effectively use higher UTD ratios." The rest was task setup: a constrained action space (they "cannot make any progress in the unconstrained action space"), tuned PD damping, and no low-pass filter on the actions.</p>
+
+<h2>7.4 Your rig is RLPD plus a human</h2>
+
+<p>You now have the vocabulary to read your own learner as a list of design choices. This section does that, ingredient by ingredient, corrects one number in your own notes, compares your setup with the official HIL-SERL code, and ends with the failure that cost your lift run its demonstrations. The human half of the loop, the intervention gate and what to measure about it, belongs to Chapter 16.</p>
+
+<h3>7.4.1 Ingredient by ingredient</h3>
+
+<p>Your learner is LeRobot's SAC with a configuration of your own. Read it against the three ingredients of Sections 7.1 and 7.2 first, then check the details.</p>
+
+<p>Symmetric sampling runs at full strength: 128 and 128, every batch. The regularized critic runs partly: LayerNorm is in every layer, as the paper's remark about real robots suggests, but there are two critics, not an ensemble of ten, so the actor climbs no averaged surface. And the high UTD ratio runs barely: about two critic updates per collected transition, against RLPD's twenty. Your reward is the operator's Y button, which with <code>terminate_on_success</code> also ends the episode. LeRobot can insert a learned reward classifier into that path, but none of your real-robot configs does. The table below checks the details against the RLPD paper and the official HIL-SERL code, and Figure 7.2, after it, draws the whole learner with RLPD's choices marked where they differ.</p>
+
+<table class="tbl">
+<thead><tr><th></th><th>RLPD paper</th><th>official HIL-SERL code</th><th>your LeRobot config</th></tr></thead>
+<tbody>
+<tr><td>each batch</td><td>128 online + 128 prior</td><td>128 RL + 128 demo</td><td>128 online + 128 offline (batch 256, <code>online_ratio</code> 0.5)</td></tr>
+<tr><td>prior buffer holds</td><td>the offline dataset</td><td>demos and every intervention</td><td>demos and every intervention</td></tr>
+<tr><td>critics; target</td><td>10; min over a random 2 (a single random critic on some tasks)</td><td>2; min of both</td><td>2; min of both</td></tr>
+<tr><td>LayerNorm</td><td>critic only</td><td>critic and actor</td><td>every MLP layer</td></tr>
+<tr><td>actor climbs</td><td>mean of the 10</td><td>mean of the 2</td><td>min of the 2</td></tr>
+<tr><td>updates per transition</td><td>20 critic, 1 actor</td><td>not fixed: asynchronous, 2 critic per actor update</td><td>measured: about 2 critic, 1 actor (7.4.2)</td></tr>
+<tr><td>entropy in the target</td><td>per task</td><td>off</td><td>on</td></tr>
+<tr><td>\(\gamma\)</td><td>0.99</td><td>0.97 by default (0.96 to 0.985 per task)</td><td>0.97</td></tr>
+<tr><td>initial \(\alpha\); \(\mathcal{H}_{\text{targ}}\)</td><td>1.0; \(-|\mathcal{A}|/2\)</td><td>0.01; \(-|\mathcal{A}|/2\)</td><td>0.01; \(-2.0\), counting the gripper</td></tr>
+<tr><td>gripper</td><td>not applicable</td><td>separate grasp critic, Double-DQN target</td><td>3-way Double-DQN critic, acted on greedily</td></tr>
+<tr><td>images</td><td>state tasks; its pixel runs train a conv encoder through the critic loss only</td><td>frozen pretrained ResNet-10, trained head</td><td>frozen pretrained ResNet-10, trained head</td></tr>
+<tr><td>gradient clipping</td><td>none</td><td>none</td><td>norm 10</td></tr>
+</tbody>
+</table>
+
+<figure>
+<svg viewBox="0 0 700 300" width="700" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="ch07f2arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#666"/>
+    </marker>
+  </defs>
+  <!-- buffers -->
+  <rect x="15" y="20" width="170" height="70" rx="6" fill="#eaf1f8" stroke="#4878a8" stroke-width="1.5"/>
+  <text x="100" y="42" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="bold">online ring</text>
+  <text x="100" y="60" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">every transition</text>
+  <text x="100" y="78" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">15,000 frames</text>
+  <rect x="15" y="110" width="170" height="85" rx="6" fill="#eaf1f8" stroke="#4878a8" stroke-width="1.5"/>
+  <text x="100" y="131" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="bold">offline ring</text>
+  <text x="100" y="149" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">30 demos (1,913 frames)</text>
+  <text x="100" y="165" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">+ every intervention</text>
+  <text x="100" y="183" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="middle">3,000 frames, as run</text>
+  <!-- the arm -->
+  <rect x="15" y="225" width="170" height="60" rx="6" fill="#f8efe8" stroke="#b0703a" stroke-width="1.5"/>
+  <text x="100" y="250" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="bold">actor on the arm</text>
+  <text x="100" y="268" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">10 Hz; you on the pad</text>
+  <line x1="70" y1="223" x2="70" y2="199" stroke="#666" stroke-width="1.5" marker-end="url(#ch07f2arr)"/>
+  <text x="76" y="215" font-family="Noto Sans" font-size="10" fill="#666">interventions</text>
+  <path d="M 15 255 L 4 255 L 4 55 L 14 55" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#ch07f2arr)"/>
+  <!-- sampler -->
+  <rect x="215" y="90" width="115" height="75" rx="6" fill="#f8efe8" stroke="#b0703a" stroke-width="1.5"/>
+  <text x="272" y="113" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="bold">sampler</text>
+  <text x="272" y="131" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">128 + 128</text>
+  <text x="272" y="149" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">as in RLPD</text>
+  <line x1="187" y1="55" x2="213" y2="108" stroke="#666" stroke-width="1.5" marker-end="url(#ch07f2arr)"/>
+  <line x1="187" y1="152" x2="213" y2="145" stroke="#666" stroke-width="1.5" marker-end="url(#ch07f2arr)"/>
+  <!-- critics -->
+  <rect x="365" y="20" width="320" height="80" rx="6" fill="#ecf5ee" stroke="#4a8a5c" stroke-width="1.5"/>
+  <text x="525" y="42" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="bold">2 critic heads, LayerNorm in every layer</text>
+  <text x="525" y="61" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">target: min of both, minus &#945; log &#960;, &#947; = 0.97</text>
+  <text x="525" y="85" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="middle">RLPD: 10 heads, min over a random pair (or one)</text>
+  <line x1="332" y1="112" x2="363" y2="70" stroke="#666" stroke-width="1.5" marker-end="url(#ch07f2arr)"/>
+  <!-- actor -->
+  <rect x="365" y="115" width="155" height="90" rx="6" fill="#eaf1f8" stroke="#4878a8" stroke-width="1.5"/>
+  <text x="442" y="135" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="bold">tanh-Gaussian actor</text>
+  <text x="442" y="152" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">3 end-effector deltas</text>
+  <text x="442" y="168" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">climbs min of both</text>
+  <text x="442" y="192" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="middle">RLPD: climbs the mean</text>
+  <line x1="332" y1="142" x2="363" y2="155" stroke="#666" stroke-width="1.5" marker-end="url(#ch07f2arr)"/>
+  <!-- gripper -->
+  <rect x="530" y="115" width="155" height="90" rx="6" fill="#eaf1f8" stroke="#4878a8" stroke-width="1.5"/>
+  <text x="607" y="135" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="bold">gripper critic</text>
+  <text x="607" y="152" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">close, stay or open</text>
+  <text x="607" y="168" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">double-DQN, greedy</text>
+  <text x="607" y="192" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">HIL-SERL: same idea</text>
+  <!-- temperature -->
+  <rect x="365" y="220" width="155" height="70" rx="6" fill="#f8efe8" stroke="#b0703a" stroke-width="1.5"/>
+  <text x="442" y="238" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="bold">temperature &#945;</text>
+  <text x="442" y="254" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">0.01, then about 0.001</text>
+  <text x="442" y="268" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">target &#8722;2.0 nats</text>
+  <text x="442" y="283" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="middle">RLPD: starts at 1.0</text>
+  <!-- update rate -->
+  <rect x="530" y="220" width="155" height="70" rx="6" fill="#f8efe8" stroke="#b0703a" stroke-width="1.5"/>
+  <text x="607" y="238" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="bold">update rate</text>
+  <text x="607" y="254" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">&#8776;2 critic, &#8776;1 actor</text>
+  <text x="607" y="268" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">per collected transition</text>
+  <text x="607" y="283" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="middle">RLPD: 20 critic, 1 actor</text>
+  <!-- weights back to the arm -->
+  <path d="M 365 192 L 348 192 L 348 262 L 187 262" fill="none" stroke="#4878a8" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#ch07f2arr)"/>
+  <text x="266" y="238" font-family="Noto Sans" font-size="10" fill="#4878a8" text-anchor="middle">new weights every 2 s,</text>
+  <text x="266" y="251" font-family="Noto Sans" font-size="10" fill="#4878a8" text-anchor="middle">loaded at episode ends</text>
+</svg>
+<figcaption>Figure 7.2 &mdash; Your learner, drawn as RLPD's parts, with RLPD's own choice in orange wherever it differs (the gray note in the gripper box is HIL-SERL's, which matches yours; RLPD has no gripper). Notice which ingredient runs at full strength (the 128&nbsp;+&nbsp;128 sampler), which runs partly (LayerNorm, but two critics instead of ten), and which barely (two critic updates per transition instead of twenty). Notice also the arrow into the offline ring: interventions flow into it during the run, and with a 3,000-frame ring that is how the 30 demonstrations were eventually pushed out (Section 7.4.4).</figcaption>
+</figure>
+
+
+<h3>7.4.2 How many updates per transition, really</h3>
+
+<p>Your notes from August say "effective UTD 0.78, not 2". The reasoning was: the actor collects 10 environment steps per second, a UTD ratio of 2 wants 20 optimization steps per second, and the learner logged about 7.8. The number is right; its meaning is not. In LeRobot, <code>utd_ratio</code> counts critic steps per call to the learner's <code>update()</code>: one call runs two critic steps, then one actor step and one temperature step. Each logged tick of the learner is one call. So 7.8 calls per second is \(7.8 \times 2 = 15.6\) critic steps and 7.8 actor steps per second. Against the nominal 10 environment steps per second, that is 1.56 critic updates and 0.78 actor updates per step. The 0.78 was the actor's ratio.</p>
+
+<p>The nominal 10 is also wrong in practice. Over a whole session, resets and your own pauses bring the actor down to about 5 to 7 environment steps per second, while the learner keeps running.</p>
+
+<p>The learner side has its own trap: two rates appear in your logs, and they measure different things. The logged "Optimization frequency" times only the update itself; on the lift run its median is about 8.4 calls per second. Wall-clock, with the time spent taking in transitions and saving checkpoints included, the learner manages about 5 to 7 calls per second. The wall-clock rate is the one that sets your ratio, because it is the one that runs alongside the actor's wall-clock steps. Measured that way over whole sessions, from the logs, the ratio comes out between 1.83 and 2.89 critic updates per collected transition. The cleanest case is a session from a different task: your second cube-in-hole run, a fresh restart on August 30 that ran about 5,000 environment steps. There, 6.78 learner calls per second against 6.79 environment steps per second is 1.00 call, and so 2.00 critic updates, per transition. So the configured ratio of 2 is about what the rig delivered: <strong>about two critic updates and one actor update per collected transition</strong>.</p>
+
+<p>What would RLPD's twenty take? At 6 environment steps per second, \(20 \times 6 = 120\) critic updates per second. Wall-clock, your learner delivers two critic updates per call at about 5 to 7 calls per second, so about 10 to 15 critic updates per second; even the logged rate, \(2 \times 8.4\), is only about 17. RLPD's ratio would need about seven times the logged rate and eight to twelve times the wall-clock one, and your notes already record that "the learner is compute-bound." A Walk in the Park reached its 2,400 critic updates per second only after compiling the update loop. Even without reaching it, RLPD's paper offers a reason to value what you have: the remark that LayerNorm "is incredibly effective" at one gradient update per step, which "may be required for learning on real robots", describes the regime your rig is close to.</p>
+
+<h3>7.4.3 What official HIL-SERL does differently</h3>
+
+<p>A common belief is that HIL-SERL runs a ten-critic ensemble. The official HIL-SERL code uses two critics with no subsampling, a plain minimum over both, exactly like your config. The ten-critic ensemble with a random pair is in the code of SERL, HIL-SERL's predecessor, which also draws its pair with replacement, so about one minibatch in ten uses a single critic twice. Neither paper states an ensemble size or a UTD ratio. The HIL-SERL learner runs asynchronously from the robot, with a critic-to-actor ratio of 2, so its updates per environment step are set by compute, not by a hyperparameter.</p>
+
+<p>Two local differences matter. First, the entropy term: the HIL-SERL paper's critic target has none, and its code sets <code>backup_entropy=False</code>, while your config keeps LeRobot's default of <code>true</code>. Second, the actor: HIL-SERL's climbs the mean of its two critics, while LeRobot's climbs the minimum, as SAC does. Both trace back to the two algorithms you have now met: HIL-SERL's choices match RLPD's code and its recommended starting point, while LeRobot's match SAC's. Neither is known to be better on your task. The entropy backup is one of the choices the RLPD paper says to ablate first. With \(\alpha\) near \(10^{-3}\) it moves each target by only about 0.002, but Section 6.7.4 showed that, summed over an episode, it shifts your critic's values by a few hundredths, a real share of a sparse return. The routing of interventions, by contrast, matches: HIL-SERL stores "the intervention data in both the demonstration and RL data buffers", and your learner writes every transition to the online buffer and every intervened one to the offline buffer as well.</p>
+
+<div class="box rig"><div class="box-title">On your rig</div>
+<p>Here is what this learner achieved on the lift task, read from its training buffer rather than a held-out evaluation, with the cube's start position roughly fixed. From 30 demonstrations, 1,913 frames, by the final checkpoint at learner step 48,000 (48,000 <code>update()</code> calls, so about 96,000 critic updates and 48,000 actor updates), 63 episodes ran with less than 5% human input, and 39 of them, 62%, reached the reward. Over all six sessions the actor ran 911 episodes and 55,824 environment steps. That is a working RLPD-style learner with one ingredient at full strength, and it gives you three experiments this chapter has made concrete: the entropy backup off, the actor on the mean of its critics, and more critic updates per transition.</p></div>
+
+<h3>7.4.4 When the textbook leaves the shelf</h3>
+
+<p>Symmetric sampling has an assumption so obvious that the RLPD paper never states it: the prior data stays in the offline buffer. RLPD's offline buffer holds a fixed dataset. Yours is a ring that every intervention also writes into, and a ring overwrites its oldest frames when it is full. On the lift run that ring held 3,000 frames, a value from your own config. The last actor session, 11,701 environment steps, wrote 5,745 intervened frames, almost twice the ring's size. By the end of the run the offline half of every batch held nothing but that session's interventions. None of the 30 demonstrations remained.</p>
+
+<p>You had seen the risk and raised the capacity to 15,000. The change never reached the run. A resumed LeRobot run replaces the configuration you pass on the command line with the one stored in its checkpoint, so the lift run kept 3,000 to the end; its final offline dump holds exactly 3,000 frames, and the last session logged an offline buffer size of 3,000.</p>
+
+<p>The same sessions show a second, separate problem. Your write-up of September 2 measured it from a dump of the learner's online buffer. That buffer, the online ring of Figure 7.2, holds only the most recent 15,000 frames, about 250 episodes, so the episode numbers below count within the dump, not across the run's 911. Over the dump's episodes 188 to 247, in four windows of 15 episodes, the intervention rate rose from 31% to 65% while autonomous episodes per window fell from 7 to 0. In the same write-up, overall success over that stretch read 90% while autonomous success was zero. This does not contradict the 62% in the rig box above. That figure counts the 63 low-input episodes across the whole run; in this stretch such episodes were dwindling to none. It is a problem of the human loop, and the intervention-rate metric of Chapter 16 is the tool for catching it.</p>
+
+<div class="box pitfall"><div class="box-title">Pitfalls</div>
+<p><strong>Demo eviction.</strong> If interventions also flow into the offline buffer, size it for the demos plus every intervention you will make, or keep the demos in a buffer nothing else writes to. Symmetric sampling anchors on your demonstrations only while they are still there. Check the offline buffer's contents, not just its size. <strong>Resumed runs keep the checkpoint's configuration.</strong> A change made on the command line, or in the config file, may silently not apply. After every resume, check the logged values that matter, such as <code>offline_replay_buffer_size</code>, against what you meant to set. <strong>Reading <code>utd_ratio</code> as updates per environment step.</strong> In LeRobot it counts critic steps per learner call; measure the ratio against transitions actually collected.</p></div>
+
+<h2>7.5 The bill, and the road to Part III</h2>
+
+<p>Part II ends here, so add up what SAC asked of its policy along the way. RLPD and your learner ask for the same three things, because nothing in this chapter changed the policy class: the changes were to the batches, the critics and the number of updates. Each of the three is an assumption Part III will break.</p>
+
+<ol>
+<li><strong>An exact \(\log\pi_\theta(a \mid s)\) at the policy's own samples.</strong> Your learner uses it three times: in the critic's target as \(-\alpha\log\pi_\theta(a' \mid s')\) (Section 6.3), in the actor's loss as \(\alpha\log\pi_\theta\) (Section 6.4), and in the temperature's loss (Section 6.6). RLPD with its entropy backup off, as its recommended starting point has it (Section 7.3.1), drops the first use and keeps the other two. Section 6.4.3 showed why it is unavoidable: SAC's target contains no data, so the only way to fit it is to let the policy propose actions and score them, and scoring a proposal means knowing how likely the policy was to make it.</li>
+<li><strong>A sampler you can differentiate through.</strong> The actor's gradient flows from the critic, through the action, into \(\theta\), along the path \(a = \tanh\big(\mu_\theta(s) + \sigma_\theta(s) \odot z\big)\) (Section 6.4.4, from Section 5.5).</li>
+<li><strong>Actions inside a box, with the log-probability still exact.</strong> The \(\tanh\) squash and its per-dimension correction (Section 6.5) keep the log-probability exact in closed form, for one environment step's action at a time.</li>
+</ol>
+
+<p>A tanh-squashed Gaussian supplies all three for a few lines of code, which is why every SAC implementation you will meet uses one. Your rig's learner computes that closed-form \(\log\pi\) in exactly those three places, its actor emits one three-dimensional action per step, and it refuses to produce action chunks at all: its <code>predict_action_chunk</code> raises an error, and its configuration notes that "SAC typically predicts one action at a time". Its whole trainable model is about 1.13 million parameters, sitting on a frozen ResNet-10 of about 4.9 million.</p>
+
+<p>The policy class has dictated the algorithm before. The first draft of the SAC paper used a mixture of four Gaussians, and had to give up the reparameterization trick: "if the policy depends on discrete latent variables, such as is the case for mixture models, the reparametrization trick cannot be used." It fell back on the score-function gradient of Chapter 2. The published version switched to a single Gaussian. Its successor notes that the constrained temperature of Section 6.6 "makes it possible to learn the entropy with more expressive policies", naming policies based on normalizing flows, "for which no closed form expression for the entropy exists". No closed form is no obstacle, because Section 6.3.3's one-sample estimate needs only \(\log\pi\) at a sample. A normalizing flow keeps that exact by construction: it stacks a few invertible steps, each chosen so that its change-of-variables correction, like the \(\tanh\)'s in Section 6.5, is cheap and exact. So normalizing flows are expressive policies that still fit SAC.</p>
+
+<p>Do not confuse them with the policies of Part III. Those are trained by diffusion (Chapter 9) and by flow matching (Chapter 10), and the second name is close for a reason: a flow-matching policy is a continuous cousin of a normalizing flow. But it is trained for the quality of its samples, not for an exact log-probability. Its \(\log\pi\) exists, and it is the expensive one; you will see the price in a moment.</p>
+
+<p>Now look ahead. Chapters 9 to 11 replace the Gaussian with generative policies, which produce an action, or a whole chunk of actions, by refining noise over many steps. Check them against the bill. The second item survives in weakened form: the sampler is still differentiable, but a gradient through it means backpropagating through every one of its network calls (Section 8.7). The third no longer fits the machinery as built. Everything in Sections 6.3 to 6.5 is written per environment step: one action, one entropy, one backup to the next state. You could treat a chunk of \(H\) actions as the single "action" of a coarser decision problem. For LeHome's chunks of 30 steps of 12 joint deltas, the critic then takes a 360-dimensional action as input, the entropy is over the whole chunk, and each backup skips \(H\) steps. That is possible in principle, but it is a different algorithm from the one Chapter 6 built, and your rig's learner does not attempt it.</p>
+
+<p>The first item is the one that ends the discussion. A flow-matching policy's \(\log\pi\) exists, but Section 10.6 shows it costs an integral of a divergence along the whole sampling path. Divergence here is the vector-calculus kind. At each point along the path, add up how fast each output of the flow's network changes with its own input; the total says how much the flow is spreading samples apart there. It has nothing to do with the KL divergence of Chapters 4 and 6, or with a training run diverging, and Section 10.6 explains it in full. The \(\tanh\) correction of Section 6.5.2 is the smallest possible case of that same change of variables: one fixed squash, one dimension at a time, in closed form. A flow-matching policy over a 360-dimensional chunk, sampled in ten steps, is the same formula with every simplification removed.</p>
+
+<p>So SAC's actor update and temperature loss lose their footing on exactly the policies that real manipulation is moving toward, for the same missing quantity that blocks PPO's ratio. Chapter 12 sets the two worlds side by side, and Chapter 16 returns to the loop you run today with a generative policy swapped in, where weighted regression and human corrections take over from the SAC update. Notice which algorithm needed none of the three items: Chapter 4's AWR, which asks only for logged actions, their advantages, and a loss.</p>
+
+<p>One question comes before all of that, and Part III opens with it. Look again at the right half of Figure 6.1. A critic with two good approaches produces a target \(e^{Q/\alpha}/Z\) with two humps, and SAC's Gaussian settles on one of them. The squash does not rescue the other. It bends the bell curve to fit the box, and with a wide \(\sigma\) it piles probability against the rails (Section 6.5.3), but those piles sit where the box ends, not where the second approach is: the network still chooses one center and one spread per dimension. For a gripper above a cube, one hump is usually fine. The policies of Part III do not even get that much. They learn from demonstrations, and Chapter 8 shows what a Gaussian does when it must be fitted to such demonstrations by imitation: it averages between the humps.</p>
+
+<div class="box checkpoint"><div class="box-title">Checkpoint</div>
+<ul>
+<li>Compute the share of a 256-sample batch that your 1,913 demonstration frames get under uniform sampling after 10,000 online transitions, say what symmetric sampling pins it at and why, and say where RLPD uses the demonstrations' actions and where it never does (7.1).</li>
+<li>Count how often each transition is reused in the first 1,000 steps at a UTD ratio of 20, name the primacy bias, normalize a three-unit layer by hand, and say what bound LayerNorm puts on the critic and what it leaves alone (7.2.1, 7.2.2).</li>
+<li>Explain why the minimum over ten critics is too pessimistic, what \(M\) and \(N_Q\) each control in REDQ, and why RLPD's actor climbs the mean of its critics while SAC's climbs the minimum (7.2.3).</li>
+<li>Write one RLPD minibatch update, say what turning off the entropy backup keeps and what it gives up, name the two misprints in the paper's pseudocode, and say what its "2.5&times;" refers to (7.3).</li>
+<li>Map your LeRobot config onto RLPD's ingredients, convert the learner's logged rate into critic updates per collected transition, and explain how your demonstrations were evicted from the offline buffer (7.4).</li>
+<li>List the three things SAC, and so RLPD, needs from a policy class, and say which of them a flow-matching policy over action chunks cannot supply at an affordable cost (7.5).</li>
+</ul>
+</div>
+
+<p><strong>Where to go deeper.</strong> The RLPD paper itself (Ball, Smith, Kostrikov and Levine, 2023) is short and practical; read its design sections and ablations against Sections 7.1 to 7.3. REDQ (Chen et al., 2021) is where the random-subset ensemble and its bias analysis come from, and DroQ (Hiraoka et al., 2022) is the lighter two-critic alternative. A Walk in the Park (Smith, Kostrikov and Levine, 2022) is the real-robot evidence for high UTD ratios with a regularized critic. Nikishin et al. (2022) introduce the primacy bias and the resets that answer it. SERL (Luo et al., 2024) and HIL-SERL (Luo, Xu, Wu and Levine, 2024) are the systems around your learner; read them with your config open, and with Chapter 16 for the human half of the loop. For the offline-first alternatives RLPD argues against, Cal-QL (Nakamoto et al., 2023) pre-trains with a calibrated conservative critic and borrows RLPD's critic to reach similar final performance, and IQL (Kostrikov, Nair and Levine, 2022) never queries the critic off the data and extracts its policy with Chapter 4's advantage-weighted regression.</p>
+
+</section>

@@ -40,20 +40,23 @@
     <li><a href="#ch03"><span class="toc-num">3</span> Trust regions, PPO, and advantage estimation</a></li>
     <li class="toc-part">Part II &middot; Learning from data you already have</li>
     <li><a href="#ch04"><span class="toc-num">4</span> RL as weighted behavior cloning</a></li>
+    <li><a href="#ch05"><span class="toc-num">5</span> Off-policy actor-critic: a critic you can climb</a></li>
+    <li><a href="#ch06"><span class="toc-num">6</span> Soft actor-critic: paying the policy to stay random</a></li>
+    <li><a href="#ch07"><span class="toc-num">7</span> RLPD: SAC that starts from your data</a></li>
     <li class="toc-part">Part III &middot; Generative policies: the new world</li>
-    <li><a href="#ch05"><span class="toc-num">5</span> Why one Gaussian is not a policy</a></li>
-    <li><a href="#ch06"><span class="toc-num">6</span> Diffusion policies from zero</a></li>
-    <li><a href="#ch07"><span class="toc-num">7</span> Flow matching</a></li>
-    <li><a href="#ch08"><span class="toc-num">8</span> Vision-language-action models</a></li>
-    <li><a href="#ch09"><span class="toc-num">9</span> PPO versus VLA-RL: the two worlds side by side</a></li>
-    <li><a href="#ch10"><span class="toc-num">10</span> Learning by conditioning: RECAP</a></li>
+    <li><a href="#ch08"><span class="toc-num">8</span> Why one Gaussian is not a policy</a></li>
+    <li><a href="#ch09"><span class="toc-num">9</span> Diffusion policies from zero</a></li>
+    <li><a href="#ch10"><span class="toc-num">10</span> Flow matching</a></li>
+    <li><a href="#ch11"><span class="toc-num">11</span> Vision-language-action models</a></li>
+    <li><a href="#ch12"><span class="toc-num">12</span> PPO versus VLA-RL: the two worlds side by side</a></li>
+    <li><a href="#ch13"><span class="toc-num">13</span> Learning by conditioning: RECAP</a></li>
     <li class="toc-part">Part IV &middot; Making it work</li>
-    <li><a href="#ch11"><span class="toc-num">11</span> Reward and advantage engineering</a></li>
-    <li><a href="#ch12"><span class="toc-num">12</span> Inference-time optimization</a></li>
-    <li><a href="#ch13"><span class="toc-num">13</span> Imitation and the human in the loop</a></li>
-    <li><a href="#ch14"><span class="toc-num">14</span> Simulation, sim-to-real, and the asynchronous RL loop</a></li>
+    <li><a href="#ch14"><span class="toc-num">14</span> Reward and advantage engineering</a></li>
+    <li><a href="#ch15"><span class="toc-num">15</span> Inference-time optimization</a></li>
+    <li><a href="#ch16"><span class="toc-num">16</span> Imitation and the human in the loop</a></li>
+    <li><a href="#ch17"><span class="toc-num">17</span> Simulation, sim-to-real, and the asynchronous RL loop</a></li>
     <li class="toc-part">Part V &middot; Doing it</li>
-    <li><a href="#ch15"><span class="toc-num">15</span> Capstone: replicating LeHome</a></li>
+    <li><a href="#ch18"><span class="toc-num">18</span> Capstone: replicating LeHome</a></li>
     <li class="toc-part">Appendices</li>
     <li><a href="#appA"><span class="toc-num">A</span> Paper-by-paper reading guide</a></li>
     <li><a href="#appB"><span class="toc-num">B</span> The experiment ladder</a></li>
@@ -67,13 +70,14 @@
   <p>The LeHome solution is the running example because it is unusually complete and unusually open: code, tech report, checkpoints, and a three-part video series explaining every choice. One project touches nearly everything that matters in robot learning today &mdash; policy gradients and their limits, offline RL as weighted behavior cloning, diffusion and flow-matching action policies, vision-language-action models, reward and advantage engineering, inference-time optimization, human-in-the-loop data collection, and sim-to-real transfer. Follow the thread of this one problem and you cover the field.</p>
 
   <h2 class="unnumbered">About this second edition</h2>
-  <p>The first edition was correct but compressed: it stated results where it should have built them. This edition roughly triples the explanation while keeping every equation. Three things changed in particular.</p>
+  <p>The first edition was correct but compressed: it stated results where it should have built them. This edition roughly triples the explanation while keeping every equation. Four things changed in particular.</p>
   <p><strong>Nothing is asserted before you feel the problem.</strong> Each idea now arrives in the order it was actually discovered: here is what we want; here is the obvious thing to try; here is precisely how it fails; here is the fix, and why it works. The fix alone is a fact to memorize. The sequence is understanding.</p>
-  <p><strong>Generative policies get a real on-ramp.</strong> The first edition compressed multimodality, flow matching, VLAs, and auxiliary heads into a single chapter. They are now five: Chapter 5 explains what a generative model even is and why a Gaussian stopped being enough; Chapter 6 teaches diffusion from zero; Chapter 7 does flow matching; Chapter 8 covers vision-language-action models; and Chapter 9 puts PPO and VLA-RL side by side, component by component, so you always know which world you are standing in.</p>
+  <p><strong>Generative policies get a real on-ramp.</strong> The first edition compressed multimodality, flow matching, VLAs, and auxiliary heads into a single chapter. They are now five: Chapter 8 explains what a generative model even is and why a Gaussian stopped being enough; Chapter 9 teaches diffusion from zero; Chapter 10 does flow matching; Chapter 11 covers vision-language-action models; and Chapter 12 puts PPO and VLA-RL side by side, component by component, so you always know which world you are standing in.</p>
   <p><strong>Every equation is unpacked in prose.</strong> Mathematics is the compressed form of an idea, not the idea itself. Each important equation is followed by a plain-words box that names every symbol and says what the formula does. You should never have to decode notation alone.</p>
+  <p><strong>Off-policy actor-critic gets three chapters of its own.</strong> The first edition mentioned soft actor-critic only in passing, although it is the learner your HIL-SERL rig runs. Chapter 5 now builds the machinery that learner rests on, from DQN's replay buffer and target network to TD3. Chapter 6 builds soft actor-critic. Chapter 7 builds RLPD on top of it and maps the result onto your own configuration, ingredient by ingredient.</p>
 
   <h2 class="unnumbered">How to read it</h2>
-  <p>Chapters build strictly on one another; read them in order. Parts I and II take you from the MDP to the single most important update rule in the book. Part III is the conceptual pivot and the longest stretch &mdash; go slowly there, especially if diffusion and transformers are new to you. Part IV is engineering, Part V is your project.</p>
+  <p>Chapters build strictly on one another; read them in order. Part I takes you from the MDP to PPO. Part II covers two ways to learn from data you already have. Chapter 4 weights logged actions, which gives the single most important update rule in the book. Chapters 5 to 7 train a critic that the actor climbs, the engine of your HIL-SERL rig. Part III is the conceptual pivot &mdash; go slowly there, especially if diffusion and transformers are new to you. Part IV is engineering, Part V is your project.</p>
   <p>Six kinds of box recur, and each has a job:</p>
   <ul>
     <li><strong>In plain words</strong> &mdash; the preceding equation, restated in English, every symbol named.</li>
@@ -83,14 +87,14 @@
     <li><strong>Pitfalls</strong> &mdash; the mistakes that cost people weeks, including ones you have already hit.</li>
     <li><strong>Checkpoint</strong> &mdash; at each chapter's end, what you should now be able to explain. If a bullet does not feel true, that section is worth a second pass before moving on.</li>
   </ul>
-  <p>Long derivations are sketched and referenced out to the original papers. <strong>Appendix A</strong> tells you which papers to read deeply, which to read once, and which to skim. <strong>Appendix B</strong> pairs every chapter with one concrete experiment on hardware you already own &mdash; reading a chapter without running its rung is half the lesson.</p>
+  <p>Where a derivation carries the argument, the book works it out on a small example; longer proofs are sketched and referenced out to the original papers. <strong>Appendix A</strong> tells you which papers to read deeply, which to read once, and which to skim. <strong>Appendix B</strong> pairs nearly every chapter with one concrete experiment on hardware you already own &mdash; reading a chapter without running its rung is half the lesson.</p>
 
   <h2 class="unnumbered">What this book assumes</h2>
   <p>Engineer-level probability and calculus: you can read an expectation, a gradient, and a Gaussian without looking anything up, and you are not expecting measure theory. Working Python. Some hands-on RL: you have trained an agent before and watched its learning curves. Everything past that &mdash; and all of Part III in particular &mdash; is built here from the ground up. No prior exposure to diffusion models, transformers, or vision-language models is assumed anywhere.</p>
   <p>This book is one half of a pair. The other half is the roadmap (<span class="mono">ROADMAP.md</span>) that schedules these chapters against five months of building. The book tells you how things work; the roadmap tells you when to care.</p>
 
   <h2 class="unnumbered">Notation</h2>
-  <p>One table, used everywhere. The only notational trap in the book is the difference between the environment's timestep \(t\) and the generative model's internal time \(u\) (or step index \(k\)); Chapters 6 and 7 warn about it again where it bites.</p>
+  <p>One table, used everywhere. The main notational trap in the book is the difference between the environment's timestep \(t\) and the generative model's internal time \(u\) (or step index \(k\)); Chapters 9 and 10 warn about it again where it bites. A few letters do double duty, and each is flagged where it appears. \(\alpha\) is SAC's temperature in Chapters 6, 7 and 16, a loss weight in Chapter 11, and the baseline damping of Chapter 14 (previewed in Chapters 2 and 3). With a subscript, \(\alpha_k = 1 - \beta_k\) belongs to Chapter 9's noise schedule, whose \(\beta_k\) is likewise unrelated to AWR's \(\beta\). \(d\) is the termination flag in Chapters 5 to 7, Chapter 16 and Appendix B, and the number of action dimensions in Chapters 8 and 10. Chapter 11 also uses \(d\) for the model's width and for a keypoint-distance ratio \(d^{(i)}\), and Chapter 14 for a miss distance. \(i\) indexes logged samples in AWR's weight \(w_i\), but action dimensions in Chapters 5 to 7, which keep \(j\) for the critics; Chapter 8 indexes action dimensions with \(j\). \(\tau\) is a trajectory, so the Polyak rate is written \(\tau_{\text{targ}}\). And the word <em>temperature</em> names AWR's \(\beta\), SAC's \(\alpha\), and the sampling temperatures of Chapters 12 and 15.</p>
   <table class="tbl notation">
     <thead><tr><th>Symbol</th><th>Meaning</th></tr></thead>
     <tbody>
@@ -101,12 +105,22 @@
       <tr><td>\(V^\pi,\ Q^\pi,\ A^\pi,\ \hat{A}_t\)</td><td>value, action-value, advantage \(Q^\pi{-}V^\pi\), advantage estimate</td></tr>
       <tr><td>\(\delta_t,\ \lambda\)</td><td>TD residual \(r_t+\gamma V(s_{t+1})-V(s_t)\); GAE parameter</td></tr>
       <tr><td>\(J(\theta),\ \rho_t(\theta),\ \epsilon\)</td><td>RL objective, importance ratio \(\pi_\theta/\pi_{\theta_{old}}\), PPO clip parameter</td></tr>
-      <tr><td>\(w_i=\exp(\hat{A}_i/\beta)\)</td><td>AWR weight with temperature \(\beta\)</td></tr>
-      <tr><td>\(\pi^*,\ \delta,\ Z(s)\)</td><td>solution of the KL-constrained problem (Chapter 4), its leash radius, its normalizer; the star is unrelated to \(\pi^*_{0.6}\)</td></tr>
-      <tr><td>\(k,\ \bar\alpha_k\)</td><td>diffusion noise-level index and cumulative signal coefficient (Chapter 6)</td></tr>
+      <tr><td>\(w_i=\exp(\hat{A}_i/\beta)\)</td><td>AWR weight with temperature \(\beta\); \(i\) indexes logged samples (Chapters 4 and 16)</td></tr>
+      <tr><td>\(\pi^*,\ \delta,\ Z(s)\)</td><td>solution of the KL-constrained problem (Chapter 4), its leash radius, its normalizer; the star is unrelated to \(\pi^*_{0.6}\); Chapter 6's \(\pi^* \propto e^{Q/\alpha}\) has the same form and the same \(Z(s)\)</td></tr>
+      <tr><td>\(Q_{\phi_j},\ \bar\phi_j,\ \tau_{\text{targ}}\)</td><td>critic \(j\) and its parameters (two critics, or \(N_Q\) in an ensemble); its slow target copy, refreshed by copying every \(C\) updates (DQN) or by the Polyak average \(\bar\phi \leftarrow (1-\tau_{\text{targ}})\bar\phi + \tau_{\text{targ}}\phi\), code <code>tau</code> (Chapter 5)</td></tr>
+      <tr><td>\(y,\ L_Q,\ d\)</td><td>TD target and the critic's squared-error loss toward it; termination flag, 1 only if the episode really ended at this step, never for a time-limit cut (Chapters 5&ndash;7 and 16); Chapter 11's \(y\) is an episode's binary outcome</td></tr>
+      <tr><td>\(\mathcal{D},\ \mathcal{B};\ \mathcal{D}_{\text{on}},\ \mathcal{D}_{\text{off}}\)</td><td>replay buffer or dataset; one sampled minibatch; the online and prior-data buffers (Chapters 5&ndash;7)</td></tr>
+      <tr><td>\(\mu_\theta(s),\ \bar\theta,\ J_{\mathcal{D}}(\theta)\)</td><td>deterministic actor, a Gaussian's mean with \(\sigma \to 0\); its slow target copy; the critic's average opinion of its actions over buffer states (Chapter 5)</td></tr>
+      <tr><td>\(|\mathcal{A}|,\ i\)</td><td>number of action dimensions and their index (Chapters 5&ndash;7); Chapters 8 and 10 write the number as \(d\), and Chapter 8 writes the index as \(j\)</td></tr>
+      <tr><td>\(\sigma_{\text{sm}},\ \kappa\)</td><td>TD3's target-smoothing noise scale and the clip on that noise (Chapter 5)</td></tr>
+      <tr><td>\(\tilde a,\ z\)</td><td>pre-squash Gaussian draw \(\tilde a = \mu_\theta(s) + \sigma_\theta(s) \odot z\), with the same noise \(z \sim \mathcal{N}(0,I)\) as the flow row below, sent to the robot as \(a = \tanh(\tilde a)\); papers write it \(u\), which here is flow time (Chapters 5&ndash;6)</td></tr>
+      <tr><td>\(\alpha,\ \mathcal{H},\ \mathcal{H}_{\text{targ}}\)</td><td>SAC's temperature, the price of one nat of entropy in reward units; entropy (Chapter 3); target entropy (Chapter 6). In Chapter 6, \(V^\pi\) and \(Q^\pi\) are the soft values that count future entropy. This \(\alpha\) is unrelated to Chapter 11's loss weight, to Chapter 9's schedule \(\alpha_k\), and to the damping below</td></tr>
+      <tr><td>\(\rho_\pi;\ J_\pi(\theta),\ J(\alpha)\)</td><td>state&ndash;action distribution of running \(\pi\), unrelated to \(\rho_t\); SAC's actor loss and temperature loss, both minimized, unlike the objective \(J\) (Chapter 6)</td></tr>
+      <tr><td>\(N_Q,\ M,\ \mathcal{M}\); UTD</td><td>number of critics in an ensemble; size of the random subset whose minimum forms the target, and that subset (\(M\) also counts Chapter 8's mixture components and Chapter 17's simulator instances); update-to-data ratio, gradient updates per collected transition, always written as a word (Chapter 7)</td></tr>
+      <tr><td>\(k,\ \bar\alpha_k\)</td><td>diffusion noise-level index and cumulative signal coefficient (Chapter 9)</td></tr>
       <tr><td>\(u,\ z,\ a^u,\ v_\theta,\ K\)</td><td>flow time \(u\in[0,1]\), noise \(z\sim\mathcal{N}(0,I)\), interpolant, velocity field, integration steps</td></tr>
       <tr><td>\(c,\ \epsilon_A,\ g\)</td><td>advantage condition, its threshold, classifier-free guidance scale</td></tr>
-      <tr><td>\(\hat{p}_{succ},\ R_{acc},\ \alpha,\ \rho_{GV}\)</td><td>predicted success probability, accumulated reward, baseline damping, return&ndash;value correlation</td></tr>
+      <tr><td>\(\hat{p}_{succ},\ R_{acc},\ \alpha,\ \rho_{GV}\)</td><td>predicted success probability, accumulated reward, baseline damping (Chapter 14), return&ndash;value correlation</td></tr>
     </tbody>
   </table>
 </section>
