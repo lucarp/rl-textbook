@@ -1,0 +1,145 @@
+<section class="chapter" id="r00">
+<h1>0 · The whole map on one page</h1>
+<p class="breath">Every method in Chapters 1 to 7 answers one problem: act, collect a late score, and work out which actions earned it. The methods split three ways over where their data comes from, then differ in who judges an action and in what they need from the policy.</p>
+
+<p>Figure 0.1 draws the family tree, and the four threads below cut across its branches; every algorithm card, 2 to 7, says where it sits on each thread it touches.</p>
+
+<h2 id="r00-tree">The family tree</h2>
+
+<figure>
+<!--SVG:r00_f1-->
+<svg viewBox="0 0 700 414" width="700" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="r00fb" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#4878a8"/></marker><marker id="r00fg" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#4a8a5c"/></marker><marker id="r00fk" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#666"/></marker><marker id="r00fo" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#b0703a"/></marker></defs>
+<rect x="8" y="104" width="104" height="74" rx="6" fill="#ffffff" stroke="#333" stroke-width="1.8"/>
+<text x="60.0" y="121.0" font-family="Noto Sans" font-size="12" fill="#222" text-anchor="middle" font-weight="700">The problem</text>
+<text x="60.0" y="134.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">Card 1</text>
+<text x="60.0" y="150.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">act, get a late</text>
+<text x="60.0" y="162.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">score, find what</text>
+<text x="60.0" y="174.0" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">earned it</text>
+<rect x="126.0" y="26.0" width="112" height="34" rx="6" fill="#eaf1f8" stroke="#4878a8" stroke-width="1.5"/>
+<text x="182.0" y="41.0" font-family="Noto Sans" font-size="11.5" fill="#222" text-anchor="middle" font-weight="700">REINFORCE</text>
+<text x="182.0" y="54.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">Card 2</text>
+<rect x="277.3" y="26.0" width="112" height="34" rx="6" fill="#eaf1f8" stroke="#4878a8" stroke-width="1.5"/>
+<text x="333.3" y="41.0" font-family="Noto Sans" font-size="11.5" fill="#222" text-anchor="middle" font-weight="700">actor-critic</text>
+<text x="333.3" y="54.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">Card 2</text>
+<rect x="428.7" y="26.0" width="112" height="34" rx="6" fill="#eaf1f8" stroke="#4878a8" stroke-width="1.5"/>
+<text x="484.7" y="41.0" font-family="Noto Sans" font-size="11.5" fill="#222" text-anchor="middle" font-weight="700">TRPO</text>
+<text x="484.7" y="54.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">Card 3</text>
+<rect x="580.0" y="26.0" width="112" height="34" rx="6" fill="#eaf1f8" stroke="#4878a8" stroke-width="1.5"/>
+<text x="636.0" y="41.0" font-family="Noto Sans" font-size="11.5" fill="#222" text-anchor="middle" font-weight="700">PPO + GAE</text>
+<text x="636.0" y="54.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">Card 3</text>
+<line x1="240.0" y1="43.0" x2="275.3" y2="43.0" stroke="#4878a8" stroke-width="1.6" marker-end="url(#r00fb)"/>
+<text x="257.7" y="75.0" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">noisy returns:</text>
+<text x="257.7" y="87.0" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">subtract a learned V</text>
+<line x1="391.3" y1="43.0" x2="426.7" y2="43.0" stroke="#4878a8" stroke-width="1.6" marker-end="url(#r00fb)"/>
+<text x="409.0" y="75.0" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">one big step wrecks</text>
+<text x="409.0" y="87.0" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">the policy: a trust region</text>
+<line x1="542.7" y1="43.0" x2="578.0" y2="43.0" stroke="#4878a8" stroke-width="1.6" marker-end="url(#r00fb)"/>
+<text x="560.3" y="75.0" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">a trust region is costly:</text>
+<text x="560.3" y="87.0" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">clip the ratio; GAE’s λ</text>
+<text x="126.0" y="16.0" font-family="Noto Sans" font-size="11.5" fill="#4878a8" text-anchor="start" font-weight="700">Policy gradients</text>
+<text x="225.9" y="16.0" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="start">the reward has no gradient, so push up log π of what went well</text>
+<polyline points="60.0,104.0 60.0,43.0 124.0,43.0" fill="none" stroke="#4878a8" stroke-width="1.6" marker-end="url(#r00fb)"/>
+<rect x="322.0" y="112.0" width="110" height="34" rx="6" fill="#eef6f0" stroke="#4a8a5c" stroke-width="1.5"/>
+<text x="377.0" y="127.0" font-family="Noto Sans" font-size="11.5" fill="#222" text-anchor="middle" font-weight="700">BC</text>
+<text x="377.0" y="140.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">Card 4</text>
+<rect x="322.0" y="180.0" width="110" height="34" rx="6" fill="#eef6f0" stroke="#4a8a5c" stroke-width="1.5"/>
+<text x="377.0" y="195.0" font-family="Noto Sans" font-size="11.5" fill="#222" text-anchor="middle" font-weight="700">AWR</text>
+<text x="377.0" y="208.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">Card 4</text>
+<rect x="322.0" y="248.0" width="110" height="34" rx="6" fill="#eef6f0" stroke="#4a8a5c" stroke-width="1.5"/>
+<text x="377.0" y="263.0" font-family="Noto Sans" font-size="11.5" fill="#222" text-anchor="middle" font-weight="700">AWAC</text>
+<text x="377.0" y="276.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">Card 4</text>
+<line x1="377.0" y1="148.0" x2="377.0" y2="178.0" stroke="#4a8a5c" stroke-width="1.6" marker-end="url(#r00fg)"/>
+<text x="368.0" y="160.0" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="end">copies the fumbles too:</text>
+<text x="368.0" y="172.0" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="end">weight by exp(Â/β)</text>
+<line x1="377.0" y1="216.0" x2="377.0" y2="246.0" stroke="#4a8a5c" stroke-width="1.6" marker-end="url(#r00fg)"/>
+<text x="368.0" y="228.0" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="end">Â is one episode’s luck:</text>
+<text x="368.0" y="240.0" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="end">take Â from a Q critic</text>
+<line x1="112.0" y1="129.0" x2="320.0" y2="129.0" stroke="#4a8a5c" stroke-width="1.6" marker-end="url(#r00fg)"/>
+<text x="120.0" y="112.0" font-family="Noto Sans" font-size="11.5" fill="#4a8a5c" text-anchor="start" font-weight="700">Learning from a fixed log</text>
+<text x="120.0" y="124.0" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="start">no robot time: learn from the recording</text>
+<rect x="126.0" y="330.0" width="114" height="34" rx="6" fill="#f4f4f4" stroke="#666" stroke-width="1.5"/>
+<text x="183.0" y="345.0" font-family="Noto Sans" font-size="11.5" fill="#222" text-anchor="middle" font-weight="700">Q from transitions</text>
+<text x="183.0" y="358.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">Card 5</text>
+<rect x="261.0" y="330.0" width="92" height="34" rx="6" fill="#f4f4f4" stroke="#666" stroke-width="1.5"/>
+<text x="307.0" y="345.0" font-family="Noto Sans" font-size="11.5" fill="#222" text-anchor="middle" font-weight="700">DDPG</text>
+<text x="307.0" y="358.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">Card 5</text>
+<rect x="374.0" y="330.0" width="92" height="34" rx="6" fill="#f4f4f4" stroke="#666" stroke-width="1.5"/>
+<text x="420.0" y="345.0" font-family="Noto Sans" font-size="11.5" fill="#222" text-anchor="middle" font-weight="700">TD3</text>
+<text x="420.0" y="358.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">Card 5</text>
+<rect x="487.0" y="330.0" width="92" height="34" rx="6" fill="#f4f4f4" stroke="#666" stroke-width="1.5"/>
+<text x="533.0" y="345.0" font-family="Noto Sans" font-size="11.5" fill="#222" text-anchor="middle" font-weight="700">SAC</text>
+<text x="533.0" y="358.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">Card 6</text>
+<rect x="600.0" y="330.0" width="92" height="34" rx="6" fill="#f4f4f4" stroke="#666" stroke-width="1.5"/>
+<text x="646.0" y="345.0" font-family="Noto Sans" font-size="11.5" fill="#222" text-anchor="middle" font-weight="700">RLPD</text>
+<text x="646.0" y="358.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">Card 7</text>
+<line x1="242.0" y1="347.0" x2="259.0" y2="347.0" stroke="#666" stroke-width="1.6" marker-end="url(#r00fk)"/>
+<text x="250.5" y="379.0" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">continuous actions:</text>
+<text x="250.5" y="391.0" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">an actor climbs Q</text>
+<line x1="355.0" y1="347.0" x2="372.0" y2="347.0" stroke="#666" stroke-width="1.6" marker-end="url(#r00fk)"/>
+<text x="363.5" y="379.0" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">Q’s errors lean up:</text>
+<text x="363.5" y="391.0" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">twin critics, target</text>
+<text x="363.5" y="403.0" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">smoothing, delay</text>
+<line x1="468.0" y1="347.0" x2="485.0" y2="347.0" stroke="#666" stroke-width="1.6" marker-end="url(#r00fk)"/>
+<text x="476.5" y="379.0" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">borrowed noise and</text>
+<text x="476.5" y="391.0" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">flip-flops: pay α</text>
+<text x="476.5" y="403.0" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">per nat of entropy</text>
+<line x1="581.0" y1="347.0" x2="598.0" y2="347.0" stroke="#666" stroke-width="1.6" marker-end="url(#r00fk)"/>
+<text x="589.5" y="379.0" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">hours of robot time:</text>
+<text x="589.5" y="391.0" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">half of each batch</text>
+<text x="589.5" y="403.0" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">from prior data</text>
+<polyline points="60.0,178.0 60.0,347.0 124.0,347.0" fill="none" stroke="#666" stroke-width="1.6" marker-end="url(#r00fk)"/>
+<text x="68.0" y="204.0" font-family="Noto Sans" font-size="11.5" fill="#333" text-anchor="start" font-weight="700">Off-policy actor-critic</text>
+<text x="68.0" y="218.0" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="start">PPO throws its data away:</text>
+<text x="68.0" y="230.0" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="start">learn Q from every</text>
+<text x="68.0" y="242.0" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="start">transition you store</text>
+<polyline points="183.0,330.0 183.0,265.0 320.0,265.0" fill="none" stroke="#b0703a" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#r00fo)"/>
+<text x="191.0" y="281.0" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="start" font-style="italic">AWAC’s judge is</text>
+<text x="191.0" y="293.0" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="start" font-style="italic">this branch’s Q critic</text>
+<polyline points="432.0,197.0 533.0,197.0 533.0,330.0" fill="none" stroke="#b0703a" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="442.0" y="167.0" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="start" font-style="italic">cousins: AWR tilts the data’s</text>
+<text x="442.0" y="179.0" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="start" font-style="italic">policy by exp(Â/β), SAC tilts</text>
+<text x="442.0" y="191.0" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="start" font-style="italic">a uniform base by exp(Q/α)</text>
+<polyline points="432.0,129.0 646.0,129.0 646.0,328.0" fill="none" stroke="#b0703a" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#r00fo)"/>
+<text x="442.0" y="111.0" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="start" font-style="italic">RLPD = SAC + prior data:</text>
+<text x="442.0" y="123.0" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="start" font-style="italic">a log like this one</text>
+</svg><figcaption><strong>Figure 0.1</strong> — One problem, three branches. Solid arrows: what the next method fixed. Dashed orange lines: cousins across branches. AWR tilts the data&rsquo;s policy and SAC a uniform base, both by exp(score / temperature); AWAC borrows the off-policy branch&rsquo;s Q critic, and RLPD is SAC plus a log of prior data.</figcaption>
+</figure>
+
+<p>Read it from the left. The reward has no gradient, so the top row pushes up the log-probability of what went well, and each step makes that push steadier or cheaper, ending at PPO. With no robot time, you learn from a recording instead: the middle column goes from copying it (BC) to copying the good parts louder (AWR) to judging them with a Q critic (AWAC).</p>
+
+<p>PPO throws its data away after each update, so the bottom row keeps every transition and learns Q from it. An actor then climbs that critic, TD3 stops it from believing the critic&rsquo;s upward errors, SAC pays it to stay random, and RLPD feeds it prior data in every batch. RLPD is the method closest to your SO-101 rig.</p>
+
+<p class="takeaway">One problem, three sources of data: your own fresh tries, a fixed log, or every transition you ever stored.</p>
+
+<h2 id="r00-threads">The four threads</h2>
+
+<h3 id="r00-push">1 · Push good actions up</h3>
+<p>Policy gradients push up the log-probability of each action in proportion to its advantage (Card 2). PPO does the same, but only so far: a good action stops being pushed up once it is 20&nbsp;% more likely than when collected, and a bad one once it is 20&nbsp;% less likely. An action that moved the wrong way is pushed back in full (Card&nbsp;3).</p>
+
+<p>AWR re-weights the recorded actions by exp(Â/β), which tilts the data&rsquo;s policy, and SAC&rsquo;s policy step tilts a uniform base toward exp(Q/α), so the two are cousins (Cards 4 and 6). TD3 follows the critic&rsquo;s slope all the way to the argmax (Card 5).</p>
+
+<pre class="calc">the three grasps: a1 close now · a2 descend 1 cm · a3 shift right, then descend
+                  Â = −1 / 0 / +2;  the old (data&rsquo;s) policy gives each 1/3
+from a nudge to all in on a3:
+PG    Card 2   push ∝ Â: a1 down, a2 no push, a3 up
+PPO   Card 3   a3 pushed up until its probability is 0.40 (1.2 × its old 1/3)
+AWR   Card 4   β = 1: a1 / a2 / a3 get 4.2 / 11.4 / 84.4&nbsp;%
+SAC   Card 6   α = 1: the same, only because the data&rsquo;s policy is uniform
+TD3   Card 5   a1 / a2 / a3 get 0 / 0 / 100&nbsp;%: the argmax</pre>
+
+<h3 id="r00-data">2 · Where the data comes from</h3>
+<p>PG and PPO learn on-policy: fresh data for each update, then thrown away (Cards 2 and 3). BC, AWR and offline AWAC learn from a fixed dataset (Card 4). TD3 and SAC learn off-policy from a replay buffer (Cards 5 and 6). AWAC fine-tuning and RLPD are hybrids; RLPD draws half of every batch from prior data (Card 7).</p>
+
+<h3 id="r00-judge">3 · Who judges an action</h3>
+<p>The judge grows up along the cards. It starts as the Monte Carlo return, then the return minus a V baseline (Card 2), then GAE&rsquo;s λ dial between Monte Carlo and TD (Card 3). Next comes a Q critic learned from Bellman targets, in AWAC, TD3 and SAC (Cards 4 to 6), made pessimistic by twin critics (Cards 5 and 6) and hardened by an ensemble and LayerNorm in RLPD (Card 7).</p>
+
+<h3 id="r00-needs">4 · What the method needs from the policy</h3>
+<p>PG and PPO need log π of a given action (Cards 2 and 3). AWR and AWAC are written with it too, but they use it only as a supervised loss on recorded actions, so any supervised loss can stand in (Card 4). AWAC also draws actions from π for its baseline. SAC needs a reparameterized sample plus log π at its own samples (Card 6), and TD3 needs a deterministic, differentiable action and no log π at all (Card 5).</p>
+
+<p>The fourth thread is the bridge to Part III. A diffusion or flow policy has no cheap log π, so PG, PPO and SAC break on it, while weighting (AWR) and conditioning survive. Conditioning feeds the advantage in as a &ldquo;good&rdquo; or &ldquo;bad&rdquo; tag (RECAP, Gentle Chapter 13; Card 10).</p>
+
+<p class="takeaway">Each method is a choice of data source, of judge and of what it asks of the policy; the last choice decides what survives into Part III.</p>
+
+<p class="fieldguide">Field Guide: §1.5 the map of the field · §4.6 the property that matters · §7.5 the bill, and the road to Part III.</p>
+</section>

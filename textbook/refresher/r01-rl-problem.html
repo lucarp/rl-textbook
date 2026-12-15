@@ -1,0 +1,198 @@
+<section class="chapter" id="r01">
+<h1>1 · The words everything uses</h1>
+
+<p class="breath">A robot&rsquo;s actions pay off, or fail, long after it takes them. So RL scores each action by the discounted rewards that came after it, and asks one question of every action: did it go better than I usually do here?</p>
+
+<p class="symbols">Symbols on this card. New: \(s\) state · \(o\) observation · \(a\) action · \(r\) reward · \(\gamma\) discount · \(G_t\) return · \(\pi\) policy · \(V\), \(Q\), \(A\) value, action value, advantage · \(\hat{A}\) an estimate of \(A\). Reused: none yet; every later card reuses these.</p>
+
+<h2 id="r01-problem">The problem</h2>
+
+<p>Put a cube in front of your SO-101 and ask it to pick it up. Thirty times a second the software must choose six joint targets, so a three-second reach is ninety decisions.</p>
+
+<p>Copying demonstrations (behavior cloning) is the honest first try, and it breaks in a typical way. The policy closes the gripper 2&nbsp;cm early, the cube tips and rolls away, and the next frame shows a scene no successful demo contains. Each wrong action pushes the robot further from its data, because your actions decide your future inputs.</p>
+
+<p>The feedback changes too: a dropped cube only says &ldquo;failed&rdquo;, long after the fact. Which of the ninety decisions was wrong? That is the <strong>credit assignment problem</strong>, and nearly every method in this refresher is a strategy for it.</p>
+
+<p class="takeaway">Actions change what the robot sees next, and the only feedback is a late score, so the hard part is deciding which action earned it.</p>
+
+<h2 id="r01-idea">The idea: a loop, a return, a baseline</h2>
+
+<p>Figure 1.1 is the whole setting. You write the reward, and the agent optimizes what you wrote, not what you meant.</p>
+
+<figure><!--FIG:r01-f1-->
+<svg viewBox="0 0 680 176" width="680" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="r01f1arr" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#666"/></marker></defs>
+<rect x="30" y="40" width="200" height="88" rx="8" fill="#eaf1f8" stroke="#4878a8" stroke-width="1.5"/>
+<text x="130.0" y="66.0" font-family="Noto Sans" font-size="13" fill="#17385c" text-anchor="middle" font-weight="600">Agent</text>
+<text x="130.0" y="88.0" font-family="Noto Sans" font-size="12" fill="#4878a8" text-anchor="middle">the policy &#960;(a | o)</text>
+<text x="130.0" y="110.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">a distribution: you sample</text>
+<rect x="450" y="40" width="200" height="88" rx="8" fill="#f4f5f7" stroke="#888" stroke-width="1.5"/>
+<text x="550.0" y="66.0" font-family="Noto Sans" font-size="13" fill="#333" text-anchor="middle" font-weight="600">World</text>
+<text x="550.0" y="88.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">the true state s (hidden)</text>
+<text x="550.0" y="110.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">physics, contact, noise</text>
+<line x1="232" y1="62" x2="446" y2="62" stroke="#666" stroke-width="1.6" marker-end="url(#r01f1arr)"/>
+<text x="340" y="52" font-family="Noto Sans" font-size="12" fill="#4878a8" text-anchor="middle">action a<tspan dy="3" font-size="10">t</tspan><tspan dy="-3"></tspan></text>
+<text x="340.0" y="24.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">rover: 2 wheel speeds &#183; SO-101: 6 joint targets</text>
+<line x1="448" y1="106" x2="234" y2="106" stroke="#666" stroke-width="1.6" marker-end="url(#r01f1arr)"/>
+<text x="340" y="126" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle">observation o<tspan dy="3" font-size="10">t</tspan><tspan dy="-3"></tspan>, reward <tspan fill="#b0703a">r</tspan><tspan dy="3" font-size="10" fill="#b0703a">t</tspan><tspan dy="-3"></tspan></text>
+<text x="340.0" y="146.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">rover: 15 numbers (swept sonar, dead-reckoned goal, last action), plus a shaped reward</text>
+<text x="340.0" y="170.0" font-family="Noto Sans" font-size="11" fill="#17385c" text-anchor="middle">one turn of this loop every 0.2 s on the rover; 30 per second on the SO-101</text>
+</svg>
+<figcaption><strong>Figure 1.1</strong> — The loop every card runs. The policy only ever sees the observation; the true state stays inside the world (the section &ldquo;Why robot RL is hard&rdquo; says what that costs).</figcaption>
+</figure>
+
+<p>The <strong>return</strong> \(G_t\) adds up everything good from step <em>t</em> onward, shrinking each later reward by the discount once per step. Recall the book&rsquo;s four-step gridworld: two empty steps, a clipped obstacle, then the goal. Sweep it backward:</p>
+
+<pre class="calc">rewards (0, 0, −1, +10),  γ = 0.9,  backward:  G_t = r_t + 0.9 × G_(t+1)
+  G_3 = 10
+  G_2 = −1 + 0.9 × 10  = 8.0
+  G_1 =  0 + 0.9 × 8.0 = 7.2
+  G_0 =  0 + 0.9 × 7.2 = 6.48
+seen from t = 0:   obstacle 0.9² × 1 = 0.81,   goal 0.9³ × 10 = 7.29    (9 : 1)
+same episode at γ = 0.5:   G_0 = 1.0,   goal against obstacle 5 : 1</pre>
+
+<p>The returns climb toward the goal although most rewards are zero or negative; that climb is what value functions learn. A smaller discount makes the nearby penalty loom larger: an impatient agent takes fewer risks.</p>
+
+<p>The <strong>policy</strong> \(\pi\) is a distribution over actions, not one action. Its randomness explores, and it makes the expected return smooth in the weights (Card 2 needs that). On your rover it was a Gaussian over the two wheel commands: the network gave a mean and a spread, and you sampled.</p>
+
+<p>Was that action any good? Ranking actions by raw return mostly measures which situation you were in, as Figure 1.2 shows. The cure is a <strong>baseline</strong>: grade each action against what its state is usually worth.</p>
+
+<figure><!--FIG:r01-f2-->
+<svg viewBox="0 0 680 232" width="680" xmlns="http://www.w3.org/2000/svg">
+<text x="30.0" y="20.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="start" font-weight="600">Returns at &#947; = 0.9 climb toward the goal</text>
+<line x1="36" y1="176" x2="318" y2="176" stroke="#666" stroke-width="1"/>
+<rect x="50" y="101.5" width="46" height="74.5" fill="#9db8d2" stroke="#4878a8" stroke-width="1"/>
+<text x="73.0" y="95.5" font-family="Noto Sans" font-size="11" fill="#4878a8" text-anchor="middle">6.48</text>
+<text x="73" y="191" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">G<tspan dy="3" font-size="10">0</tspan></text>
+<text x="73.0" y="222.0" font-family="Noto Sans" font-size="11" fill="#888" text-anchor="middle">0</text>
+<rect x="120" y="93.2" width="46" height="82.8" fill="#9db8d2" stroke="#4878a8" stroke-width="1"/>
+<text x="143.0" y="87.2" font-family="Noto Sans" font-size="11" fill="#4878a8" text-anchor="middle">7.2</text>
+<text x="143" y="191" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">G<tspan dy="3" font-size="10">1</tspan></text>
+<text x="143.0" y="222.0" font-family="Noto Sans" font-size="11" fill="#888" text-anchor="middle">0</text>
+<rect x="190" y="84.0" width="46" height="92.0" fill="#9db8d2" stroke="#4878a8" stroke-width="1"/>
+<text x="213.0" y="78.0" font-family="Noto Sans" font-size="11" fill="#4878a8" text-anchor="middle">8.0</text>
+<text x="213" y="191" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">G<tspan dy="3" font-size="10">2</tspan></text>
+<text x="213.0" y="222.0" font-family="Noto Sans" font-size="11" fill="#b04a4a" text-anchor="middle">&#8722;1</text>
+<rect x="260" y="61.0" width="46" height="115.0" fill="#9db8d2" stroke="#4878a8" stroke-width="1"/>
+<text x="283.0" y="55.0" font-family="Noto Sans" font-size="11" fill="#4878a8" text-anchor="middle">10</text>
+<text x="283" y="191" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">G<tspan dy="3" font-size="10">3</tspan></text>
+<text x="283.0" y="222.0" font-family="Noto Sans" font-size="11" fill="#4878a8" text-anchor="middle">+10</text>
+<text x="36.0" y="207.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="start">reward at each step:</text>
+<text x="370.0" y="20.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="start" font-weight="600">Same Q = 7.2, opposite advantage</text>
+<line x1="376" y1="176" x2="664" y2="176" stroke="#666" stroke-width="1"/>
+<rect x="392" y="101.5" width="44" height="74.5" fill="#d8dee5" stroke="#888" stroke-width="1" fill-opacity="1"/>
+<text x="414.0" y="95.5" font-family="Noto Sans" font-size="11" fill="#555" text-anchor="middle">6.48</text>
+<text x="414.0" y="191.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">V</text>
+<rect x="448" y="93.2" width="44" height="82.8" fill="#4878a8" stroke="#4878a8" stroke-width="1" fill-opacity="0.85"/>
+<text x="470.0" y="87.2" font-family="Noto Sans" font-size="11" fill="#4878a8" text-anchor="middle">7.2</text>
+<text x="470.0" y="191.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">Q</text>
+<text x="442.0" y="207.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">start state</text>
+<text x="442.0" y="222.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">detour around the obstacle</text>
+<text x="442.0" y="46.0" font-family="Noto Sans" font-size="13" fill="#4878a8" text-anchor="middle" font-weight="600">A = +0.72</text>
+<rect x="534" y="84.0" width="44" height="92.0" fill="#d8dee5" stroke="#888" stroke-width="1" fill-opacity="1"/>
+<text x="556.0" y="78.0" font-family="Noto Sans" font-size="11" fill="#555" text-anchor="middle">8.0</text>
+<text x="556.0" y="191.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">V</text>
+<rect x="590" y="93.2" width="44" height="82.8" fill="#b04a4a" stroke="#b04a4a" stroke-width="1" fill-opacity="0.85"/>
+<text x="612.0" y="87.2" font-family="Noto Sans" font-size="11" fill="#b04a4a" text-anchor="middle">7.2</text>
+<text x="612.0" y="191.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">Q</text>
+<text x="584.0" y="207.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">next to the goal</text>
+<text x="584.0" y="222.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">dawdle for one step</text>
+<text x="584.0" y="46.0" font-family="Noto Sans" font-size="13" fill="#b04a4a" text-anchor="middle" font-weight="600">A = &#8722;0.8</text>
+</svg>
+<figcaption><strong>Figure 1.2</strong> — The book&rsquo;s gridworld. Left: the returns of the policy&rsquo;s usual route at γ = 0.9. Right: V is that route&rsquo;s return from each state (G<sub>0</sub> at the start, G<sub>2</sub> next to the goal). A detour from the start and a dawdle next to the goal both land in a state worth 8.0, so both score Q = 0.9 × 8.0 = 7.2. Against V (grey), one is better than usual and the other worse.</figcaption>
+</figure>
+
+<p class="takeaway">Score an action by the discounted rewards that followed it, then compare that with what the situation is usually worth.</p>
+
+<h2 id="r01-equation">The two definitions</h2>
+
+<p>Two definitions carry every later card. The return&rsquo;s one-step form is the line of code you write:</p>
+
+<div class="key-eq">\[ \underbrace{G_t}_{\text{return from step } t} \;=\; r_t + \gamma\, r_{t+1} + \gamma^2 r_{t+2} + \dots \;=\; \underbrace{r_t}_{\text{reward now}} \;+\; \underbrace{\gamma}_{\text{discount}}\; \underbrace{G_{t+1}}_{\text{return from the next step}} \]</div>
+
+<p>The advantage grades an action against the policy&rsquo;s own average in that state:</p>
+
+<div class="key-eq">\[ \underbrace{A^\pi(s,a)}_{\text{advantage}} \;=\; \underbrace{Q^\pi(s,a)}_{\text{do } a \text{ now, then follow } \pi} \;-\; \underbrace{V^\pi(s)}_{\text{just follow } \pi \text{ from } s} \]</div>
+
+<div class="box plain"><div class="box-title">Reading it aloud</div>
+<p>V is the expected return if you just follow the policy; Q forces the first action. Subtracting V removes how good the situation is and keeps the part due to the choice.</p>
+<p>In the gridworld, the detour scores 7.2 against a usual 6.48: advantage +0.72. The dawdle scores the same 7.2 against 8.0: advantage −0.8.</p>
+</div>
+
+<p>Keep the phrase <em>how much better than my own average</em>. The later cards differ mostly in who estimates it: the raw return, a learned V, GAE&rsquo;s dial, or a Q critic. A hat marks such an estimate: \(\hat{A}\).</p>
+
+<p class="takeaway">The return is the reward now plus the discount times the next return; the advantage is Q minus V, an action graded against the policy&rsquo;s own average.</p>
+
+<h2 id="r01-hard">Why robot RL is hard</h2>
+
+<p>Field Guide §1.4 names five features of real robots that break methods which work on benchmarks. LeHome, in the table, is the book&rsquo;s running case: the two-arm garment-folding solution that won the LeHome Challenge&rsquo;s online round.</p>
+
+<table class="tbl compare">
+<thead><tr><th>what makes it hard</th><th>on a real robot</th><th>what answers it</th></tr></thead>
+<tbody>
+<tr><td>continuous, high-dimensional actions</td><td>a LeHome chunk is 30 × 12 = 360 numbers</td><td>stable function approximation (Card 3)</td></tr>
+<tr><td>partial observability</td><td>you get <em>o</em>, never <em>s</em></td><td>stacked frames, memory, better sensors</td></tr>
+<tr><td>sparse reward, long horizon</td><td>600 steps × 12 numbers = 7,200 choices, 1 bit back</td><td>denser signals (Field Guide Ch 14)</td></tr>
+<tr><td>sample cost and resets</td><td>about 100k transitions per hour at 30&nbsp;Hz, if nothing goes wrong, and someone resets the scene</td><td>reuse the data you paid for (Cards 4–7)</td></tr>
+<tr><td>the sim-to-real gap</td><td>LeHome&rsquo;s zero-shot transfer failed; even the image-resize path mattered</td><td>Field Guide Ch 17</td></tr>
+</tbody>
+</table>
+
+<p>The second row is the one you live with: on hardware every <em>s</em> in a formula is really an <em>o</em>. The formulas still run, but a value function on observations is wrong wherever two situations look the same.</p>
+
+<p class="takeaway">Continuous actions, hidden state, sparse late rewards, costly samples and an imperfect simulator shape every method in Cards 2 to 7.</p>
+
+<h2 id="r01-knobs">Knobs and failure modes</h2>
+
+<p>This card has one knob, the discount, and it belongs to the problem, not to the tuning. Its effective horizon is about 1/(1&nbsp;−&nbsp;γ) steps: about two thirds of the discount&rsquo;s total weight falls within that many steps.</p>
+
+<table class="tbl">
+<thead><tr><th>γ</th><th>effective horizon</th><th>weight left on a reward 600 steps away</th></tr></thead>
+<tbody>
+<tr><td>0.9</td><td>10 steps</td><td>4 × 10<sup>−28</sup> (effectively zero)</td></tr>
+<tr><td>0.99</td><td>100 steps</td><td>0.002</td></tr>
+<tr><td>0.999</td><td>1,000 steps</td><td>0.55</td></tr>
+</tbody>
+</table>
+
+<p>Most code defaults to 0.99, SB3 included. On a 600-step task that pays only at the end, that leaves 0.002 of the prize at the first state; LeHome used 0.999.</p>
+
+<div class="box pitfall"><div class="box-title">Pitfalls</div>
+<p><strong>Treating observations as states.</strong> If two situations look identical to the network, no tuning will separate them: fix the input before blaming the algorithm.</p>
+<p><strong>Setting γ by habit.</strong> Match the discount to the task&rsquo;s length before tuning anything else, and check it again whenever the episode length changes.</p>
+</div>
+
+<p class="takeaway">Set γ from the task&rsquo;s length, and suspect the observation before the algorithm.</p>
+
+<div class="box rover"><div class="box-title">What you saw on your rover</div>
+<ul>
+<li><strong>Observation:</strong> 15 numbers in [−1, 1]. The ultrasonic sensor sweeps and measures one beam per step, and the pose is dead-reckoned with noise. It is partially observable by design.</li>
+<li><strong>Action:</strong> two normalized wheel speeds in [−1, 1].</li>
+<li><strong>Reward:</strong> shaped progress toward the goal, minus small costs; +100 at the goal, −100 on a crash. Both end the episode.</li>
+<li><strong>Episode:</strong> at most 500 steps of 0.2&nbsp;s, on a new random map each time.</li>
+<li><strong>Anchors:</strong> a random policy reaches the goal 0&nbsp;% of the time [0&nbsp;%, 4&nbsp;%]. Your deployed PPO trained for 5M steps with SB3 defaults. With its mean action it reaches the goal 76&nbsp;% of the time [67&nbsp;%, 83&nbsp;%].</li>
+</ul>
+</div>
+
+<div class="box train"><div class="box-title">Train it</div>
+<p>SB3 talks to the world through the Gymnasium interface. <code>terminated</code> means the task ended (goal or crash); <code>truncated</code> means the clock ran out (your 500-step limit). Run SB3&rsquo;s checker on any new env; it passes on your rover env (SB3 2.9.0):</p>
+<pre><code>import gymnasium as gym
+import rover_env                                  # registers rover_env/RoverEnv-v0
+from stable_baselines3.common.env_checker import check_env
+env = gym.make("rover_env/RoverEnv-v0")
+check_env(env.unwrapped)                          # raises or warns if the API is off
+obs, info = env.reset(seed=0)
+obs, reward, terminated, truncated, info = env.step(env.action_space.sample())</code></pre>
+<p>Keep <code>terminated</code> and <code>truncated</code> apart: value targets treat them differently (Card 5). More in Card 9.</p>
+</div>
+
+<div class="box recall"><div class="box-title">Recall check</div>
+<ol>
+<li>Two actions both score 7.2 by return. How can one be good and the other bad? <span class="ans">Each is graded against its own state&rsquo;s value. At the start: 7.2 − 6.48 = +0.72. Next to the goal: 7.2 − 8.0 = −0.8.</span></li>
+<li>What is γ = 0.99 in steps, and why can it fail a 600-step task? <span class="ans">A horizon of about 1/(1 − γ) = 100 steps. A reward 600 steps away reaches the first state scaled by 0.002.</span></li>
+<li>Why is your rover partially observable, and what does that change? <span class="ans">It measures one swept beam per step and dead-reckons its pose, so two situations can give the same 15 numbers. Every <em>s</em> in a formula is really an <em>o</em>.</span></li>
+</ol>
+</div>
+
+<p class="fieldguide">Field Guide: §1.1 credit assignment · §1.2.3–1.2.4 returns and the discount, by hand · §1.3.1 value, action value, advantage · §1.4 why robot RL is hard · §1.5 the map of the field.</p>
+</section>

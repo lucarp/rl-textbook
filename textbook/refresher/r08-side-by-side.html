@@ -1,0 +1,151 @@
+<section class="chapter" id="r08">
+<h1>8 · Side by side</h1>
+<p class="breath">The methods differ less in their equations than in a few choices: where the data comes from, who judges an action, and what they ask of the policy. Choose by your situation, never by a ladder of finals trained on different budgets.</p>
+
+<h2 id="r08-table">The family in one table</h2>
+
+<p>The table comes in two halves: how each method learns, then what it costs and whether it survives a policy with no cheap log π.</p>
+
+<table class="tbl compare keep">
+<thead><tr><th>Method</th><th>Learns from</th><th>Critic (the judge)</th><th>Needs from the policy</th><th>Exploration</th></tr></thead>
+<tbody>
+<tr><td><strong>PG / REINFORCE</strong> · Card 2</td><td>fresh episodes from the current policy</td><td>none: the Monte Carlo return</td><td>log π of the action taken</td><td>its own sampling</td></tr>
+<tr><td><strong>A2C</strong> · Card 2</td><td>fresh short rollouts (5 steps per env in SB3)</td><td>V, from short returns</td><td>log π of the action taken</td><td>its own sampling</td></tr>
+<tr><td><strong>PPO</strong> · Card 3</td><td>a fresh batch, 16,384 steps on your rover</td><td>V, with GAE&rsquo;s λ (0.95)</td><td>log π of a logged action, new and old: the ratio</td><td>its own sampling; entropy bonus 0.0 in SB3</td></tr>
+<tr><td><strong>BC</strong> · Card 4</td><td>a fixed log</td><td>none</td><td>a supervised loss on recorded actions</td><td>none: the log is fixed</td></tr>
+<tr><td><strong>AWR</strong> · Card 4</td><td>a fixed log</td><td>V (on your rover, the collector&rsquo;s PPO critic); Â = Monte Carlo return &minus; V</td><td>the same loss, weighted by exp(Â/β) per frame</td><td>none: it re-weights, never invents</td></tr>
+<tr><td><strong>AWAC</strong> · Card 4</td><td>a log, then its own replay</td><td>Q, from Bellman targets</td><td>AWR&rsquo;s weighted loss, plus samples from π for the baseline</td><td>none offline; its own sampling online</td></tr>
+<tr><td><strong>TD3</strong> · Card 5</td><td>a replay buffer</td><td>two Qs, take the min; slow target copies</td><td>a deterministic, differentiable action; no log π</td><td>added Gaussian noise (SB3 adds none unless you pass <code>action_noise</code>)</td></tr>
+<tr><td><strong>SAC</strong> · Card 6</td><td>a replay buffer</td><td>two soft Qs, take the min</td><td>a reparameterized sample, plus log π at its own samples</td><td>entropy, priced by a learned α</td></tr>
+<tr><td><strong>RLPD</strong> · Card 7</td><td>half prior data, half its own replay</td><td>10 Qs with LayerNorm; min of a random pair</td><td>as SAC</td><td>as SAC</td></tr>
+</tbody>
+</table>
+
+<table class="tbl compare keep">
+<thead><tr><th>Method</th><th>Reuses old data</th><th>Compute (rough, from your CPU runs)</th><th>Survives a diffusion or flow policy?</th></tr></thead>
+<tbody>
+<tr><td><strong>PG / REINFORCE</strong></td><td>no: one update, then discarded</td><td>lowest</td><td>no: it needs log π; its advantage lives on</td></tr>
+<tr><td><strong>A2C</strong></td><td>no</td><td>low</td><td>no</td></tr>
+<tr><td><strong>PPO</strong></td><td>one batch, for 10 epochs in SB3 (the book starts from 4)</td><td>the baseline: 1M steps in 4.7–5.1 min per run on your rover</td><td>no: the ratio needs log π, new and old (Gentle §12.1–12.2)</td></tr>
+<tr><td><strong>BC</strong></td><td>the whole log, many passes</td><td>no env steps</td><td>yes: it is how Part III trains a policy in the first place (Gentle §9.5)</td></tr>
+<tr><td><strong>AWR</strong></td><td>the whole log, many passes</td><td>no env steps; a whole run took 10–25 s</td><td>yes: weight the flow loss (Gentle §10.6, §12.3)</td></tr>
+<tr><td><strong>AWAC</strong></td><td>everything: the log plus its replay</td><td>about 5 ms per update, on one busy core</td><td>partly: the actor is AWR&rsquo;s; the baseline needs samples from π, each a full sampling run</td></tr>
+<tr><td><strong>TD3</strong></td><td>everything in the buffer</td><td>like SAC&rsquo;s (no rover run)</td><td>weakened: no log π, but its gradient must run back through every sampler call (Gentle §8.6)</td></tr>
+<tr><td><strong>SAC</strong></td><td>everything in the buffer</td><td>30–50&times; PPO&rsquo;s, in your Lab 4</td><td>no: log π at its own samples (Gentle §10.5, §12.5)</td></tr>
+<tr><td><strong>RLPD</strong></td><td>everything, with the log held at half of each batch</td><td>about 19&times; your Lab 4 SAC, at 10 updates per step</td><td>no: SAC&rsquo;s needs (Gentle §12.5)</td></tr>
+</tbody>
+</table>
+
+<p class="takeaway">Read down the last column: everything that needs log π stops at Part III&rsquo;s door, and everything that needs only a supervised loss walks through.</p>
+
+<h2 id="r08-when">Which one when?</h2>
+
+<p>Ask about your situation, not about the algorithms. Figure 8.1 puts the questions in the order that matters: the policy class first, because a flow or diffusion policy rules out PG, PPO and SAC whatever else is true.</p>
+
+<figure>
+<!--SVG:r08_f1-->
+<svg viewBox="0 0 690 306" width="690" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="r08f1arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#666"/></marker></defs>
+<rect x="79.7" y="6" width="160.6" height="24" rx="12" fill="#fff" stroke="#666" stroke-width="1.2"/>
+<text x="160.0" y="22.5" font-family="Noto Sans" font-size="11.5" fill="#333" text-anchor="middle" font-weight="700">What is your situation?</text>
+<line x1="160.0" y1="30.0" x2="160.0" y2="42.0" stroke="#666" stroke-width="1.5" marker-end="url(#r08f1arr)"/>
+<rect x="10" y="44" width="300" height="40" rx="6" fill="#ffffff" stroke="#888" stroke-width="1.5"/>
+<text x="160.0" y="68.0" font-family="Noto Sans" font-size="11.5" fill="#333" text-anchor="middle">Is the policy a diffusion or flow model?</text>
+<line x1="310.0" y1="64.0" x2="384.0" y2="64.0" stroke="#666" stroke-width="1.5" marker-end="url(#r08f1arr)"/>
+<text x="348.0" y="58.0" font-family="Noto Sans" font-size="10.5" fill="#666" text-anchor="middle">yes</text>
+<rect x="386" y="44" width="300" height="40" rx="6" fill="#eef6f0" stroke="#4a8a5c" stroke-width="2.2"/>
+<text x="398.0" y="60.0" font-family="Noto Sans" font-size="12" fill="#222" font-weight="700">Weighting (AWR) or conditioning (RECAP)</text>
+<text x="398.0" y="75.0" font-family="Noto Sans" font-size="10.5" fill="#555">Part III: Gentle §12.3 and Chapter 13</text>
+<line x1="160.0" y1="84.0" x2="160.0" y2="96.0" stroke="#666" stroke-width="1.5" marker-end="url(#r08f1arr)"/>
+<text x="168.0" y="93.0" font-family="Noto Sans" font-size="10.5" fill="#666">no</text>
+<rect x="10" y="98" width="300" height="40" rx="6" fill="#ffffff" stroke="#888" stroke-width="1.5"/>
+<text x="160.0" y="122.0" font-family="Noto Sans" font-size="11.5" fill="#333" text-anchor="middle">Only a log, and no robot time?</text>
+<line x1="310.0" y1="118.0" x2="384.0" y2="118.0" stroke="#666" stroke-width="1.5" marker-end="url(#r08f1arr)"/>
+<text x="348.0" y="112.0" font-family="Noto Sans" font-size="10.5" fill="#666" text-anchor="middle">yes</text>
+<rect x="386" y="98" width="300" height="40" rx="6" fill="#eef6f0" stroke="#4a8a5c" stroke-width="1.5"/>
+<text x="398.0" y="114.0" font-family="Noto Sans" font-size="12" fill="#222" font-weight="700">AWR, or AWAC</text>
+<text x="398.0" y="129.0" font-family="Noto Sans" font-size="10.5" fill="#555">Card 4; AWAC can go online later</text>
+<line x1="160.0" y1="138.0" x2="160.0" y2="150.0" stroke="#666" stroke-width="1.5" marker-end="url(#r08f1arr)"/>
+<text x="168.0" y="147.0" font-family="Noto Sans" font-size="10.5" fill="#666">no</text>
+<rect x="10" y="152" width="300" height="40" rx="6" fill="#ffffff" stroke="#888" stroke-width="1.5"/>
+<text x="160.0" y="176.0" font-family="Noto Sans" font-size="11.5" fill="#333" text-anchor="middle">A real robot, with demos and interventions?</text>
+<line x1="310.0" y1="172.0" x2="384.0" y2="172.0" stroke="#666" stroke-width="1.5" marker-end="url(#r08f1arr)"/>
+<text x="348.0" y="166.0" font-family="Noto Sans" font-size="10.5" fill="#666" text-anchor="middle">yes</text>
+<rect x="386" y="152" width="300" height="40" rx="6" fill="#eef6f0" stroke="#4a8a5c" stroke-width="1.5"/>
+<text x="398.0" y="168.0" font-family="Noto Sans" font-size="12" fill="#222" font-weight="700">RLPD-style SAC: LeRobot HIL-SERL</text>
+<text x="398.0" y="183.0" font-family="Noto Sans" font-size="10.5" fill="#555">Card 7: half of each batch from prior data</text>
+<line x1="160.0" y1="192.0" x2="160.0" y2="204.0" stroke="#666" stroke-width="1.5" marker-end="url(#r08f1arr)"/>
+<text x="168.0" y="201.0" font-family="Noto Sans" font-size="10.5" fill="#666">no</text>
+<rect x="10" y="206" width="300" height="40" rx="6" fill="#ffffff" stroke="#888" stroke-width="1.5"/>
+<text x="160.0" y="230.0" font-family="Noto Sans" font-size="11.5" fill="#333" text-anchor="middle">Cheap simulation, envs in parallel?</text>
+<line x1="310.0" y1="226.0" x2="384.0" y2="226.0" stroke="#666" stroke-width="1.5" marker-end="url(#r08f1arr)"/>
+<text x="348.0" y="220.0" font-family="Noto Sans" font-size="10.5" fill="#666" text-anchor="middle">yes</text>
+<rect x="386" y="206" width="300" height="40" rx="6" fill="#eaf1f8" stroke="#4878a8" stroke-width="1.5"/>
+<text x="398.0" y="222.0" font-family="Noto Sans" font-size="12" fill="#222" font-weight="700">PPO</text>
+<text x="398.0" y="237.0" font-family="Noto Sans" font-size="10.5" fill="#555">Card 3: SB3 on a few CPU envs, rsl_rl on thousands</text>
+<line x1="160.0" y1="246.0" x2="160.0" y2="258.0" stroke="#666" stroke-width="1.5" marker-end="url(#r08f1arr)"/>
+<text x="168.0" y="255.0" font-family="Noto Sans" font-size="10.5" fill="#666">no</text>
+<rect x="10" y="260" width="300" height="40" rx="6" fill="#ffffff" stroke="#888" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="160.0" y="284.0" font-family="Noto Sans" font-size="11.5" fill="#333" text-anchor="middle">Otherwise: one env, and steps are dear</text>
+<line x1="310.0" y1="280.0" x2="384.0" y2="280.0" stroke="#666" stroke-width="1.5" marker-end="url(#r08f1arr)"/>
+<text x="348.0" y="274.0" font-family="Noto Sans" font-size="10.5" fill="#666" text-anchor="middle">then</text>
+<rect x="386" y="260" width="300" height="40" rx="6" fill="#f4f4f4" stroke="#888" stroke-width="1.5"/>
+<text x="398.0" y="276.0" font-family="Noto Sans" font-size="12" fill="#222" font-weight="700">SAC, or TD3</text>
+<text x="398.0" y="291.0" font-family="Noto Sans" font-size="10.5" fill="#555">Cards 5 and 6: reuse every step, more compute each</text>
+</svg><figcaption><strong>Figure 8.1</strong> — Which method when? Ask from the top and take the first &ldquo;yes&rdquo; (Gentle Figure 12.7 asks in the same spirit). The library for each answer is in Card 9.</figcaption>
+</figure>
+
+<p>Read the last box with care: SAC and TD3 are built to reuse each env step, at far more compute per step, and on your rover SAC led PPO only at 50k (see below).</p>
+
+<p class="takeaway">The policy class decides first, then the data you have, then whether the robot is real, then how cheap a simulated step is.</p>
+
+<h2 id="r08-differences">The differences that matter</h2>
+
+<ol>
+<li><strong>A V critic or a Q critic.</strong> V grades a state, so the advantage needs the return the action actually earned (Cards 2 and 3). Q grades the action itself, so it can score actions nobody took: that gives AWAC its baseline and SAC its actor, and gives an actor errors to exploit (Card 5).</li>
+<li><strong>What limits one update.</strong> PPO&rsquo;s clip stops a good action&rsquo;s push past a ratio of 1.2 and a bad one&rsquo;s below 0.8, but never caps the penalty when a bad action grows more likely. AWR&rsquo;s β sets how far the policy may lean from the data; SAC&rsquo;s α prices the randomness it gives up. TD3 puts no leash on the policy: its actor follows the critic&rsquo;s slope, so TD3 guards the critic (the lower of two, smoothed targets) and slows the actor (one step per two critic steps). On the three grasps (Card 0), PPO stops a3 at 0.40, AWR at β = 1 gives it 84.4&nbsp;%, TD3 all of it.</li>
+<li><strong>Whether it can choose an action nobody logged.</strong> AWR cannot: an unlogged action keeps a share of exactly 0, so AWR is safe offline and stuck inside the data. TD3 and SAC can, so they improve past the data, where a critic&rsquo;s error becomes a bad action.</li>
+</ol>
+
+<p class="takeaway">Beyond the table, three things separate the methods: a V or a Q judge, what limits one update, and whether it can choose an action nobody logged.</p>
+
+<h2 id="r08-rover">Your rover&rsquo;s numbers, and how far to trust them</h2>
+
+<p>Three-seed finals are pooled over the same maps, scored on the mean action; the collector and random rows are single 100-episode runs. Budgets run from 50k online steps to 1M: a ladder of runs, not of algorithm quality. The log behind BC, AWR, AWAC and RLPD cost 282,658 env steps: 100k to train the collector, plus the 182,658 it logged.</p>
+
+<table class="tbl compare keep">
+<thead><tr><th>Run</th><th>Success [95&nbsp;%]</th><th>Per seed</th><th>What it cost</th></tr></thead>
+<tbody>
+<tr><td>PPO, SB3 defaults (Lab 1)</td><td>65.3&nbsp;% [57.4, 72.5]</td><td>70 / 64 / 62</td><td>1M env steps from scratch</td></tr>
+<tr><td>BC (Lab 2)</td><td>24.0&nbsp;% [20, 29]</td><td>23 / 24 / 25</td><td>the log only: 282,658 env steps</td></tr>
+<tr><td>AWR, β = 0.3, capped (Lab 2)</td><td>37.3&nbsp;% [32, 43]</td><td>43 / 33 / 36</td><td>the log only: 282,658 env steps</td></tr>
+<tr><td>AWAC, offline then online (Lab 3)</td><td>58.3&nbsp;% [52.7, 63.8]</td><td>48 / 65 / 62</td><td>382,658 env steps in all: collector, log and 100k online</td></tr>
+<tr><td>SAC as built (Lab 4)</td><td>53.7&nbsp;% [48.0, 59.2]</td><td>60 / 48 / 53</td><td>300k env steps</td></tr>
+<tr><td>RLPD (Lab 5)</td><td>45.0&nbsp;% [39.5, 50.7]</td><td>47 / 40 / 48</td><td>50k online steps, plus a log that cost 282,658 once</td></tr>
+<tr><td>the collector: PPO at 100k</td><td>33&nbsp;% [25, 43]</td><td>one run</td><td>100k env steps</td></tr>
+<tr><td>random actions</td><td>0&nbsp;% [0, 4]</td><td>one run</td><td>nothing</td></tr>
+</tbody>
+</table>
+
+<p>The one causal result is Card 4&rsquo;s ablation: with Monte Carlo advantages instead of its Q critic, offline AWAC fell from 54.0&nbsp;% to 34.0&nbsp;%, about AWR&rsquo;s level. On this dataset, the judge made the difference.</p>
+
+<p>The fair comparison is at matched env steps: both algorithms use the mean action, 50 episodes per seed, the same maps.</p>
+
+<table class="tbl compare keep">
+<thead><tr><th>Env steps</th><th>SAC (Lab 4), pooled [95&nbsp;%]</th><th>SAC per seed</th><th>PPO (Lab 1), pooled [95&nbsp;%]</th><th>PPO per seed</th><th>Reading</th></tr></thead>
+<tbody>
+<tr><td>50k</td><td>23.3&nbsp;% [17.3, 30.7]</td><td>10 / 22 / 38</td><td>6.0&nbsp;% [3.2, 11.0]</td><td>2 / 6 / 10</td><td>SAC ahead, by an uncertain amount</td></tr>
+<tr><td>100k</td><td>44.0&nbsp;% [36.3, 52.0]</td><td>44 / 46 / 42</td><td>46.0&nbsp;% [38.2, 54.0]</td><td>30 / 54 / 54</td><td>level</td></tr>
+<tr><td>150k</td><td>44.0&nbsp;% [36.3, 52.0]</td><td>44 / 46 / 42</td><td>57.3&nbsp;% [49.3, 65.0]</td><td>58 / 60 / 54</td><td>PPO ahead</td></tr>
+<tr><td>200k</td><td>46.0&nbsp;% [38.2, 54.0]</td><td>54 / 44 / 40</td><td>58.0&nbsp;% [50.0, 65.6]</td><td>58 / 60 / 56</td><td>PPO ahead</td></tr>
+<tr><td>250k</td><td>54.0&nbsp;% [46.0, 61.8]</td><td>60 / 52 / 50</td><td>50.7&nbsp;% [42.7, 58.6]</td><td>52 / 60 / 40</td><td>level</td></tr>
+<tr><td>300k</td><td>52.0&nbsp;% [44.1, 59.8]</td><td>54 / 50 / 52</td><td>52.0&nbsp;% [44.1, 59.8]</td><td>52 / 56 / 48</td><td>level</td></tr>
+</tbody>
+</table>
+
+<p>At 50k, three seeds give p &asymp; 0.16: SAC led, by an uncertain amount. PPO went on to 65.3&nbsp;% at 1M steps. SAC was not run past 300k, and that row is a 50-episode check, not its 53.7&nbsp;% final. None of this makes SAC more sample-efficient in general, or cheaper: each step cost 30–50&times; PPO&rsquo;s compute, and on a real robot 50k steps are 2.8&nbsp;h of driving.</p>
+
+<p class="takeaway">Compare methods at matched steps, with per-seed values; a ladder of finals only tells you what each budget bought.</p>
+
+<p class="fieldguide">Field Guide: §1.5 the map of the field · §3.6 PPO on the rover · §4.6 the property that matters · §7.5 the road to Part III.</p>
+</section>

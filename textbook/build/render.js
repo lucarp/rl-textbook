@@ -49,7 +49,9 @@ async function main() {
 
   const pages = await Runtime.evaluate({ expression: "document.querySelectorAll('.pagedjs_page').length" });
   console.log(`pagination complete: ${pages.result.value} pages`);
-  const pdf = await Page.printToPDF({ preferCSSPageSize: true, printBackground: true });
+  // RENDER_OUTLINE=1 adds PDF bookmarks built from the headings (opt-in; Chrome >= 126)
+  const pdf = await Page.printToPDF({ preferCSSPageSize: true, printBackground: true,
+                                      generateDocumentOutline: process.env.RENDER_OUTLINE === '1' });
   fs.writeFileSync(pdfOut, Buffer.from(pdf.data, 'base64'));
   await client.close();
   chrome.kill();

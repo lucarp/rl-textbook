@@ -1,0 +1,250 @@
+<section class="chapter" id="r07">
+<h1>7 · RLPD</h1>
+
+<p class="breath">RLPD is SAC that starts from your data. Half of every batch is prior data, and a critic hardened by LayerNorm and an ensemble survives many updates per robot step. It uses your demos without ever imitating them.</p>
+
+<p class="symbols">Symbols on this card. New: \(\mathcal{D}_{\text{on}}\) and \(\mathcal{D}_{\text{off}}\) your own and the prior-data buffer · \(\mathcal{B}\) one minibatch · UTD, critic updates per environment transition · \(N_Q\) critics in the ensemble, \(\mathcal{M}\) the random pair of critics drawn for each minibatch&rsquo;s target (its size, \(M\), is 2) · \(\mathbb{1}[\text{backup}]\) 1 if the entropy charge stays in the target. Reused (Card 6): \(y\), \(\alpha\), \(\log\pi_\theta\), the slow critics \(Q_{\bar\phi_j}\).</p>
+
+<h2 id="r07-problem">The problem it fixed</h2>
+
+<p>SAC from scratch spends robot time you do not have. SAC’s own real-robot results needed 160k to 300k steps. Your rig’s actor runs at 10 Hz, but resets and your pauses bring a session’s average down to 5–7 steps per second. At that rate, 160k steps is 6.3–8.9 hours of the arm moving.</p>
+
+<p>You already have data: your lift run began with 30 demos, 1,913 frames. The obvious move is to load them into the one replay buffer and sample uniformly. Then they fade (Figure 7.1, red): after 10,000 online transitions only 41 of every 256 samples are demo frames.</p>
+
+<figure>
+<!--SVG:r07f1-->
+<svg viewBox="0 0 680 196" width="680" xmlns="http://www.w3.org/2000/svg">
+<text x="74.0" y="18.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="start" font-weight="600">Demo frames in each 256-sample batch (your 1,913 demo frames)</text>
+<line x1="74" y1="152" x2="620" y2="152" stroke="#666" stroke-width="1"/>
+<line x1="74" y1="152" x2="74" y2="34" stroke="#666" stroke-width="1"/>
+<line x1="70" y1="152.0" x2="74" y2="152.0" stroke="#666" stroke-width="1"/>
+<text x="67.0" y="155.5" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">0</text>
+<line x1="70" y1="124.0" x2="74" y2="124.0" stroke="#666" stroke-width="1"/>
+<text x="67.0" y="127.5" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">64</text>
+<line x1="74" y1="124.0" x2="620" y2="124.0" stroke="#d8dee5" stroke-width="0.8" stroke-dasharray="3 3"/>
+<line x1="70" y1="96.0" x2="74" y2="96.0" stroke="#666" stroke-width="1"/>
+<text x="67.0" y="99.5" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">128</text>
+<line x1="74" y1="96.0" x2="620" y2="96.0" stroke="#d8dee5" stroke-width="0.8" stroke-dasharray="3 3"/>
+<line x1="70" y1="68.0" x2="74" y2="68.0" stroke="#666" stroke-width="1"/>
+<text x="67.0" y="71.5" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">192</text>
+<line x1="74" y1="68.0" x2="620" y2="68.0" stroke="#d8dee5" stroke-width="0.8" stroke-dasharray="3 3"/>
+<line x1="70" y1="40.0" x2="74" y2="40.0" stroke="#666" stroke-width="1"/>
+<text x="67.0" y="43.5" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">256</text>
+<line x1="74" y1="40.0" x2="620" y2="40.0" stroke="#d8dee5" stroke-width="0.8" stroke-dasharray="3 3"/>
+<line x1="74.0" y1="152" x2="74.0" y2="156" stroke="#666" stroke-width="1"/>
+<text x="74.0" y="168.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">0</text>
+<line x1="165.0" y1="152" x2="165.0" y2="156" stroke="#666" stroke-width="1"/>
+<text x="165.0" y="168.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">10k</text>
+<line x1="256.0" y1="152" x2="256.0" y2="156" stroke="#666" stroke-width="1"/>
+<text x="256.0" y="168.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">20k</text>
+<line x1="347.0" y1="152" x2="347.0" y2="156" stroke="#666" stroke-width="1"/>
+<text x="347.0" y="168.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">30k</text>
+<line x1="438.0" y1="152" x2="438.0" y2="156" stroke="#666" stroke-width="1"/>
+<text x="438.0" y="168.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">40k</text>
+<line x1="529.0" y1="152" x2="529.0" y2="156" stroke="#666" stroke-width="1"/>
+<text x="529.0" y="168.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">50k</text>
+<line x1="620.0" y1="152" x2="620.0" y2="156" stroke="#666" stroke-width="1"/>
+<text x="620.0" y="168.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">60k</text>
+<text x="347.0" y="186.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">online transitions collected →</text>
+<text x="20" y="96.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle" transform="rotate(-90 20 96.0)">demo frames per batch</text>
+<polyline points="74.0,40.0 74.9,45.6 75.8,50.6 76.7,55.2 77.6,59.4 78.5,63.2 79.5,66.7 80.4,70.0 81.3,73.0 82.2,75.8 83.1,78.4 84.0,80.9 84.9,83.2 85.8,85.3 86.7,87.3 87.7,89.2 88.6,91.0 89.5,92.7 90.4,94.3 91.3,95.8 92.2,97.2 93.1,98.6 94.0,99.9 94.9,101.1 95.8,102.3 96.8,103.4 97.7,104.5 98.6,105.6 99.5,106.5 100.4,107.5 101.3,108.4 102.2,109.3 103.1,110.1 104.0,110.9 104.9,111.7 105.8,112.4 106.8,113.1 107.7,113.8 108.6,114.5 109.5,115.1 110.4,115.8 115.0,118.6 119.5,121.0 124.0,123.1 128.6,124.9 133.2,126.5 137.7,128.0 142.2,129.2 146.8,130.4 151.3,131.4 155.9,132.4 160.4,133.2 165.0,134.0 169.6,134.7 174.1,135.4 178.7,136.0 183.2,136.6 187.8,137.1 192.3,137.6 196.8,138.1 201.4,138.5 205.9,138.9 210.5,139.3 215.1,139.7 219.6,140.0 224.2,140.4 228.7,140.7 233.2,141.0 237.8,141.2 242.3,141.5 246.9,141.8 251.4,142.0 256.0,142.2 260.6,142.4 265.1,142.6 269.6,142.8 274.2,143.0 278.8,143.2 283.3,143.4 287.9,143.6 292.4,143.7 296.9,143.9 301.5,144.0 306.1,144.2 310.6,144.3 315.1,144.5 319.7,144.6 324.2,144.7 328.8,144.8 333.4,145.0 337.9,145.1 342.4,145.2 347.0,145.3 351.6,145.4 356.1,145.5 360.6,145.6 365.2,145.7 369.8,145.8 374.3,145.9 378.9,145.9 383.4,146.0 387.9,146.1 392.5,146.2 397.1,146.3 401.6,146.3 406.1,146.4 410.7,146.5 415.2,146.6 419.8,146.6 424.4,146.7 428.9,146.8 433.4,146.8 438.0,146.9 442.6,146.9 447.1,147.0 451.6,147.1 456.2,147.1 460.8,147.2 465.3,147.2 469.9,147.3 474.4,147.3 478.9,147.4 483.5,147.4 488.1,147.5 492.6,147.5 497.1,147.6 501.7,147.6 506.2,147.7 510.8,147.7 515.4,147.7 519.9,147.8 524.5,147.8 529.0,147.9 533.5,147.9 538.1,148.0 542.6,148.0 547.2,148.0 551.8,148.1 556.3,148.1 560.9,148.1 565.4,148.2 570.0,148.2 574.5,148.2 579.0,148.3 583.6,148.3 588.1,148.3 592.7,148.4 597.2,148.4 601.8,148.4 606.4,148.5 610.9,148.5 615.5,148.5 620.0,148.5" fill="none" stroke="#b04a4a" stroke-width="2"/>
+<line x1="74.0" y1="96.0" x2="620" y2="96.0" stroke="#4a8a5c" stroke-width="2.5"/>
+<text x="620.0" y="88.0" font-family="Noto Sans" font-size="11" fill="#4a8a5c" text-anchor="end" font-weight="600">two buffers, 128 + 128: always 128</text>
+<text x="265.1" y="129.2" font-family="Noto Sans" font-size="11" fill="#b04a4a" text-anchor="start" font-weight="600">one buffer, sampled uniformly</text>
+<circle cx="91.4" cy="96.0" r="3.5" fill="#b04a4a"/>
+<circle cx="165.0" cy="134.0" r="3.5" fill="#b04a4a"/>
+<text x="173.0" y="130.0" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="start">41 at 10k</text>
+<circle cx="582.0" cy="148.3" r="3.5" fill="#b04a4a"/>
+<text x="582.0" y="139.3" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="end">8.5 at 55,824 (the whole lift run)</text>
+<text x="98.4" y="91.0" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="start">128 at 1,913 online (equal sizes)</text>
+</svg><figcaption><strong>Figure 7.1</strong> — Your 1,913 demo frames in one uniform buffer (red) and in two buffers sampled half and half (green).</figcaption>
+</figure>
+
+<p>With a sparse reward that hurts: the demos hold most of the successes, and the critic sees fewer of them while it learns what success is worth.</p>
+
+<p class="takeaway">SAC from scratch spends hours of robot time, and demos poured into one uniform buffer fade to a sliver of each batch.</p>
+
+<h2 id="r07-idea">The idea: half of every batch is prior data</h2>
+
+<p>Keep two buffers, your own transitions and the prior data, and build every minibatch from both in fixed halves: 128 + 128, whatever their sizes. That is <strong>symmetric sampling</strong>. The demo share stays at one half from the first minute to the last (Figure 7.1, green).</p>
+
+<p>There is no imitation term. Demo actions reach only the critic, scored by the same Bellman target as any other transition, so the actor is free to improve past them. Think of a study plan: half of each session on worked examples, half on your own attempts. Where it breaks: prior data can be mediocre, and RLPD never copies it.</p>
+
+<p>On the four threads: RLPD pushes good actions up exactly as SAC does, toward exp(Q/α), now scored by the mean of ten critics. Its data is hybrid: half prior, half your own replay. Compare AWAC (Card 4), whose actor regresses onto logged actions weighted by exp(Â/β), so the demos pull the actor directly; RLPD’s actor never sees a demo action. Its judge is an ensemble of critics with LayerNorm (next section), and it still needs SAC’s log π at its own samples.</p>
+
+<p>The exact half is not critical: RLPD “is not very sensitive to sampling proportion”. But the rule alone, bolted onto plain SAC, “does not yield strong performance”; it needs the hardened critic below.</p>
+
+<p class="takeaway">Half of every batch from prior data keeps your demos in play for the whole run, without ever copying them.</p>
+
+<h2 id="r07-utd">Squeeze harder, then harden the critic</h2>
+
+<p>Robot steps are the expensive part, so RLPD raises the <strong>UTD ratio</strong>, critic updates per environment transition, from 1 to 20. Over the first 1,000 steps each transition is sampled about 5,000 times on average. At UTD 1 it would be 256. The critic memorizes its first data (the <strong>primacy bias</strong>) and can diverge “trying to catch up with a constantly increasing value”.</p>
+
+<p><strong>Fix one: LayerNorm.</strong> A ReLU critic far from its data extends its last straight piece, so its output grows with distance (Figure 7.2, left). LayerNorm rescales each hidden layer to a fixed length:</p>
+
+<pre class="calc">LN(1, 2, 3)       mean 2,   sd 0.8165   →  (−1.2247, 0, 1.2247)
+LN(10, 20, 30)    mean 20,  sd 8.165    →  (−1.2247, 0, 1.2247)   the same vector</pre>
+
+<p>So the output stays bounded, however strange the input. Think of a microphone’s automatic gain control. Where it breaks: bounded and wrong is still wrong, and LayerNorm does not keep the policy near the data.</p>
+
+<p><strong>Fix two: an ensemble.</strong> Train ten critics; the target takes the min over two drawn at random for each minibatch, which keeps Card 5’s twin-critic pessimism. A min over all ten would sit far below the truth (Figure 7.2, right). The actor climbs the mean of all ten, smoother than any one over-fitted critic.</p>
+
+<figure>
+<!--SVG:r07f2-->
+<svg viewBox="0 0 680 230" width="680" xmlns="http://www.w3.org/2000/svg">
+<text x="10.0" y="18.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="start" font-weight="600">LayerNorm caps the runaway</text>
+<line x1="70" y1="182" x2="296" y2="182" stroke="#666" stroke-width="1"/>
+<line x1="70" y1="182" x2="70" y2="50.0" stroke="#666" stroke-width="1"/>
+<line x1="66" y1="182.0" x2="70" y2="182.0" stroke="#666" stroke-width="1"/>
+<text x="63.0" y="185.5" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">0.1</text>
+<line x1="66" y1="150.0" x2="70" y2="150.0" stroke="#666" stroke-width="1"/>
+<text x="63.0" y="153.5" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">1</text>
+<line x1="66" y1="118.0" x2="70" y2="118.0" stroke="#666" stroke-width="1"/>
+<text x="63.0" y="121.5" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">10</text>
+<line x1="66" y1="86.0" x2="70" y2="86.0" stroke="#666" stroke-width="1"/>
+<text x="63.0" y="89.5" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">100</text>
+<line x1="66" y1="54.0" x2="70" y2="54.0" stroke="#666" stroke-width="1"/>
+<text x="63.0" y="57.5" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">1000</text>
+<line x1="70.0" y1="182" x2="70.0" y2="186" stroke="#666" stroke-width="1"/>
+<text x="70.0" y="198.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">1</text>
+<line x1="145.3" y1="182" x2="145.3" y2="186" stroke="#666" stroke-width="1"/>
+<text x="145.3" y="198.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">10</text>
+<line x1="220.7" y1="182" x2="220.7" y2="186" stroke="#666" stroke-width="1"/>
+<text x="220.7" y="198.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">100</text>
+<line x1="296.0" y1="182" x2="296.0" y2="186" stroke="#666" stroke-width="1"/>
+<text x="296.0" y="198.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">1000</text>
+<text x="183.0" y="214.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">input scale, along one direction</text>
+<text x="18" y="118.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle" transform="rotate(-90 18 118.0)">size of the critic output |Q|</text>
+<polyline points="70.0,182.0 145.3,148.9 220.7,116.7 296.0,84.6" fill="none" stroke="#b04a4a" stroke-width="2"/>
+<circle cx="70.0" cy="182.0" r="3" fill="#b04a4a"/>
+<circle cx="145.3" cy="148.9" r="3" fill="#b04a4a"/>
+<circle cx="220.7" cy="116.7" r="3" fill="#b04a4a"/>
+<circle cx="296.0" cy="84.6" r="3" fill="#b04a4a"/>
+<polyline points="70.0,166.7 145.3,171.0 220.7,171.7 296.0,171.7" fill="none" stroke="#4878a8" stroke-width="2"/>
+<circle cx="70.0" cy="166.7" r="3" fill="#4878a8"/>
+<circle cx="145.3" cy="171.0" r="3" fill="#4878a8"/>
+<circle cx="220.7" cy="171.7" r="3" fill="#4878a8"/>
+<circle cx="296.0" cy="171.7" r="3" fill="#4878a8"/>
+<text x="292.0" y="74.6" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="end" font-weight="600">plain ReLU: 10× farther, 10× larger</text>
+<text x="301.0" y="88.6" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="start">110.6</text>
+<text x="296.0" y="162.7" font-family="Noto Sans" font-size="10" fill="#4878a8" text-anchor="end" font-weight="600">LayerNorm: stays near 0.2</text>
+<line x1="340" y1="10" x2="340" y2="226" stroke="#d8dee5" stroke-width="1"/>
+<text x="356.0" y="18.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="start" font-weight="600">A min over more critics sits further below the truth</text>
+<line x1="396" y1="52" x2="664" y2="52" stroke="#666" stroke-width="1"/>
+<text x="392.0" y="55.5" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">0</text>
+<line x1="396" y1="92.0" x2="664" y2="92.0" stroke="#d8dee5" stroke-width="0.8" stroke-dasharray="3 3"/>
+<text x="392.0" y="95.5" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">−0.5</text>
+<line x1="396" y1="132.0" x2="664" y2="132.0" stroke="#d8dee5" stroke-width="0.8" stroke-dasharray="3 3"/>
+<text x="392.0" y="135.5" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">−1.0</text>
+<line x1="396" y1="172.0" x2="664" y2="172.0" stroke="#d8dee5" stroke-width="0.8" stroke-dasharray="3 3"/>
+<text x="392.0" y="175.5" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">−1.5</text>
+<text x="664.0" y="42.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">M = critics in the min</text>
+<text x="350.0" y="42.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="start">bias, in units of one critic’s error</text>
+<text x="417.0" y="220.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">1</text>
+<rect x="434.0" y="52.0" width="18.0" height="45.1" fill="#4878a8"/>
+<text x="443.0" y="109.1" font-family="Noto Sans" font-size="10" fill="#4878a8" text-anchor="middle" font-weight="600">−0.56</text>
+<text x="443.0" y="220.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">2</text>
+<rect x="460.0" y="52.0" width="18.0" height="67.7" fill="#c3cad3"/>
+<text x="469.0" y="220.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">3</text>
+<rect x="486.0" y="52.0" width="18.0" height="82.4" fill="#c3cad3"/>
+<text x="495.0" y="220.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">4</text>
+<rect x="512.0" y="52.0" width="18.0" height="93.0" fill="#c3cad3"/>
+<text x="521.0" y="220.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">5</text>
+<rect x="538.0" y="52.0" width="18.0" height="101.4" fill="#c3cad3"/>
+<text x="547.0" y="220.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">6</text>
+<rect x="564.0" y="52.0" width="18.0" height="108.2" fill="#c3cad3"/>
+<text x="573.0" y="220.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">7</text>
+<rect x="590.0" y="52.0" width="18.0" height="113.9" fill="#c3cad3"/>
+<text x="599.0" y="220.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">8</text>
+<rect x="616.0" y="52.0" width="18.0" height="118.8" fill="#c3cad3"/>
+<text x="625.0" y="220.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">9</text>
+<rect x="642.0" y="52.0" width="18.0" height="123.1" fill="#b04a4a"/>
+<text x="651.0" y="187.1" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="middle" font-weight="600">−1.54</text>
+<text x="651.0" y="220.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">10</text>
+<text x="400.0" y="189.0" font-family="Noto Sans" font-size="10" fill="#4878a8" text-anchor="start" font-weight="600">M = 2: RLPD’s random pair</text>
+<text x="400.0" y="202.0" font-family="Noto Sans" font-size="10" fill="#4878a8" text-anchor="start">(Card 5’s twin-critic min)</text>
+<text x="652.0" y="200.0" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="end" font-weight="600">min of all 10</text>
+</svg><figcaption><strong>Figure 7.2</strong> — Left: an untrained two-layer ReLU critic’s output at input scales 1 to 1,000, without and with LayerNorm. Right: how far the min over M critics with independent, unbiased errors sits below the truth.</figcaption>
+</figure>
+
+<p class="takeaway">Many updates per transition make a critic run away; LayerNorm bounds it, and a random pair from an ensemble sets its pessimism.</p>
+
+<h2 id="r07-equation">The one equation</h2>
+
+<div class="key-eq">\[ \begin{aligned} \mathcal{B} \;&=\; \underbrace{128 \text{ from } \mathcal{D}_{\text{on}} \;+\; 128 \text{ from } \mathcal{D}_{\text{off}}}_{\text{every minibatch, whatever the buffer sizes}} , \\ y \;&=\; r + \gamma(1-d)\Big(\underbrace{\min_{j \in \mathcal{M}} Q_{\bar\phi_j}(s', a')}_{\text{2 critics drawn from } N_Q = 10} \;-\; \underbrace{\alpha\log\pi_\theta(a' \mid s')\cdot\mathbb{1}[\text{backup}]}_{\text{Card 6's charge, on or off per task}}\Big) \end{aligned} \]</div>
+
+<p>The actor’s loss is Card 6’s, but on the mean of all ten critics. The bill: UTD 20 × 10 critics = 200 single-critic gradient steps per robot step.</p>
+
+<p>Underneath it is still SAC, with log π at its own samples in the actor and temperature losses. A flow-matching policy’s log π costs an integral along its sampling path, so RLPD cannot train one cheaply (Card 10).</p>
+
+<p class="takeaway">A 50/50 batch and a random-pair target are the whole difference on paper; underneath, it is SAC with SAC’s need for log π.</p>
+
+<h2 id="r07-knobs">Knobs and failure modes</h2>
+
+<table class="tbl compare keep">
+<thead><tr><th>knob</th><th>what it trades</th><th>typical value</th></tr></thead>
+<tbody>
+<tr><td>prior share</td><td>demos vs your own corrections</td><td>50&nbsp;%</td></tr>
+<tr><td>UTD</td><td>robot time vs compute, overfitting</td><td>20 (paper), 10 (Lab 5), about 2 per transition on your rig (measured, Field Guide §7.4.2)</td></tr>
+<tr><td>critics N<sub>Q</sub>, pair size M</td><td>smoothness vs cost; pessimism</td><td>10 and 2</td></tr>
+<tr><td>entropy in the target</td><td>corridor-and-room effect vs worse sparse-task results (paper’s evidence)</td><td>per task; start with it off</td></tr>
+</tbody>
+</table>
+
+<div class="box pitfall"><div class="box-title">Pitfalls</div>
+<p><strong>High UTD, no regularizer.</strong> Divergence from step one. <strong>Paper pseudocode.</strong> Entropy sign and Polyak weight misprinted.</p>
+<p><strong>Resumes keep the checkpoint’s config.</strong> Command-line changes may not apply; check the logged <code>offline_replay_buffer_size</code>. <strong>Demos evicted.</strong> A shared prior buffer must hold demos plus every intervention.</p>
+</div>
+
+<p class="takeaway">The data share and LayerNorm are cheap; UTD and the ensemble cost compute; the entropy backup is a per-task switch.</p>
+
+<h2 id="r07-rig">Your rig is RLPD plus a human</h2>
+
+<p>Your learner is LeRobot’s SAC; against RLPD, its ingredients run at three strengths:</p>
+
+<table class="tbl compare keep">
+<thead><tr><th></th><th>RLPD paper</th><th>your lift config</th></tr></thead>
+<tbody>
+<tr><td>each batch</td><td>128 online + 128 prior</td><td>the same: <strong>full strength</strong></td></tr>
+<tr><td>critics</td><td>10; target min of a random 2; actor on the mean</td><td>2 with LayerNorm; min of both, actor too: <strong>partly</strong></td></tr>
+<tr><td>critic updates per transition</td><td>20</td><td>about 2: <strong>barely</strong></td></tr>
+<tr><td>entropy in the target</td><td>per task</td><td>on</td></tr>
+</tbody>
+</table>
+
+<p>The human is the new part: each takeover goes to both buffers with the executed action, and your Y button is the reward. One early session of your first working run (the cube task) was 99.1&nbsp;% interventions, a normal start (Field Guide §4.1.2, §16.5.3).</p>
+
+<p>Once, the demos were lost. A resume kept the checkpoint’s 3,000-frame prior ring instead of your 15,000, and the last session’s interventions evicted every demo frame.</p>
+
+<p>Across the whole lift run, 39 of 63 low-input episodes reached the reward. That count comes from the training buffer, not a held-out test, with the cube’s start roughly fixed.</p>
+
+<p class="takeaway">Your rig runs RLPD’s sampler at full strength, its critic partly and its UTD barely, plus a human whose takeovers feed both buffers.</p>
+
+<div class="box rover"><div class="box-title">What you saw on your rover</div>
+<p>Lab 5: your hand-built RLPD on top of Lab 4, with the logged PPO file as prior data.</p>
+<pre class="calc">setup        50/50, 10 LayerNorm critics, random pair, UTD 10, 50k steps × 3 seeds
+finals       with the file                       without the file
+  UTD 10     45.0 % [39.5, 50.7] (47 / 40 / 48)  35.3 % [30.1, 40.9]
+  UTD 1      44.7 % [39.1, 50.3]                 45.7 % [40.1, 51.3]
+head start   2.5k: 22.7 % [16.7, 30.0] (32 / 12 / 24), without 0 %
+your rig's critic, ensemble, UTD   44.3 % [38.8, 50.0], 13.6× less compute</pre>
+<p>The file bought a head start, part of it the earlier warm-up (learning began at 1,000 steps, not 5,000), not a better final policy. Only UTD 10 without the file lagged, cause not isolated. UTD 10 cost 5.6× the compute of UTD 1 for a small early gain. LayerNorm off did not diverge here, on one env.</p>
+</div>
+
+<div class="box train"><div class="box-title">Train it</div>
+<p>LeRobot’s HIL-SERL (<code>gaussian_actor</code> + <code>sac</code>, extra <code>[hilserl]</code>); learner first:</p>
+<pre><code>python -m lerobot.rl.learner --config_path rl/train_config.json
+python -m lerobot.rl.actor --config_path rl/train_config.json</code></pre>
+<p>Its <code>utd_ratio</code> counts critic steps per learner call, so measure updates per collected transition yourself. Reference: ikostrikov/rlpd, JAX, <code>--utd_ratio=20</code>; frozen, untested here. More in Card 9.</p>
+</div>
+
+<div class="box recall"><div class="box-title">Recall check</div>
+<ol>
+<li>After 10,000 online steps, how many of 1,913 demo frames reach a uniform 256-sample batch? With two buffers? <span class="ans">About 41. With two buffers, always 128.</span></li>
+<li>What does LayerNorm do for a high-UTD critic, and what does it not do? <span class="ans">It bounds the output however far the input strays. It does not make the values right or keep the policy near the data.</span></li>
+<li>Why can RLPD not train a flow-matching policy? <span class="ans">It is SAC underneath: it needs an exact log π at the policy’s own samples, which a flow-matching policy cannot give cheaply.</span></li>
+</ol>
+</div>
+
+<p class="fieldguide">Field Guide: §7.1 prior data inside the online loop · §7.2 the UTD ratio and what breaks · §7.3 the rest of the recipe · §7.4 your rig is RLPD plus a human · §7.5 the bill, and the road to Part III · Paper: Ball et al. 2023.</p>
+</section>

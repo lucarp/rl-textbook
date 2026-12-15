@@ -1,0 +1,190 @@
+<section class="chapter" id="r02">
+<h1>2 · Policy gradients</h1>
+
+<p class="breath">You cannot differentiate the reward, but you can differentiate the log-probability of the action you took. So push each action&rsquo;s log-probability up in proportion to how much better than expected it went.</p>
+
+<p class="symbols">Symbols on this card. New: \(\theta\) the policy&rsquo;s weights · \(\nabla_\theta \log \pi_\theta(a \mid s)\) the score: which way makes \(a\) more likely · \(\delta_t\) the one-step TD error · \(J(\theta)\) the expected return · \(\tau\) one sampled episode. Reused: \(G_t\), \(V\), \(\hat{A}\), \(\gamma\) (Card 1).</p>
+
+<h2 id="r02-problem">The problem it fixed</h2>
+
+<p>Call <code>.backward()</code> on a sum of rewards and you get an error or a silent zero. The rewards are floats that came back from <code>env.step()</code>, and no graph node connects them to the weights.</p>
+
+<p>A differentiable simulator does not rescue you on a robot: contact gradients flip between zero and huge across a knife-edge. What the weights do control is which actions, and so which episodes, you are likely to sample.</p>
+
+<p class="takeaway">The reward comes from the world with no gradient attached; the weights only touch the probability of what you did.</p>
+
+<h2 id="r02-idea">The idea: push up what went well</h2>
+
+<p>The score-function trick (the log-derivative trick) turns a derivative you cannot compute into an average you can. Sample episodes, then nudge the weights toward each action you took, in proportion to how well things went. The world&rsquo;s dynamics drop out of the formula, which is why policy gradients work on a physical arm at all.</p>
+
+<p>Recall the loaded die of Field Guide §2.2. Its faces pay $1, $2 and $9, and you can neither change nor read the payouts. Each face that comes up is pushed <em>up</em> by what it paid. The shares must sum to one, so the faces are in a tug of war, and C pulls nine times harder than A.</p>
+
+<figure><!--FIG:r02-f1-->
+<svg viewBox="0 0 680 250" width="680" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="r02f1arr" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#888"/></marker></defs>
+<text x="120.0" y="20.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="600">before: a fair die</text>
+<line x1="30" y1="196" x2="210" y2="196" stroke="#666" stroke-width="1"/>
+<rect x="45" y="116.0" width="40" height="80.0" fill="#d8dee5" stroke="#888" stroke-width="1"/>
+<text x="65.0" y="110.0" font-family="Noto Sans" font-size="11" fill="#555" text-anchor="middle">1/3</text>
+<text x="65.0" y="211.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle" font-weight="600">A</text>
+<text x="65.0" y="226.0" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="middle">$1</text>
+<rect x="101" y="116.0" width="40" height="80.0" fill="#d8dee5" stroke="#888" stroke-width="1"/>
+<text x="121.0" y="110.0" font-family="Noto Sans" font-size="11" fill="#555" text-anchor="middle">1/3</text>
+<text x="121.0" y="211.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle" font-weight="600">B</text>
+<text x="121.0" y="226.0" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="middle">$2</text>
+<rect x="157" y="116.0" width="40" height="80.0" fill="#d8dee5" stroke="#888" stroke-width="1"/>
+<text x="177.0" y="110.0" font-family="Noto Sans" font-size="11" fill="#555" text-anchor="middle">1/3</text>
+<text x="177.0" y="211.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle" font-weight="600">C</text>
+<text x="177.0" y="226.0" font-family="Noto Sans" font-size="11" fill="#666" text-anchor="middle">$9</text>
+<text x="120.0" y="246.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">mean payout $4.00</text>
+<text x="340.0" y="20.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="600">pushes, in proportion to payout</text>
+<line x1="250" y1="196" x2="430" y2="196" stroke="#666" stroke-width="1"/>
+<line x1="285" y1="194.0" x2="285" y2="190.0" stroke="#4878a8" stroke-width="5"/><polygon points="279,190.0 291,190.0 285,181.0" fill="#4878a8"/>
+<text x="285.0" y="165.0" font-family="Noto Sans" font-size="11" fill="#4878a8" text-anchor="middle">+1</text>
+<text x="285.0" y="211.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle" font-weight="600">A</text>
+<line x1="341" y1="194.0" x2="341" y2="177.0" stroke="#4878a8" stroke-width="5"/><polygon points="335,177.0 347,177.0 341,168.0" fill="#4878a8"/>
+<text x="341.0" y="152.0" font-family="Noto Sans" font-size="11" fill="#4878a8" text-anchor="middle">+2</text>
+<text x="341.0" y="211.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle" font-weight="600">B</text>
+<line x1="397" y1="194.0" x2="397" y2="86.0" stroke="#4878a8" stroke-width="5"/><polygon points="391,86.0 403,86.0 397,77.0" fill="#4878a8"/>
+<text x="397.0" y="61.0" font-family="Noto Sans" font-size="11" fill="#4878a8" text-anchor="middle">+9</text>
+<text x="397.0" y="211.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle" font-weight="600">C</text>
+<text x="340.0" y="230.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">every face is pushed up;</text>
+<text x="340.0" y="244.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">the shares must still sum to one</text>
+<text x="560.0" y="20.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="600">after one round</text>
+<line x1="470" y1="196" x2="650" y2="196" stroke="#666" stroke-width="1"/>
+<rect x="485" y="126.0" width="40" height="70.0" fill="#b04a4a" fill-opacity="0.75" stroke="#b04a4a" stroke-width="1"/>
+<line x1="481" y1="116.0" x2="529" y2="116.0" stroke="#555" stroke-width="1" stroke-dasharray="3 2"/>
+<text x="505.0" y="110.0" font-family="Noto Sans" font-size="11" fill="#b04a4a" text-anchor="middle">0.292</text>
+<text x="505.0" y="211.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle" font-weight="600">A</text>
+<rect x="541" y="122.7" width="40" height="73.3" fill="#b04a4a" fill-opacity="0.75" stroke="#b04a4a" stroke-width="1"/>
+<line x1="537" y1="116.0" x2="585" y2="116.0" stroke="#555" stroke-width="1" stroke-dasharray="3 2"/>
+<text x="561.0" y="110.0" font-family="Noto Sans" font-size="11" fill="#b04a4a" text-anchor="middle">0.306</text>
+<text x="561.0" y="211.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle" font-weight="600">B</text>
+<rect x="597" y="99.3" width="40" height="96.7" fill="#4878a8" fill-opacity="0.75" stroke="#4878a8" stroke-width="1"/>
+<line x1="593" y1="116.0" x2="641" y2="116.0" stroke="#555" stroke-width="1" stroke-dasharray="3 2"/>
+<text x="617.0" y="93.3" font-family="Noto Sans" font-size="11" fill="#4878a8" text-anchor="middle">0.403</text>
+<text x="617.0" y="211.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle" font-weight="600">C</text>
+<text x="560.0" y="230.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">dashed: the old 1/3</text>
+<text x="560.0" y="246.0" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="middle">mean payout $4.53</text>
+<line x1="214" y1="120" x2="244" y2="120" stroke="#888" stroke-width="1.5" marker-end="url(#r02f1arr)"/>
+<line x1="434" y1="120" x2="464" y2="120" stroke="#888" stroke-width="1.5" marker-end="url(#r02f1arr)"/>
+</svg>
+<figcaption><strong>Figure 2.1</strong> — One round of pushes on the loaded die. Every face is pushed up, none down, yet A and B lose share: B was pushed up and still fell. The mean payout rises from $4.00 to $4.53, a result no single roll aimed for.</figcaption>
+</figure>
+
+<p>An action cannot cause a reward that was banked before it. So each action is weighted by its <strong>reward-to-go</strong> \(G_t\), the return from its own step onward; dropping the past rewards loses nothing on average and removes their noise. This is <strong>REINFORCE</strong>: make each action more likely in proportion to how well things went afterwards.</p>
+
+<p class="takeaway">Push up each action&rsquo;s log-probability by what followed it; the shares compete, so the best actions win the tug of war.</p>
+
+<h2 id="r02-equation">The one equation</h2>
+
+<p>Put an advantage estimate in place of the reward-to-go and you have the form PPO (Card 3) builds on. It is the first rung of the thread that runs through this refresher: push good actions up.</p>
+
+<div class="key-eq">\[ \underbrace{\nabla_\theta J(\theta)}_{\text{how to change the weights}} \;\approx\; \mathbb{E}_{\tau \sim \pi_\theta}\Big[\, \sum_t \underbrace{\nabla_\theta \log \pi_\theta(a_t \mid s_t)}_{\text{which way makes } a_t \text{ more likely}} \;\; \underbrace{\hat{A}_t}_{\text{how much better than expected}} \Big] \]</div>
+
+<div class="box plain"><div class="box-title">Reading it aloud</div>
+<p>For every step you collected, find the direction in weight space that makes the action you took more likely. Scale it by the advantage, positive up and negative down; average, and step that way. With the plain return in place of the advantage this is REINFORCE. The &ldquo;≈&rdquo; is there because the exact gradient also shrinks step <em>t</em>&rsquo;s term by γ<sup><em>t</em></sup>; code drops that factor on purpose, so late steps are not weighted down to nothing.</p>
+</div>
+
+<p>Back to the thread toy, the three grasps of Field Guide §4.4.2: the gripper hangs 3&nbsp;cm above a cube, slightly left. The current policy picks each grasp a third of the time (100 frames each). Closing now misses (Â = −1), descending 1&nbsp;cm is average (Â = 0), and shifting right first is better (Â = +2). Figure 2.2 shows the pushes.</p>
+
+<figure><!--FIG:r02-f2-->
+<svg viewBox="0 0 680 178" width="680" xmlns="http://www.w3.org/2000/svg">
+<text x="340.0" y="18.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="600">each sampled action&#8217;s log-probability is pushed in proportion to its advantage</text>
+<line x1="40" y1="104" x2="640" y2="104" stroke="#888" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="44.0" y="98.0" font-family="Noto Sans" font-size="10" fill="#888" text-anchor="start">no push</text>
+<line x1="150" y1="104.0" x2="150" y2="118.0" stroke="#b04a4a" stroke-width="7"/><polygon points="140,118.0 160,118.0 150,132.0" fill="#b04a4a"/>
+<text x="166.0" y="122.0" font-family="Noto Sans" font-size="12" fill="#b04a4a" text-anchor="start" font-weight="600">&#194; = &#8722;1: down by 1</text>
+<text x="150.0" y="154.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="600">a1</text>
+<text x="150.0" y="170.0" font-family="Noto Sans" font-size="11" fill="#555" text-anchor="middle">close now (misses)</text>
+<circle cx="340" cy="104" r="6" fill="#888"/>
+<text x="356.0" y="94.0" font-family="Noto Sans" font-size="12" fill="#666" text-anchor="start" font-weight="600">&#194; = 0: no push of its own</text>
+<text x="340.0" y="154.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="600">a2</text>
+<text x="340.0" y="170.0" font-family="Noto Sans" font-size="11" fill="#555" text-anchor="middle">descend 1 cm</text>
+<line x1="530" y1="104.0" x2="530" y2="62.0" stroke="#4878a8" stroke-width="7"/><polygon points="520,62.0 540,62.0 530,48.0" fill="#4878a8"/>
+<text x="546.0" y="80.0" font-family="Noto Sans" font-size="12" fill="#4878a8" text-anchor="start" font-weight="600">&#194; = +2: up by 2</text>
+<text x="530.0" y="154.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="600">a3</text>
+<text x="530.0" y="170.0" font-family="Noto Sans" font-size="11" fill="#555" text-anchor="middle">shift right, then descend</text>
+</svg>
+<figcaption><strong>Figure 2.2</strong> — The three grasps under a policy gradient. The better grasp gets twice the push the miss gets, in the opposite direction. The middle grasp gets no push of its own, but its share still dips a little: a3&rsquo;s gain must come from somewhere, as on the die.</figcaption>
+</figure>
+
+<p class="takeaway">The gradient is a sum of &ldquo;make this action more likely&rdquo; directions, each scaled by that action&rsquo;s advantage.</p>
+
+<h2 id="r02-baseline">Variance, the baseline and the critic</h2>
+
+<p>The estimator is unbiased and, without help, nearly useless on a robot. Recall the 100/101 example: two episodes whose returns differ by one. Both get pushed up hard, although only their difference says which was better.</p>
+
+<pre class="calc">two episodes, returns 100 and 101, no baseline
+  the shared push (both up) is 69× the useful difference, and averages to zero
+  noise ÷ signal ≈ 69   →   about 69² ≈ 4,800× more episodes for the same accuracy
+  100 episodes (under an hour)   →   480,000 episodes ≈ 167 days at 30 s each
+with a baseline of 100.5:   weights −0.5 and +0.5   →   only the signal is left</pre>
+
+<p>The fix is to subtract a <strong>baseline</strong>: any number that depends on the state but not on the action. It is free, because the score averages to zero under the policy (the shares sum to one), so the noise changes and the mean does not. The everyday baseline is V(s), which turns the weight into G − V: a one-sample advantage.</p>
+
+<p>An <strong>actor-critic</strong> learns that baseline: a second network, the critic, regresses on the returns, and the actor is the policy. The critic can also <em>bootstrap</em>, grading one real step against its own guess for the next state. That gives the one-step TD error, quiet but biased by the critic&rsquo;s mistakes:</p>
+
+\[ \hat{A}_t \;=\; \delta_t \;=\; r_t + \gamma\, V(s_{t+1}) - V(s_t) \]
+
+<p>The return minus V is unbiased and noisy; Card 3&rsquo;s GAE is the dial between it and this TD error.</p>
+
+<p class="takeaway">Subtract what the state is usually worth: the mean stays and the noise goes. Learn that baseline with a critic and you have actor-critic.</p>
+
+<h2 id="r02-knobs">Knobs and failure modes</h2>
+
+<p>The gradient is an average under the <em>current</em> policy, so each batch is fresh and is thrown away after one step: the method is on-policy. That is cheap in a simulator and brutal on one arm. Card 3 reuses each batch a few times, carefully.</p>
+
+<table class="tbl">
+<thead><tr><th>knob</th><th>what it trades</th><th>typical value</th></tr></thead>
+<tbody>
+<tr><td>baseline / critic</td><td>less noise, against the critic&rsquo;s bias</td><td>a learned V, always</td></tr>
+<tr><td>advantage normalization</td><td>a stable step size, against a small batch-made bias</td><td>zero mean, unit spread</td></tr>
+<tr><td>entropy bonus (<code>ent_coef</code>)</td><td>exploration, against committing early</td><td>0.0 in SB3; 0.01 in the book</td></tr>
+<tr><td>samples per update</td><td>less noise, against fewer updates</td><td>as many as the simulator allows</td></tr>
+</tbody>
+</table>
+
+<div class="box pitfall"><div class="box-title">Pitfalls</div>
+<p><strong>Not detaching the advantage.</strong> The actor loss is minus log π times the advantage, with the advantage detached; otherwise the actor&rsquo;s gradient leaks into the critic.</p>
+<p><strong>A baseline that looks at the action.</strong> It biases the gradient. The baseline may depend on the state only.</p>
+</div>
+
+<p class="takeaway">Keep the baseline action-free, detach and normalize the advantage, and buy down the remaining noise with samples.</p>
+
+<h2 id="r02-requirement">The hidden requirement</h2>
+
+<p>Every estimator on this card contains the same factor: the gradient of log π(a | s) for the action you took. A Gaussian or a softmax gives it in closed form, so cheaply that it becomes invisible.</p>
+
+<p>Part III&rsquo;s policies do not. A diffusion or flow-matching policy makes an action chunk by transforming noise step by step, and no line of its code computes the chunk&rsquo;s log-probability. Workarounds exist, but they are expensive and high-variance. And pushing probability away from bad actions can knock a generative policy off its narrow set of coherent motions.</p>
+
+<p>What survives is the advantage itself. Part III weights training data by it (Card 4&rsquo;s idea, with the policy&rsquo;s own training loss in place of log π), conditions the policy on it, or ranks candidate chunks by it; none of these needs a log-probability. In the book&rsquo;s words: the estimator is disposable; the advantage is not.</p>
+
+<p class="takeaway">Policy gradients need a cheap log π of the action you took; generative policies cannot give it, so Part III keeps the advantage and drops the estimator.</p>
+
+<div class="box rover"><div class="box-title">What you saw on your rover</div>
+<p>Your SB3 PPO is this card&rsquo;s actor-critic: a Gaussian actor over the two wheel speeds and a separate value network, both [64, 64] with tanh. Its <code>evaluate_actions()</code> computes the log π the gradient needs. Each rollout averages 8 envs × 2,048 steps = 16,384 samples: that is how the noise gets bought down. The advantages are GAE estimates (Card 3), which already subtract V; SB3 then normalizes them within each minibatch of 64.</p>
+</div>
+
+<div class="box train"><div class="box-title">Train it</div>
+<p>You will rarely train plain REINFORCE today. Its actor-critic form is SB3&rsquo;s <code>A2C</code>: the PPO API, with RMSprop, 5 steps per env per update and <code>gae_lambda</code> 1.0 by default. So its advantage is the return over up to 5 real steps, then V&rsquo;s guess, minus V. A 2k-step smoke test in your rover venv:</p>
+<pre><code>import gymnasium as gym
+from stable_baselines3 import A2C
+from stable_baselines3.common.evaluation import evaluate_policy
+env = gym.make("Pendulum-v1")
+model = A2C("MlpPolicy", env, seed=0, device="cpu", verbose=0)   # SB3 defaults
+model.learn(total_timesteps=2_000)
+print(evaluate_policy(model, env, n_eval_episodes=5))</code></pre>
+<p>For plain REINFORCE as a loss, TorchRL has <code>ReinforceLoss</code> (not run here). More in Card 9.</p>
+</div>
+
+<div class="box recall"><div class="box-title">Recall check</div>
+<ol>
+<li>Why does subtracting a baseline not bias the gradient? <span class="ans">The score averages to zero under the policy, because the shares sum to one. An action-free number times it also averages to zero, so only the noise changes.</span></li>
+<li>In the three grasps, a2 has Â = 0. Does its share stay at a third after the update? <span class="ans">No. It gets no push of its own, but a3&rsquo;s gain comes partly out of its share, so it dips a little: the die&rsquo;s tug of war.</span></li>
+<li>What does a policy gradient need from the policy, and who cannot give it? <span class="ans">Samples, and the gradient of log π for the sampled action. Diffusion and flow-matching chunk policies have no cheap log π, so Part III keeps the advantage and drops this estimator.</span></li>
+</ol>
+</div>
+
+<p class="fieldguide">Field Guide: §2.1 the reward comes from the world · §2.2.5–2.2.9 the loaded die · §2.3 REINFORCE and reward-to-go · §2.4 variance and baselines · §2.5 actor-critic in one page · §2.6 the hidden requirement · Paper: Williams, 1992.</p>
+</section>

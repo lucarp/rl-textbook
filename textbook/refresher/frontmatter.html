@@ -1,0 +1,66 @@
+<section class="cover">
+  <div class="cover-inner">
+    <svg viewBox="0 0 640 210" width="640" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <!-- cube on a table -->
+      <line x1="60" y1="186" x2="600" y2="186" stroke="#c9ced4" stroke-width="2"/>
+      <rect x="300" y="150" width="36" height="36" fill="#e9edf2" stroke="#4b5866" stroke-width="2"/>
+      <text x="318" y="204" font-family="Noto Sans" font-size="11" fill="#777" text-anchor="middle">cube</text>
+      <!-- gripper, 3 cm up and slightly left -->
+      <line x1="284" y1="0" x2="284" y2="84" stroke="#4b5866" stroke-width="3"/>
+      <rect x="262" y="84" width="44" height="14" rx="3" fill="#4b5866"/>
+      <rect x="264" y="98" width="8" height="30" fill="#4b5866"/><rect x="296" y="98" width="8" height="30" fill="#4b5866"/>
+      <text x="246" y="144" font-family="Noto Sans" font-size="10" fill="#888" text-anchor="end">3 cm</text>
+      <!-- three bars: share of the policy after AWR at beta = 1 (and SAC at alpha = 1) -->
+      <g font-family="Noto Sans" font-size="11">
+        <text x="400" y="38" fill="#555">after the update (&#946; = 1):</text>
+        <rect x="400" y="50" width="8.4" height="16" fill="#b04a4a"/><text x="414" y="62" fill="#b04a4a">a1 close now &#8212; 4.2&#160;%</text>
+        <rect x="400" y="76" width="22.8" height="16" fill="#888"/><text x="428" y="88" fill="#666">a2 descend 1 cm &#8212; 11.4&#160;%</text>
+        <rect x="400" y="102" width="168.8" height="16" fill="#4878a8"/><text x="400" y="134" fill="#4878a8">a3 shift right, then descend &#8212; 84.4&#160;%</text>
+      </g>
+      <text x="60" y="24" font-family="Noto Sans" font-size="11" fill="#888">PG · PPO · AWR · AWAC · TD3 · SAC · RLPD</text>
+      <text x="60" y="110" font-family="Noto Sans" font-size="11" fill="#888">the three grasps</text>
+      <text x="60" y="126" font-family="Noto Sans" font-size="11" fill="#888">(Field Guide &#167;4.4.2)</text>
+    </svg>
+    <h1 class="cover-title">PPO, SAC and Friends,&nbsp;<br>Remembered</h1>
+    <p class="cover-subtitle">A gentle refresher of Chapters 1&ndash;7 of <em>Reinforcement Learning for Real Robots</em>: the intuition behind each method, how the methods differ, what you saw on your own rover, and what to train them with today</p>
+    <p class="cover-byline">Refresher of Parts I&ndash;II &middot; compiled for Lucas &middot; December 2026</p>
+  </div>
+</section>
+
+<section class="toc-page gentle-intro">
+  <h1 class="toc-title">How to use this refresher</h1>
+  <p>You have already done the hard part. You read Chapters 1 to 7, and you built AWR, AWAC, SAC and RLPD yourself on the rover. This booklet does not teach those methods again. It brings back what you understood, so that you can carry it into Part III.</p>
+  <p>Each method gets one <strong>card</strong> of about four pages. Every card runs the same way:</p>
+  <ul>
+    <li><strong>One breath:</strong> the whole idea in a sentence or two, right under the title.</li>
+    <li><strong>The problem it fixed:</strong> what was wrong with the method before it.</li>
+    <li><strong>The idea:</strong> the intuition, with a picture.</li>
+    <li><strong>The one equation:</strong> the formula that carries the idea, with every part labelled. You will meet it again in papers and code.</li>
+    <li><strong>Knobs and failure modes:</strong> the settings you actually touch, and how the method goes wrong.</li>
+    <li><strong>What you saw on your rover</strong>, <strong>Train it</strong>, and a three-question <strong>Recall check</strong>. The answers are printed in small type right under each question.</li>
+  </ul>
+  <p><strong>The examples are the book&rsquo;s own, so they should feel familiar.</strong> The one that runs through the cards is Chapter 4&rsquo;s <em>three grasps</em> (Card 2 sets it up): every method on the &ldquo;push good actions up&rdquo; line changes the same three probabilities, so the methods differ by numbers on one familiar example. Each card also brings back its own chapter&rsquo;s toy: the loaded die, the coin flip, the corridor and the room.</p>
+  <p><strong>If you have five minutes,</strong> read Card 0, the map, and the one-page cheat sheet at the end of Card 10 (it has its own line in the Contents). <strong>Before you start Part III,</strong> read Card 10&rsquo;s first half: it lists exactly what the gentle Part III edition assumes you remember. Every card ends with the Field Guide sections to open when you want the full derivation.</p>
+</section>
+
+<section class="toc-page toc-break">
+  <h1 class="toc-title">Contents</h1>
+  <ol class="toc">
+    <li class="toc-part">The map</li>
+    <li><a href="#r00"><span class="toc-num">0</span> The whole map on one page</a></li>
+    <li class="toc-part">Part I &middot; Foundations: Chapters 1&ndash;3</li>
+    <li><a href="#r01"><span class="toc-num">1</span> The words everything uses</a></li>
+    <li><a href="#r02"><span class="toc-num">2</span> Policy gradients</a></li>
+    <li><a href="#r03"><span class="toc-num">3</span> PPO and GAE</a></li>
+    <li class="toc-part">Part II &middot; Learning from data you already have: Chapters 4&ndash;7</li>
+    <li><a href="#r04"><span class="toc-num">4</span> AWR and AWAC</a></li>
+    <li><a href="#r05"><span class="toc-num">5</span> Off-policy actor-critic and TD3</a></li>
+    <li><a href="#r06"><span class="toc-num">6</span> SAC</a></li>
+    <li><a href="#r07"><span class="toc-num">7</span> RLPD</a></li>
+    <li class="toc-part">Putting it together</li>
+    <li><a href="#r08"><span class="toc-num">8</span> Side by side</a></li>
+    <li><a href="#r09"><span class="toc-num">9</span> What to train them with</a></li>
+    <li><a href="#r10"><span class="toc-num">10</span> Into Part III, and the one-page cheat sheet</a></li>
+    <li><a href="#r10-cheat"><span class="toc-num"></span> The one-page cheat sheet</a></li>
+  </ol>
+</section>

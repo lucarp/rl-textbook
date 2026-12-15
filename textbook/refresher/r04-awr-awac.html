@@ -1,0 +1,233 @@
+<section class="chapter" id="r04">
+<h1>4 · AWR and AWAC</h1>
+<p class="breath">Keep behavior cloning, but weight each logged action by exp(Â/β): better-than-usual actions louder, worse ones quieter, unlogged ones never. AWAC keeps that update and takes Â from a Q critic, so it can keep learning online.</p>
+<p class="symbols">Symbols on this card. New: \(w_i\) the weight on logged frame \(i\) · \(\beta\) the temperature · \(\pi_\beta\) the data&rsquo;s policy, whoever made the logs (this β is a name tag, not the temperature). Reused: \(\hat A\) the advantage · \(Q(s,a)\) the action value (Card 1) · \(\log \pi_\theta(a \mid o)\) the log-probability of action \(a\) given observation \(o\); AWAC&rsquo;s equation writes the state \(s\).</p>
+
+<h2 id="r04-problem">The problem it fixed</h2>
+
+<p>One PPO run of a million steps on your rig, at 10 Hz plus a 15-second reset per episode, would cost about 48.6 hours of arm time. PPO throws each batch away after a few epochs, while your disk fills up with teleop, interventions and old rollouts.</p>
+
+<p>Off-policy Q-learning on that pile fails. Log the leader arm&rsquo;s joint commands and every wrist delta lies within ±10°, yet the critic still answers for a +60° flex nobody ever made. Say it answers 8.5, when true returns lie between 0 and 1. The actor hunts for the critic&rsquo;s peak, finds that flattering error and slams the wrist over; offline, nothing ever reports back.</p>
+
+<p>Behavior cloning (BC) is safe, with no critic and no search, but it copies everything. In the book&rsquo;s example, 12 of 40 teleop grasps included a fumble. The clone learned to scrabble about 9&nbsp;% of the time near the grasp.</p>
+
+<p class="takeaway">Q-learning on a fixed log trusts the critic where there is no data; BC trusts the data everywhere, fumbles included.</p>
+
+<h2 id="r04-idea">The idea: clone, but louder for the good ones</h2>
+
+<p>Keep BC&rsquo;s loss, but weight each logged frame by w = exp(Â/β): above-average actions count more, below-average ones less, and every frame stays in. The temperature β is a dial. As it grows, every weight tends to 1 and you are back to BC; as it shrinks, the best action takes everything.</p>
+
+<p>Figure 4.1 turns the dial on the three grasps of Field Guide §4.4.2. AWR tilts the data&rsquo;s own policy \(\pi_\beta\): each action&rsquo;s logged share times its weight, rescaled to sum to 1. Every grasp was logged 100 times, so the tilt is just the weights rescaled: the miss gets quieter, never deleted.</p>
+
+<p>Now add the phantom a4, the +60° flex that sank Q-learning. It has no logged frames, so its weight multiplies nothing and its share is exactly 0. AWR reweights; it never invents. That is both its safety offline and its limit: it cannot discover a motion nobody performed.</p>
+
+<figure>
+<svg viewBox="0 0 680 208" width="680" xmlns="http://www.w3.org/2000/svg">
+<text x="93.5" y="24" font-family="Noto Sans" font-size="12" font-weight="600" fill="#333" text-anchor="middle">BC  (β → ∞)</text>
+<text x="93.5" y="41" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">every weight 1</text>
+<line x1="26" y1="168" x2="161" y2="168" stroke="#888" stroke-width="1"/>
+<rect x="32" y="137.3" width="24" height="30.7" fill="#b04a4a"/>
+<text x="44.0" y="132.3" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="middle">33%</text>
+<text x="44.0" y="182" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">a1</text>
+<rect x="65" y="137.3" width="24" height="30.7" fill="#888888"/>
+<text x="77.0" y="132.3" font-family="Noto Sans" font-size="10" fill="#888888" text-anchor="middle">33%</text>
+<text x="77.0" y="182" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">a2</text>
+<rect x="98" y="137.3" width="24" height="30.7" fill="#4878a8"/>
+<text x="110.0" y="132.3" font-family="Noto Sans" font-size="10" fill="#4878a8" text-anchor="middle">33%</text>
+<text x="110.0" y="182" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">a3</text>
+<rect x="131" y="165" width="24" height="3" fill="none" stroke="#b04a4a" stroke-width="1" stroke-dasharray="3 2"/>
+<text x="143.0" y="160" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="middle">0</text>
+<text x="143.0" y="182" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">a4</text>
+<text x="259.5" y="24" font-family="Noto Sans" font-size="12" font-weight="600" fill="#333" text-anchor="middle">β = 5</text>
+<text x="259.5" y="41" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">weights 0.82 / 1.00 / 1.49</text>
+<line x1="192" y1="168" x2="327" y2="168" stroke="#888" stroke-width="1"/>
+<rect x="198" y="145.2" width="24" height="22.8" fill="#b04a4a"/>
+<text x="210.0" y="140.2" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="middle">24.7%</text>
+<text x="210.0" y="182" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">a1</text>
+<rect x="231" y="140.2" width="24" height="27.8" fill="#888888"/>
+<text x="243.0" y="135.2" font-family="Noto Sans" font-size="10" fill="#888888" text-anchor="middle">30.2%</text>
+<text x="243.0" y="182" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">a2</text>
+<rect x="264" y="126.5" width="24" height="41.5" fill="#4878a8"/>
+<text x="276.0" y="121.5" font-family="Noto Sans" font-size="10" fill="#4878a8" text-anchor="middle">45.1%</text>
+<text x="276.0" y="182" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">a3</text>
+<rect x="297" y="165" width="24" height="3" fill="none" stroke="#b04a4a" stroke-width="1" stroke-dasharray="3 2"/>
+<text x="309.0" y="160" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="middle">0</text>
+<text x="309.0" y="182" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">a4</text>
+<text x="425.5" y="24" font-family="Noto Sans" font-size="12" font-weight="600" fill="#333" text-anchor="middle">β = 1</text>
+<text x="425.5" y="41" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">weights 0.37 / 1.00 / 7.39</text>
+<line x1="358" y1="168" x2="493" y2="168" stroke="#888" stroke-width="1"/>
+<rect x="364" y="164.1" width="24" height="3.9" fill="#b04a4a"/>
+<text x="376.0" y="159.1" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="middle">4.2%</text>
+<text x="376.0" y="182" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">a1</text>
+<rect x="397" y="157.5" width="24" height="10.5" fill="#888888"/>
+<text x="409.0" y="152.5" font-family="Noto Sans" font-size="10" fill="#888888" text-anchor="middle">11.4%</text>
+<text x="409.0" y="182" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">a2</text>
+<rect x="430" y="90.4" width="24" height="77.6" fill="#4878a8"/>
+<text x="442.0" y="85.4" font-family="Noto Sans" font-size="10" fill="#4878a8" text-anchor="middle">84.4%</text>
+<text x="442.0" y="182" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">a3</text>
+<rect x="463" y="165" width="24" height="3" fill="none" stroke="#b04a4a" stroke-width="1" stroke-dasharray="3 2"/>
+<text x="475.0" y="160" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="middle">0</text>
+<text x="475.0" y="182" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">a4</text>
+<text x="591.5" y="24" font-family="Noto Sans" font-size="12" font-weight="600" fill="#333" text-anchor="middle">greedy  (β → 0)</text>
+<text x="591.5" y="41" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">all weight on the best</text>
+<line x1="524" y1="168" x2="659" y2="168" stroke="#888" stroke-width="1"/>
+<text x="542.0" y="163.0" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="middle">0%</text>
+<text x="542.0" y="182" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">a1</text>
+<text x="575.0" y="163.0" font-family="Noto Sans" font-size="10" fill="#888888" text-anchor="middle">0%</text>
+<text x="575.0" y="182" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">a2</text>
+<rect x="596" y="76.0" width="24" height="92.0" fill="#4878a8"/>
+<text x="608.0" y="71.0" font-family="Noto Sans" font-size="10" fill="#4878a8" text-anchor="middle">100%</text>
+<text x="608.0" y="182" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">a3</text>
+<rect x="629" y="165" width="24" height="3" fill="none" stroke="#b04a4a" stroke-width="1" stroke-dasharray="3 2"/>
+<text x="641.0" y="160" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="middle">0</text>
+<text x="641.0" y="182" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">a4</text>
+<rect x="32" y="191" width="10" height="10" fill="#b04a4a"/>
+<text x="47" y="200" font-family="Noto Sans" font-size="10" fill="#333">a1 close now, Â −1</text>
+<rect x="161" y="191" width="10" height="10" fill="#888888"/>
+<text x="176" y="200" font-family="Noto Sans" font-size="10" fill="#333">a2 descend 1 cm, Â 0</text>
+<rect x="302" y="191" width="10" height="10" fill="#4878a8"/>
+<text x="317" y="200" font-family="Noto Sans" font-size="10" fill="#333">a3 shift right, descend, Â +2</text>
+<rect x="493" y="191" width="10" height="10" fill="none" stroke="#b04a4a" stroke-dasharray="3 2"/>
+<text x="508" y="200" font-family="Noto Sans" font-size="10" fill="#333">a4 +60° flex, never logged</text>
+</svg>
+<figcaption><strong>Figure 4.1</strong> — The three grasps after AWR&rsquo;s tilt, from BC (every action at its logged share) to greedy (a3 takes everything). The flat dashed slot is the phantom a4: never logged, so its share is 0 at every β.</figcaption>
+</figure>
+
+<p>The exponential is not a design choice: it is what &ldquo;gain advantage, but stay close to the data in KL&rdquo; turns into once you solve it (Field Guide §4.4.3).</p>
+
+<p>On the &ldquo;push good actions up&rdquo; thread: the policy gradient pushed a3 up in proportion to its +2 (Card 2), and PPO stopped that push once a3 reached 0.40, a ratio of 1.2 (Card 3). AWR does not nudge. It writes down the target, 84.4&nbsp;% on a3 at β = 1, and regresses the network onto it.</p>
+
+<p class="takeaway">AWR tilts the data&rsquo;s policy by exp(Â/β), one logged frame at a time; β slides from BC to greedy, and an unlogged action can never be chosen.</p>
+
+<h2 id="r04-equation">The one equation</h2>
+
+<p>In the book&rsquo;s notation, with \(i\) running over every logged frame:</p>
+
+<div class="key-eq">\[ \theta \;\leftarrow\; \arg\max_\theta \; \sum_i \; \underbrace{\exp\!\big(\hat A_i/\beta\big)}_{w_i\text{: louder for better frames}} \; \underbrace{\log \pi_\theta(a_i \mid o_i)}_{\text{BC's term for frame } i} \]</div>
+
+<p>Read it aloud: make the recorded actions likely, as BC does, but let each frame speak at its own volume: exp of its advantage divided by β. The advantage comes from Card 3&rsquo;s tools (a return minus a baseline, or GAE), computed once before training.</p>
+
+<pre class="calc">best over worst:  7.389 / 0.368 ≈ 20 : 1 at β = 1;   1.492 / 0.819 ≈ 1.8 : 1 at β = 5</pre>
+
+<p class="takeaway">AWR is BC with one positive weight per frame, and β sets how much louder the best frame speaks.</p>
+
+<h2 id="r04-awac">AWAC: the same update, a better judge</h2>
+
+<p>AWR&rsquo;s weak spot is its judge. A Monte Carlo return minus a baseline needs whole episodes, is noisy, and describes how the data-maker did afterwards.</p>
+
+<p>AWAC keeps the actor update and swaps the judge: a Q critic trained on every stored transition with Bellman targets (Card 5). A logged action&rsquo;s advantage is its Q value minus the average over fresh draws from the current policy:</p>
+
+<div class="key-eq">\[ \hat A(s,a) \;=\; \underbrace{Q(s,a)}_{\text{the logged action's value}} \;-\; \underbrace{\mathbb{E}_{a' \sim \pi_\theta}\big[\,Q(s,a')\,\big]}_{\text{what the current policy would get here}} \]</div>
+
+<p>Trained on every transition, Q(s, a) averages over what usually follows the action, not one episode&rsquo;s luck: Â leans toward &ldquo;better action&rdquo; rather than &ldquo;lucky episode&rdquo;. Both critic and actor learn off-policy, so AWAC can pretrain on logs, then keep training online, built to avoid the usual crash at the handoff (Figure 4.2).</p>
+
+<figure>
+<svg viewBox="0 0 680 208" width="680" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="r04f2arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#666"/></marker><marker id="r04f2arro" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#b0703a"/></marker></defs>
+<text x="8" y="58.0" font-family="Noto Sans" font-size="12" font-weight="700" fill="#333">AWR</text>
+<rect x="62" y="26" width="136" height="56" rx="6" fill="#eef6f0" stroke="#4a8a5c" stroke-width="1.5"/>
+<text x="130.0" y="47" font-family="Noto Sans" font-size="11" font-weight="600" fill="#333" text-anchor="middle">logged pile</text>
+<text x="130.0" y="63" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">(o, a, return)</text>
+<rect x="218" y="26" width="136" height="56" rx="6" fill="#f4f4f4" stroke="#888" stroke-width="1.5"/>
+<text x="286.0" y="47" font-family="Noto Sans" font-size="11" font-weight="600" fill="#333" text-anchor="middle">Â = G − V</text>
+<text x="286.0" y="63" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">Monte Carlo: how the</text>
+<text x="286.0" y="77" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">data-maker did after</text>
+<rect x="374" y="26" width="136" height="56" rx="6" fill="#eaf1f8" stroke="#9db8d2" stroke-width="1.5"/>
+<text x="442.0" y="47" font-family="Noto Sans" font-size="11" font-weight="600" fill="#333" text-anchor="middle">w = exp(Â / β)</text>
+<text x="442.0" y="63" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">capped at 20</text>
+<rect x="530" y="26" width="136" height="56" rx="6" fill="#dde8f3" stroke="#4878a8" stroke-width="1.5"/>
+<text x="598.0" y="47" font-family="Noto Sans" font-size="11" font-weight="600" fill="#333" text-anchor="middle">weighted BC</text>
+<text x="598.0" y="63" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">Σ w · log π(a | o)</text>
+<line x1="200" y1="54.0" x2="216" y2="54.0" stroke="#666" stroke-width="1.5" marker-end="url(#r04f2arr)"/>
+<line x1="356" y1="54.0" x2="372" y2="54.0" stroke="#666" stroke-width="1.5" marker-end="url(#r04f2arr)"/>
+<line x1="512" y1="54.0" x2="528" y2="54.0" stroke="#666" stroke-width="1.5" marker-end="url(#r04f2arr)"/>
+<text x="8" y="142.0" font-family="Noto Sans" font-size="12" font-weight="700" fill="#333">AWAC</text>
+<rect x="62" y="110" width="136" height="56" rx="6" fill="#eef6f0" stroke="#4a8a5c" stroke-width="1.5"/>
+<text x="130.0" y="131" font-family="Noto Sans" font-size="11" font-weight="600" fill="#333" text-anchor="middle">buffer</text>
+<text x="130.0" y="147" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">logged + your own</text>
+<rect x="218" y="110" width="136" height="56" rx="6" fill="#f4f4f4" stroke="#888" stroke-width="1.5"/>
+<text x="286.0" y="131" font-family="Noto Sans" font-size="11" font-weight="600" fill="#333" text-anchor="middle">Â = Q(s,a) − avg Q</text>
+<text x="286.0" y="147" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">Q critic, Bellman targets</text>
+<text x="286.0" y="161" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">avg over a′ drawn from π</text>
+<rect x="374" y="110" width="136" height="56" rx="6" fill="#eaf1f8" stroke="#9db8d2" stroke-width="1.5"/>
+<text x="442.0" y="131" font-family="Noto Sans" font-size="11" font-weight="600" fill="#333" text-anchor="middle">w = exp(Â / β)</text>
+<text x="442.0" y="147" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">the same, capped at 20</text>
+<rect x="530" y="110" width="136" height="56" rx="6" fill="#dde8f3" stroke="#4878a8" stroke-width="1.5"/>
+<text x="598.0" y="131" font-family="Noto Sans" font-size="11" font-weight="600" fill="#333" text-anchor="middle">the same weighted BC</text>
+<text x="598.0" y="147" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">Σ w · log π(a | o)</text>
+<line x1="200" y1="138.0" x2="216" y2="138.0" stroke="#666" stroke-width="1.5" marker-end="url(#r04f2arr)"/>
+<line x1="356" y1="138.0" x2="372" y2="138.0" stroke="#666" stroke-width="1.5" marker-end="url(#r04f2arr)"/>
+<line x1="512" y1="138.0" x2="528" y2="138.0" stroke="#666" stroke-width="1.5" marker-end="url(#r04f2arr)"/>
+<line x1="598.0" y1="84" x2="598.0" y2="108" stroke="#888" stroke-width="1" stroke-dasharray="3 3"/>
+<text x="604.0" y="100" font-family="Noto Sans" font-size="10" fill="#666">identical update</text>
+<line x1="286.0" y1="84" x2="286.0" y2="86" stroke="#888" stroke-width="1" stroke-dasharray="3 3"/>
+<text x="286.0" y="100" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">only the judge changes</text>
+<line x1="286.0" y1="104" x2="286.0" y2="108" stroke="#888" stroke-width="1" stroke-dasharray="3 3"/>
+<path d="M598.0,168 L598.0,182 L130.0,182 L130.0,170" fill="none" stroke="#b0703a" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#r04f2arro)"/>
+<text x="364.0" y="199" font-family="Noto Sans" font-size="10" fill="#b0703a" text-anchor="middle">AWAC only: act online, store what happens, keep training (offline → online)</text>
+</svg>
+<figcaption><strong>Figure 4.2</strong> — Same actor update, different judge: AWR scores a frame by what followed it; AWAC asks a Q critic.</figcaption>
+</figure>
+
+<p>The price: safety becomes conditional. AWAC asks its critic about actions the policy drew itself, which is safe only while the weighted regression keeps the policy near the data. Plain AWR never asks a critic about an action it did not log: its V only scores states in the data.</p>
+
+<p class="takeaway">AWAC is AWR&rsquo;s actor with a Q critic&rsquo;s advantage: it keeps learning online, and stays safe only near the data.</p>
+
+<h2 id="r04-knobs">Knobs and failure modes</h2>
+
+<table class="tbl">
+<thead><tr><th>knob</th><th>what it trades</th><th>typical value</th></tr></thead>
+<tbody>
+<tr><td>β, the temperature</td><td>small: greedy, fragile; large: BC, safer when Â is noisy</td><td>about 1 on standardized Â</td></tr>
+<tr><td>weight cap</td><td>stops one lucky frame from owning the update</td><td>20</td></tr>
+</tbody>
+</table>
+
+<div class="box pitfall"><div class="box-title">Pitfalls</div>
+<p><strong>Raw advantages.</strong> On a reward scale of 50 instead of 1, every weight is 0 or an overflow: standardize Â first.</p>
+<p><strong>Dead data.</strong> Without a cap, a tiny β gives weight to a handful of frames (your Lab 2 run at β = 0.03 collapsed). With the cap at 20 it turns into filtered BC instead: good frames at the cap, the rest near 0, and your Lab 2 saw the ESS rise again. Log the effective sample size, (Σw)²/Σw²; if it is a small fraction of the batch, raise β.</p>
+</div>
+
+<p class="takeaway">Standardize Â, cap the weights at 20, and watch the effective sample size.</p>
+
+<h2 id="r04-property">The property that carries into Part III</h2>
+
+<p>AWR consumes only logged pairs (o, a), a supervised loss and one weight per frame. Its log π is only BC&rsquo;s term, so it can be swapped for any loss that trains the policy: squared error, diffusion, or flow matching (for flow matching, a well-tested heuristic rather than a theorem). PPO&rsquo;s ratio and SAC&rsquo;s log π at its own samples allow no such swap. <strong>Any policy class you can train with supervised learning, you can improve with AWR.</strong></p>
+
+<p class="takeaway">AWR needs only a supervised loss, so it survives into Part III (Gentle §12.3 and Gentle Chapter 13).</p>
+
+<div class="box rover"><div class="box-title">What you saw on your rover</div>
+<pre class="calc">Labs 2-3: one file, 182,658 steps from your 100k-step PPO checkpoint
+deterministic, 3 seeds pooled       success   95 % interval   seeds
+BC (β = ∞)                           24.0 %    [20, 29]        23 / 24 / 25
+AWR β = 1, cap 20                    36.7 %    [31, 42]        38 / 31 / 41
+AWR β = 0.3, cap 20                  37.3 %    [32, 43]        43 / 33 / 36
+AWR β = 0.03, no cap                  3.7 %    [2, 6]          11 / 0 / 0
+AWAC, end of 50k offline updates     54.0 %    [46.0, 61.8]    58 / 56 / 48
+AWAC, after 100k more online steps   58.3 %    [52.7, 63.8]    48 / 65 / 62
+AWAC actor update, Monte Carlo Â     34.0 %    [28.9, 39.5]    35 / 36 / 31</pre>
+<p>Weighting beat cloning by about 13 points; uncapped, a tiny β collapsed into crashes (78&nbsp;%). Given AWAC&rsquo;s exact actor update but the Monte Carlo advantage, success stayed at AWR&rsquo;s level: on this dataset, the judge made the difference. The reason the data supports: 69&nbsp;% of the variance of G − V came from which episode a step was in, so that judge mostly said &ldquo;lucky episode&rdquo;, not &ldquo;better action&rdquo;.</p>
+<p>Going online neither crashed AWAC nor measurably improved it. The offline result cost 282,658 env steps (100k to train the collector, plus the 182,658 it logged): on a cheap simulator, PPO from scratch is the better deal in total steps.</p>
+</div>
+
+<div class="box train"><div class="box-title">Train it</div>
+<p><strong>AWAC: d3rlpy</strong>, in its own venv (it pins gymnasium 1.0.0). This smoke test ran on 10 random-action Pendulum episodes (arrays O, A, R, T, TO), so it proves the call path, nothing more:</p>
+<pre><code>import d3rlpy                  # T = terminated, TO = truncated (time-outs)
+data = d3rlpy.dataset.MDPDataset(O, A, R, T, timeouts=TO)
+awac = d3rlpy.algos.AWACConfig(batch_size=256).create(device="cpu")
+awac.fit(data, n_steps=500, n_steps_per_epoch=500)
+print(awac.predict(O[:1]))     # an action for the first observation</code></pre>
+<p>The temperature is <code>lam</code> (default 1.0). The logged actor loss is a sum over the batch (about 4 × 10<sup>4</sup> here): read its trend, not its size. Online fine-tuning is <code>fit_online</code> (signature checked, not run).</p>
+<p><strong>AWR has no maintained library home</strong>: your <code>lab2_awr.py</code> is the reference. More in Card 9.</p>
+</div>
+
+<div class="box recall"><div class="box-title">Recall check</div>
+<ol>
+<li>What does turning β down do on the three grasps, and what are its two ends? <span class="ans">It shifts weight toward a3 without deleting the others: 84.4&nbsp;% on a3 at β = 1. β → ∞ is BC, a third each; β → 0 is greedy, all on a3.</span></li>
+<li>Why can AWR never choose the +60° wrist flex? <span class="ans">It has no logged frames: zero frames times any weight is zero. Q-learning&rsquo;s actor searches the critic and finds its made-up 8.5.</span></li>
+<li>What does AWAC change, and what does Part III keep? <span class="ans">Only the judge: a Q critic with Bellman targets, which can keep learning online. Part III keeps the weighted supervised update.</span></li>
+</ol>
+</div>
+
+<p class="fieldguide">Field Guide: §4.1–§4.2 offline data · §4.3 BC · §4.4 AWR · §4.5 AWAC · §4.6 the property that matters · Paper: Peng et al. 2019.</p>
+</section>

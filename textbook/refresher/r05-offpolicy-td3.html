@@ -1,0 +1,207 @@
+<section class="chapter" id="r05">
+<h1>5 · Off-policy actor-critic and TD3</h1>
+<p class="breath">Learn Q from every stored transition with the Bellman target, and let an actor climb that critic. Its errors lean upward wherever something maximizes over them, so TD3 adds three fixes: the lower of two critics, a smoothed target action, and a slower actor.</p>
+<p class="symbols">Symbols on this card. New: \(Q_\phi(s,a)\) the critic · \(y\) its target · \(d\) = 1 only if the episode truly ended (never for a time limit) · \(\bar\phi\) the slow target copy, moved at rate \(\tau_{\text{targ}}\) · \(\mu_\theta(s)\) the deterministic actor, \(\mu_{\bar\theta}\) its slow copy · \(z\) unit Gaussian noise · \(\sigma_{\text{sm}}\), \(\kappa\) the target noise&rsquo;s spread and clip. Reused: \(r\) the reward · \(\gamma\) the discount · \(s'\) the next state.</p>
+
+<h2 id="r05-problem">The problem it fixed</h2>
+
+<p>PPO grades each stored action by a ratio, new probability over old. In Card 3&rsquo;s rover toy, ten updates after the wheel policy stored an action of 0.36, that action&rsquo;s ratio has fallen to 0.162.</p>
+
+<p>PPO stops pushing a bad action down once its ratio reaches 0.8, so with a negative advantage this one is muted completely. With a positive advantage it has moved the wrong way, a loss the clip never caps, but the ratio turns its push down to 16&nbsp;% volume.</p>
+
+<p class="takeaway">PPO learns only from data its current policy could have produced; older samples are turned down or muted, then thrown away.</p>
+
+<h2 id="r05-q">The idea: a transition is a fact about the world</h2>
+
+<p>A stored transition (s, a, r, s&prime;) records how the world answered action a in state s, whoever was driving. Learn Q(s, a), the value of taking a in s and then following your policy, and every such fact stays useful: nothing asks how a itself was chosen. Your policy enters only at the next state, through an action you compute:</p>
+
+<div class="eq">\[ y \;=\; r \;+\; \gamma\,(1-d)\,Q_\phi(s', a'), \qquad a' \text{ chosen by the current policy at } s' \]</div>
+
+<p>Fit \(Q_\phi(s,a)\) toward a fixed y on minibatches from a replay buffer. In the grasp-approach toy of Figure 5.1, a grasp from 2 cm above the cube holds 80&nbsp;% of the time. Its value solves to 0.976; the approach one step back is worth 0.878, and backing off 0.790, although this policy never backs off.</p>
+
+<figure>
+<svg viewBox="0 30 680 172" width="680" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="r05f1arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#666"/></marker></defs>
+<rect x="30" y="80" width="140" height="56" rx="6" fill="#eaf1f8" stroke="#9db8d2" stroke-width="1.5"/>
+<text x="100.0" y="101" font-family="Noto Sans" font-size="11" font-weight="600" fill="#333" text-anchor="middle">state A</text>
+<text x="100.0" y="117" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">6 cm from the cube</text>
+<rect x="290" y="80" width="140" height="56" rx="6" fill="#eaf1f8" stroke="#9db8d2" stroke-width="1.5"/>
+<text x="360.0" y="101" font-family="Noto Sans" font-size="11" font-weight="600" fill="#333" text-anchor="middle">state B</text>
+<text x="360.0" y="117" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">2 cm above the cube</text>
+<rect x="550" y="80" width="110" height="56" rx="6" fill="#eef6f0" stroke="#4a8a5c" stroke-width="1.5"/>
+<text x="605.0" y="101" font-family="Noto Sans" font-size="11" font-weight="600" fill="#333" text-anchor="middle">end</text>
+<text x="605.0" y="117" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="middle">cube held</text>
+<line x1="172" y1="100" x2="286" y2="100" stroke="#666" stroke-width="1.5" marker-end="url(#r05f1arr)"/>
+<text x="229" y="92" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">advance, r = 0</text>
+<text x="229" y="116" font-family="Noto Sans" font-size="10" fill="#4878a8" text-anchor="middle">Q(A, advance)</text>
+<text x="229" y="129" font-family="Noto Sans" font-size="11" font-weight="600" fill="#4878a8" text-anchor="middle">= 0.878</text>
+<line x1="432" y1="100" x2="546" y2="100" stroke="#666" stroke-width="1.5" marker-end="url(#r05f1arr)"/>
+<text x="489" y="92" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">grasp holds 80%, r = +1</text>
+<text x="489" y="116" font-family="Noto Sans" font-size="10" fill="#4878a8" text-anchor="middle">Q(B, grasp)</text>
+<text x="489" y="129" font-family="Noto Sans" font-size="11" font-weight="600" fill="#4878a8" text-anchor="middle">= 0.976</text>
+<path d="M340,78 C340,34 400,34 400,74" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#r05f1arr)"/>
+<text x="410" y="50" font-family="Noto Sans" font-size="10" fill="#333">grasp slips 20%, r = 0: still at B</text>
+<path d="M330,138 C330,190 100,190 100,142" fill="none" stroke="#666" stroke-width="1.5" marker-end="url(#r05f1arr)"/>
+<text x="215" y="196" font-family="Noto Sans" font-size="10" fill="#333" text-anchor="middle">back off, r = 0</text>
+<text x="215" y="152" font-family="Noto Sans" font-size="10" fill="#4878a8" text-anchor="middle">Q(B, back off)</text>
+<text x="215" y="165" font-family="Noto Sans" font-size="11" font-weight="600" fill="#4878a8" text-anchor="middle">= 0.790</text>
+</svg>
+<figcaption><strong>Figure 5.1</strong> — The grasp-approach toy (Field Guide §5.2.2) at γ = 0.9: Q values of the policy that advances, then grasps.</figcaption>
+</figure>
+
+<p>Two details make or break it. The next action a&prime; is yours, not the log&rsquo;s: read it off a teleop log and you learn the teleoperator&rsquo;s values (that is SARSA). And d is 1 only for a real ending, never for a time limit.</p>
+
+<p>Last, Q(s, a) and Q(s&prime;, a&prime;) share weights, so each fit moves its own target. Use a slow copy \(\bar\phi\):</p>
+
+<div class="eq">\[ \bar\phi \;\leftarrow\; (1-\tau_{\text{targ}})\,\bar\phi \;+\; \tau_{\text{targ}}\,\phi \]</div>
+
+<p>At 0.005 the copy&rsquo;s half-life is about 138 updates. It steadies the target without making it right: function approximation, bootstrapping and off-policy data form the deadly triad, which a slow copy only calms.</p>
+
+<p class="takeaway">Q learns from anyone&rsquo;s transitions: a&prime; from your policy, d for true endings, a slow target.</p>
+
+<h2 id="r05-actor">An actor that climbs the critic</h2>
+
+<p>With continuous actions the best next action is an optimization per transition: a 12-joint, two-arm robot with only 3 values per joint already has 531,441 action cells. So learn the argmax: an actor \(\mu_\theta(s)\) trained to output what the critic rates highest (the deterministic policy gradient, DPG; with deep networks, DDPG). Its loss is <code>-⁠Q(s, actor(s)).mean()</code>: climb the critic&rsquo;s slope.</p>
+
+<p>It climbs the critic, not the truth. Card 4&rsquo;s AWAC used a critic like this only to re-weight logged actions; this actor goes wherever the critic points, logged or not. On the three grasps it goes all in, 100&nbsp;% on a3, where AWR at β = 1 put 84.4&nbsp;%; a wrong peak gets climbed with the same confidence. A Gaussian actor that only climbs Q shrinks its spread toward zero; Card 6 pays for randomness.</p>
+
+<p>Why follow the critic&rsquo;s slope instead of Card 2&rsquo;s score-function push on log π? The pathwise estimate writes the sample as mean plus spread times fixed noise and reads the critic&rsquo;s slope there: for a Gaussian actor it needs about 22 times fewer samples (Figure 5.2).</p>
+
+<figure>
+<svg viewBox="0 0 680 176" width="680" xmlns="http://www.w3.org/2000/svg">
+<text x="40" y="20" font-family="Noto Sans" font-size="12" font-weight="600" fill="#333">Noise in one gradient sample (variance)</text>
+<text x="230" y="46" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="end">score function</text>
+<text x="230" y="59" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">Card 2&#8217;s push: needs log π</text>
+<rect x="240" y="38" width="360.0" height="20" fill="#b04a4a"/>
+<text x="606.0" y="52" font-family="Noto Sans" font-size="11" font-weight="600" fill="#b04a4a">87</text>
+<text x="230" y="80" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="end">+ baseline</text>
+<text x="230" y="93" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">needs log π</text>
+<rect x="240" y="72" width="173.8" height="20" fill="#b0703a"/>
+<text x="419.8" y="86" font-family="Noto Sans" font-size="11" font-weight="600" fill="#b0703a">42</text>
+<text x="230" y="114" font-family="Noto Sans" font-size="11" fill="#333" text-anchor="end">pathwise</text>
+<text x="230" y="127" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">needs Q&#8217;s slope</text>
+<rect x="240" y="106" width="16.6" height="20" fill="#4878a8"/>
+<text x="262.6" y="120" font-family="Noto Sans" font-size="11" font-weight="600" fill="#4878a8">4</text>
+<line x1="240" y1="32" x2="240" y2="134" stroke="#888" stroke-width="1"/>
+<line x1="240" y1="134" x2="612.4" y2="134" stroke="#888" stroke-width="1"/>
+<line x1="240.0" y1="134" x2="240.0" y2="138" stroke="#888" stroke-width="1"/>
+<text x="240.0" y="149" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">0</text>
+<line x1="364.1" y1="134" x2="364.1" y2="138" stroke="#888" stroke-width="1"/>
+<text x="364.1" y="149" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">30</text>
+<line x1="488.3" y1="134" x2="488.3" y2="138" stroke="#888" stroke-width="1"/>
+<text x="488.3" y="149" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">60</text>
+<line x1="612.4" y1="134" x2="612.4" y2="138" stroke="#888" stroke-width="1"/>
+<text x="612.4" y="149" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">90</text>
+<text x="40" y="170" font-family="Noto Sans" font-size="10" fill="#666">All three average to the same true gradient; the score function needs ≈ 22× the samples of pathwise for the same noise.</text>
+</svg>
+<figcaption><strong>Figure 5.2</strong> — One sample&rsquo;s variance for three estimators of the same gradient (Gaussian actor with mean and spread 1, critic −(a − 3)², Field Guide §5.5).</figcaption>
+</figure>
+
+<p>A spiky critic can reverse that ranking. What TD3 needs from the policy: a deterministic, differentiable action, so the critic&rsquo;s slope can flow back into the actor, and no log π anywhere.</p>
+
+<p class="takeaway">The actor is a learned argmax: low variance, no log π, and complete trust in the critic.</p>
+
+<h2 id="r05-over">The catch: the critic lies upward</h2>
+
+<p>Critic errors average to zero, but a max picks the lucky one. On the coin flip of Figure 5.3, two actions truly worth 5.0, one critic&rsquo;s max averages 5.50. Your actor is that max, hidden, and bootstrapping copies the inflated value backward. Card 4&rsquo;s offline errors were few, large and off the data; these are small, everywhere and self-reinforcing.</p>
+
+<figure>
+<svg viewBox="0 0 680 182" width="680" xmlns="http://www.w3.org/2000/svg">
+<text x="40" y="20" font-family="Noto Sans" font-size="12" font-weight="600" fill="#333">The coin flip: two actions, both truly worth 5.0</text>
+<text x="40" y="35" font-family="Noto Sans" font-size="10" fill="#666">each critic&#8217;s estimate of each action is off by +1 or −1, by a fair coin</text>
+<line x1="240" y1="140" x2="660" y2="140" stroke="#888" stroke-width="1"/>
+<line x1="240.0" y1="140" x2="240.0" y2="144" stroke="#888" stroke-width="1"/>
+<text x="240.0" y="156" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">4.50</text>
+<line x1="324.0" y1="140" x2="324.0" y2="144" stroke="#888" stroke-width="1"/>
+<text x="324.0" y="156" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">4.75</text>
+<line x1="408.0" y1="140" x2="408.0" y2="144" stroke="#888" stroke-width="1"/>
+<text x="408.0" y="156" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">5.00</text>
+<line x1="492.0" y1="140" x2="492.0" y2="144" stroke="#888" stroke-width="1"/>
+<text x="492.0" y="156" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">5.25</text>
+<line x1="576.0" y1="140" x2="576.0" y2="144" stroke="#888" stroke-width="1"/>
+<text x="576.0" y="156" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">5.50</text>
+<line x1="660.0" y1="140" x2="660.0" y2="144" stroke="#888" stroke-width="1"/>
+<text x="660.0" y="156" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">5.75</text>
+<line x1="408.0" y1="50" x2="408.0" y2="140" stroke="#4a8a5c" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="413.0" y="52" font-family="Noto Sans" font-size="10" fill="#4a8a5c">true value 5.0</text>
+<text x="230" y="72" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="end">one critic: the max</text>
+<line x1="240" y1="68" x2="576.0" y2="68" stroke="#b04a4a" stroke-width="1" stroke-opacity="0.45"/>
+<circle cx="576.0" cy="68" r="6" fill="#b04a4a"/>
+<text x="586.0" y="72" font-family="Noto Sans" font-size="11" font-weight="600" fill="#b04a4a">5.50</text>
+<text x="230" y="98" font-family="Noto Sans" font-size="10" fill="#888888" text-anchor="end">double: pick with A, read B</text>
+<line x1="240" y1="94" x2="408.0" y2="94" stroke="#888888" stroke-width="1" stroke-opacity="0.45"/>
+<circle cx="408.0" cy="94" r="6" fill="#888888"/>
+<text x="418.0" y="98" font-family="Noto Sans" font-size="11" font-weight="600" fill="#888888">5.00</text>
+<text x="230" y="124" font-family="Noto Sans" font-size="10" fill="#4878a8" text-anchor="end">clipped double: min of A and B (TD3)</text>
+<line x1="240" y1="120" x2="324.0" y2="120" stroke="#4878a8" stroke-width="1" stroke-opacity="0.45"/>
+<circle cx="324.0" cy="120" r="6" fill="#4878a8"/>
+<text x="334.0" y="124" font-family="Noto Sans" font-size="11" font-weight="600" fill="#4878a8">4.75</text>
+<text x="40" y="176" font-family="Noto Sans" font-size="10" fill="#666">Each dot is the average target over all equally likely coin outcomes.</text>
+</svg>
+<figcaption><strong>Figure 5.3</strong> — The coin flip (Field Guide §5.6): one critic overshoots, the minimum undershoots a little.</figcaption>
+</figure>
+
+<p>A second critic helps: double Q reads 5.00, TD3&rsquo;s minimum 4.75. Low is the better error: an underrated action is not chosen, so its error never enters a target; an overrated one is copied backward.</p>
+
+<p class="takeaway">A max over noisy critics leans upward; the lower of two leans slightly down.</p>
+
+<h2 id="r05-equation">The one equation: TD3&rsquo;s target</h2>
+
+<div class="key-eq">\[ \begin{aligned} y \;&amp;=\; r + \gamma\,(1-d)\; \underbrace{\min_{j=1,2} Q_{\bar\phi_j}(s', a')}_{\text{fix 1: the lower slow critic}} \\ a' \;&amp;=\; \underbrace{\mu_{\bar\theta}(s')}_{\text{slow actor}} \;+\; \underbrace{\mathrm{clip}\big(\sigma_{\text{sm}}\, z,\; -\kappa,\; \kappa\big)}_{\text{fix 2: a little clipped noise}} \end{aligned} \]</div>
+
+<p>Read it aloud: believe the lower of two slow critics, at the slow actor&rsquo;s next action nudged by noise z of spread σ<sub>sm</sub> = 0.2, clipped at κ = 0.5; the result is then clipped to the action box. Similar actions should have similar values, so a narrow spike is diluted rather than copied whole into the target.</p>
+
+<p><strong>Fix 3, and the small print.</strong> The critics update every step; the actor and the slow copies every second step, so the actor aims at a less wrong critic. It climbs critic 1 only; every action it sends is clipped to the action box.</p>
+
+<p class="takeaway">TD3 is DDPG plus clipped double-Q, target smoothing and a delayed actor.</p>
+
+<h2 id="r05-knobs">Knobs and failure modes</h2>
+
+<table class="tbl">
+<thead><tr><th>knob (SB3 name)</th><th>what it trades</th><th>paper</th><th>SB3</th></tr></thead>
+<tbody>
+<tr><td><code>action_noise</code></td><td>more: a wider search while collecting</td><td>Gaussian 0.1</td><td>None</td></tr>
+<tr><td><code>tau</code></td><td>smaller: steadier, slower target</td><td>0.005</td><td>0.005</td></tr>
+<tr><td><code>policy_delay</code></td><td>higher: surer aim, fewer actor steps</td><td>2</td><td>2</td></tr>
+<tr><td><code>target_policy_noise</code>, <code>target_noise_clip</code></td><td>fix 2: wider noise dilutes spikes, and narrow real peaks too</td><td>0.2, 0.5</td><td>0.2, 0.5</td></tr>
+<tr><td><code>learning_starts</code></td><td>random warm-up: fuller buffer, later start</td><td>1,000</td><td>100</td></tr>
+</tbody>
+</table>
+
+<div class="box pitfall"><div class="box-title">Pitfalls</div>
+<p><strong>No exploration.</strong> SB3&rsquo;s TD3 adds no exploration noise unless you pass <code>action_noise</code>.</p>
+<p><strong>Truncation stored as termination.</strong> A time-out with d = 1 says the future was worth nothing.</p>
+<p><strong>Gradient through the target.</strong> Compute y under <code>torch.no_grad()</code>.</p>
+<p><strong>Judging by critic loss.</strong> It cannot tell you the values are right. Plot Q at episode starts against the discounted return you got, per seed.</p>
+</div>
+
+<p class="takeaway">Store only <code>terminated</code>, compute y without gradients, and watch Q against real returns.</p>
+
+<div class="box rover"><div class="box-title">What you saw on your rover</div>
+<p>You did not run TD3, but Lab 4&rsquo;s SAC tested its first fix, probing Q against the soft return that followed. From 40k steps on, one critic overestimated by at least +52.9 at every check; two critics stayed at or below +9.5. Later, two critics leaned the other way (mean −19.3), as the coin flip&rsquo;s minimum predicts, though the lab did not isolate the cause.</p>
+</div>
+
+<div class="box train"><div class="box-title">Train it</div>
+<p><strong>TD3: Stable-Baselines3</strong> (2.9.0 in the rover venv). This ran as a smoke test on Pendulum:</p>
+<pre><code>import gymnasium as gym, numpy as np
+from stable_baselines3 import TD3
+from stable_baselines3.common.noise import NormalActionNoise
+
+env = gym.make("Pendulum-v1")
+# no exploration noise unless you pass action_noise
+noise = NormalActionNoise(np.zeros(1), 0.1 * np.ones(1))
+model = TD3("MlpPolicy", env, action_noise=noise, seed=0, device="cpu")
+model.learn(total_timesteps=2_000)</code></pre>
+<p>A 2,000-step run only proves the call path; RL Zoo tunes Pendulum for 20,000. The file to read is CleanRL&rsquo;s <code>td3_continuous_action.py</code>, which warms up for 25,000 steps like the authors&rsquo; current code. More in Card 9.</p>
+</div>
+
+<div class="box recall"><div class="box-title">Recall check</div>
+<ol>
+<li>Why can a Q critic learn from a teleoperator&rsquo;s transitions when PPO cannot? <span class="ans">A transition is a fact about the world, and the target&rsquo;s next action is yours. PPO&rsquo;s ratio drifts far from 1 on old data, so its push is turned down or muted.</span></li>
+<li>On the coin flip, what do one critic, double and clipped double give, and why prefer the low one? <span class="ans">5.50 / 5.00 / 4.75. An action the critic underrates is just not chosen, so its error never enters a target; an overrated one is chosen and copied backward.</span></li>
+<li>Name TD3&rsquo;s three fixes and what each one guards against. <span class="ans">The min of two slow critics (the upward lean), clipped noise on the target action (a narrow spike copied into the target), the actor and copies updated every second step (an actor aiming at a wrong critic).</span></li>
+</ol>
+</div>
+
+<p class="fieldguide">Field Guide: §5.1–§5.3 learning Q · §5.4–§5.5 the actor · §5.6 overestimation · §5.7 TD3 · Paper: Fujimoto, van Hoof and Meger 2018.</p>
+</section>

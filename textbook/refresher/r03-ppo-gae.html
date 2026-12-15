@@ -1,0 +1,239 @@
+<section class="chapter" id="r03">
+<h1>3 · PPO and GAE</h1>
+
+<p class="breath">PPO reuses each batch for several passes, but a sample stops pushing once its action has become 20&nbsp;% more likely (if it was good) or 20&nbsp;% less likely (if it was bad). GAE supplies the advantage, with one dial, \(\lambda\), between trusting the critic and trusting the real rewards.</p>
+
+<p class="symbols">Symbols on this card. New: \(\rho_t\) the ratio of new to old probability of a logged action · \(\epsilon\) the clip width · \(\pi_{\theta_{old}}\) the policy that collected the batch · \(\lambda\) GAE&rsquo;s dial. Reused: \(\hat{A}_t\), \(\delta_t\) (Card 2), \(V\), \(\gamma\) (Card 1).</p>
+
+<h2 id="r03-problem">The problem it fixed</h2>
+
+<p>Card 2 gives a direction, not a step size, and in RL the step size is the whole game. The data <em>is</em> the policy: a bad step collects bad data, and the next step learns from it. A collapse shows first as a KL spike, then an entropy cliff and a floored reward, and it is often unrecoverable.</p>
+
+<p>One small step per batch wastes 16,384 samples. Ten steps on one batch are worse: after the first, the stored actions come from a policy you no longer are. The rover ratio toy:</p>
+
+<pre class="calc">one stored state:   old mean 0.30, spread 0.10, stored action 0.36   (0.6 spreads out)
+ten unconstrained steps later:  mean 0.16                         (now 2 spreads out)
+ratio new ÷ old = e^(−2²/2) ÷ e^(−0.6²/2) = 0.1353 ÷ 0.8353 = 0.162
+                  bell-curve heights at 2 and at 0.6 spreads (same spread)</pre>
+
+<p>The current policy now rarely picks that stored action, yet the plain gradient still counts it at full weight, as if the ratio were 1 instead of 0.162.</p>
+
+<p class="takeaway">A step too big poisons the next batch, and reusing a batch means learning from a policy you no longer are; PPO has to handle both.</p>
+
+<h2 id="r03-idea">The idea: reuse the batch, stop paying for big moves</h2>
+
+<p>The repair for stale samples is the <strong>importance ratio</strong>: weight each stored action by how much more likely the current policy is to take it than the old one was. Old 0.20 and new 0.30 give a ratio of 1.5. On a fresh batch every ratio is 1, so the first step is exactly Card 2&rsquo;s step.</p>
+
+<p>The ratio corrects the actions, not the states the new policy would visit, so it lies more the further it strays from 1. TRPO capped how far the policy may move per batch, measured by KL (how differently the new policy acts from the old one), with machinery almost nobody runs. PPO asks instead: rather than forbid big moves, why not stop rewarding them?</p>
+
+<p>The clip width is \(\epsilon\) = 0.2 in SB3. A sample with a positive advantage pushes its action up until the ratio reaches 1.2, then goes flat; a negative one pushes down until 0.8, then goes flat. But if a bad action&rsquo;s probability <em>rises</em>, the objective keeps falling with no floor: that is why it is called pessimistic. Figure 3.1 shows it on the three grasps: a3&rsquo;s push stops once it reaches 0.40, a ratio of 1.2.</p>
+
+<figure><!--FIG:r03-f1-->
+<svg viewBox="0 0 680 220" width="680" xmlns="http://www.w3.org/2000/svg">
+<text x="188.0" y="18.0" font-family="Noto Sans" font-size="12" fill="#4878a8" text-anchor="middle" font-weight="600">a3, &#194; = +2 (better than expected)</text>
+<rect x="144.7" y="38" width="86.7" height="142" fill="#eef1f4"/>
+<text x="188.0" y="50.0" font-family="Noto Sans" font-size="10" fill="#888" text-anchor="middle">clip range</text>
+<line x1="58" y1="180" x2="318" y2="180" stroke="#666" stroke-width="1"/>
+<line x1="58" y1="180" x2="58" y2="34" stroke="#666" stroke-width="1"/>
+<line x1="58.0" y1="180" x2="58.0" y2="184" stroke="#666" stroke-width="1"/>
+<text x="58.0" y="196.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">0.4</text>
+<line x1="144.7" y1="180" x2="144.7" y2="184" stroke="#666" stroke-width="1"/>
+<text x="144.7" y="196.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">0.8</text>
+<line x1="188.0" y1="180" x2="188.0" y2="184" stroke="#666" stroke-width="1"/>
+<text x="188.0" y="196.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">1.0</text>
+<line x1="231.3" y1="180" x2="231.3" y2="184" stroke="#666" stroke-width="1"/>
+<text x="231.3" y="196.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">1.2</text>
+<line x1="318.0" y1="180" x2="318.0" y2="184" stroke="#666" stroke-width="1"/>
+<text x="318.0" y="196.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">1.6</text>
+<text x="188.0" y="212.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">ratio: new probability &#247; old</text>
+<line x1="54" y1="159.7" x2="58" y2="159.7" stroke="#666" stroke-width="1"/>
+<text x="51.0" y="163.2" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">+1.0</text>
+<line x1="54" y1="109.0" x2="58" y2="109.0" stroke="#666" stroke-width="1"/>
+<text x="51.0" y="112.5" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">+2.0</text>
+<line x1="54" y1="58.3" x2="58" y2="58.3" stroke="#666" stroke-width="1"/>
+<text x="51.0" y="61.8" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">+3.0</text>
+<line x1="58.0" y1="169.9" x2="318.0" y2="48.1" stroke="#888" stroke-width="1.4" stroke-dasharray="5 4"/>
+<polyline points="58.0,169.9 59.1,169.3 60.2,168.8 61.2,168.3 62.3,167.8 63.4,167.3 64.5,166.8 65.6,166.3 66.7,165.8 67.8,165.3 68.8,164.8 69.9,164.3 71.0,163.8 72.1,163.3 73.2,162.8 74.2,162.2 75.3,161.7 76.4,161.2 77.5,160.7 78.6,160.2 79.7,159.7 80.8,159.2 81.8,158.7 82.9,158.2 84.0,157.7 85.1,157.2 86.2,156.7 87.2,156.2 88.3,155.7 89.4,155.2 90.5,154.6 91.6,154.1 92.7,153.6 93.8,153.1 94.8,152.6 95.9,152.1 97.0,151.6 98.1,151.1 99.2,150.6 100.2,150.1 101.3,149.6 102.4,149.1 103.5,148.6 104.6,148.1 105.7,147.5 106.7,147.0 107.8,146.5 108.9,146.0 110.0,145.5 111.1,145.0 112.2,144.5 113.2,144.0 114.3,143.5 115.4,143.0 116.5,142.5 117.6,142.0 118.7,141.5 119.8,140.9 120.8,140.4 121.9,139.9 123.0,139.4 124.1,138.9 125.2,138.4 126.2,137.9 127.3,137.4 128.4,136.9 129.5,136.4 130.6,135.9 131.7,135.4 132.8,134.9 133.8,134.4 134.9,133.8 136.0,133.3 137.1,132.8 138.2,132.3 139.2,131.8 140.3,131.3 141.4,130.8 142.5,130.3 143.6,129.8 144.7,129.3 145.8,128.8 146.8,128.3 147.9,127.8 149.0,127.3 150.1,126.7 151.2,126.2 152.3,125.7 153.3,125.2 154.4,124.7 155.5,124.2 156.6,123.7 157.7,123.2 158.8,122.7 159.8,122.2 160.9,121.7 162.0,121.2 163.1,120.7 164.2,120.2 165.2,119.7 166.3,119.1 167.4,118.6 168.5,118.1 169.6,117.6 170.7,117.1 171.8,116.6 172.8,116.1 173.9,115.6 175.0,115.1 176.1,114.6 177.2,114.1 178.2,113.6 179.3,113.1 180.4,112.5 181.5,112.0 182.6,111.5 183.7,111.0 184.8,110.5 185.8,110.0 186.9,109.5 188.0,109.0 189.1,108.5 190.2,108.0 191.2,107.5 192.3,107.0 193.4,106.5 194.5,106.0 195.6,105.4 196.7,104.9 197.7,104.4 198.8,103.9 199.9,103.4 201.0,102.9 202.1,102.4 203.2,101.9 204.2,101.4 205.3,100.9 206.4,100.4 207.5,99.9 208.6,99.4 209.7,98.9 210.7,98.4 211.8,97.8 212.9,97.3 214.0,96.8 215.1,96.3 216.2,95.8 217.2,95.3 218.3,94.8 219.4,94.3 220.5,93.8 221.6,93.3 222.7,92.8 223.8,92.3 224.8,91.8 225.9,91.2 227.0,90.7 228.1,90.2 229.2,89.7 230.3,89.2 231.3,88.7 232.4,88.7 233.5,88.7 234.6,88.7 235.7,88.7 236.8,88.7 237.8,88.7 238.9,88.7 240.0,88.7 241.1,88.7 242.2,88.7 243.2,88.7 244.3,88.7 245.4,88.7 246.5,88.7 247.6,88.7 248.7,88.7 249.8,88.7 250.8,88.7 251.9,88.7 253.0,88.7 254.1,88.7 255.2,88.7 256.2,88.7 257.3,88.7 258.4,88.7 259.5,88.7 260.6,88.7 261.7,88.7 262.8,88.7 263.8,88.7 264.9,88.7 266.0,88.7 267.1,88.7 268.2,88.7 269.2,88.7 270.3,88.7 271.4,88.7 272.5,88.7 273.6,88.7 274.7,88.7 275.8,88.7 276.8,88.7 277.9,88.7 279.0,88.7 280.1,88.7 281.2,88.7 282.2,88.7 283.3,88.7 284.4,88.7 285.5,88.7 286.6,88.7 287.7,88.7 288.8,88.7 289.8,88.7 290.9,88.7 292.0,88.7 293.1,88.7 294.2,88.7 295.2,88.7 296.3,88.7 297.4,88.7 298.5,88.7 299.6,88.7 300.7,88.7 301.8,88.7 302.8,88.7 303.9,88.7 305.0,88.7 306.1,88.7 307.2,88.7 308.2,88.7 309.3,88.7 310.4,88.7 311.5,88.7 312.6,88.7 313.7,88.7 314.8,88.7 315.8,88.7 316.9,88.7 318.0,88.7" fill="none" stroke="#4878a8" stroke-width="2.6"/>
+<circle cx="218.3" cy="94.8" r="4.5" fill="#fff" stroke="#4878a8" stroke-width="1.8"/>
+<text x="210.3" y="84.8" font-family="Noto Sans" font-size="10" fill="#4878a8" text-anchor="end">a3 at 0.38: +2.28, pushing</text>
+<circle cx="263.8" cy="88.7" r="4.5" fill="#4878a8" stroke="#4878a8" stroke-width="1.8"/>
+<text x="267.8" y="108.7" font-family="Noto Sans" font-size="10" fill="#4878a8" text-anchor="middle">a3 at 0.45: +2.40, flat</text>
+<circle cx="263.8" cy="73.5" r="3.5" fill="#fff" stroke="#888" stroke-width="1.4"/>
+<text x="279.0" y="45.6" font-family="Noto Sans" font-size="10" fill="#888" text-anchor="end">unclipped</text>
+<text x="528.0" y="18.0" font-family="Noto Sans" font-size="12" fill="#b04a4a" text-anchor="middle" font-weight="600">a1, &#194; = &#8722;1 (worse than expected)</text>
+<rect x="484.7" y="38" width="86.7" height="142" fill="#eef1f4"/>
+<text x="528.0" y="50.0" font-family="Noto Sans" font-size="10" fill="#888" text-anchor="middle">clip range</text>
+<line x1="398" y1="180" x2="658" y2="180" stroke="#666" stroke-width="1"/>
+<line x1="398" y1="180" x2="398" y2="34" stroke="#666" stroke-width="1"/>
+<line x1="398.0" y1="180" x2="398.0" y2="184" stroke="#666" stroke-width="1"/>
+<text x="398.0" y="196.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">0.4</text>
+<line x1="484.7" y1="180" x2="484.7" y2="184" stroke="#666" stroke-width="1"/>
+<text x="484.7" y="196.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">0.8</text>
+<line x1="528.0" y1="180" x2="528.0" y2="184" stroke="#666" stroke-width="1"/>
+<text x="528.0" y="196.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">1.0</text>
+<line x1="571.3" y1="180" x2="571.3" y2="184" stroke="#666" stroke-width="1"/>
+<text x="571.3" y="196.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">1.2</text>
+<line x1="658.0" y1="180" x2="658.0" y2="184" stroke="#666" stroke-width="1"/>
+<text x="658.0" y="196.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">1.6</text>
+<text x="528.0" y="212.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">ratio: new probability &#247; old</text>
+<line x1="394" y1="159.7" x2="398" y2="159.7" stroke="#666" stroke-width="1"/>
+<text x="391.0" y="163.2" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">&#8722;1.5</text>
+<line x1="394" y1="109.0" x2="398" y2="109.0" stroke="#666" stroke-width="1"/>
+<text x="391.0" y="112.5" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">&#8722;1.0</text>
+<line x1="394" y1="58.3" x2="398" y2="58.3" stroke="#666" stroke-width="1"/>
+<text x="391.0" y="61.8" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">&#8722;0.5</text>
+<line x1="398.0" y1="48.1" x2="658.0" y2="169.9" stroke="#888" stroke-width="1.4" stroke-dasharray="5 4"/>
+<polyline points="398.0,88.7 399.1,88.7 400.2,88.7 401.2,88.7 402.3,88.7 403.4,88.7 404.5,88.7 405.6,88.7 406.7,88.7 407.8,88.7 408.8,88.7 409.9,88.7 411.0,88.7 412.1,88.7 413.2,88.7 414.2,88.7 415.3,88.7 416.4,88.7 417.5,88.7 418.6,88.7 419.7,88.7 420.8,88.7 421.8,88.7 422.9,88.7 424.0,88.7 425.1,88.7 426.2,88.7 427.2,88.7 428.3,88.7 429.4,88.7 430.5,88.7 431.6,88.7 432.7,88.7 433.8,88.7 434.8,88.7 435.9,88.7 437.0,88.7 438.1,88.7 439.2,88.7 440.2,88.7 441.3,88.7 442.4,88.7 443.5,88.7 444.6,88.7 445.7,88.7 446.8,88.7 447.8,88.7 448.9,88.7 450.0,88.7 451.1,88.7 452.2,88.7 453.2,88.7 454.3,88.7 455.4,88.7 456.5,88.7 457.6,88.7 458.7,88.7 459.8,88.7 460.8,88.7 461.9,88.7 463.0,88.7 464.1,88.7 465.2,88.7 466.2,88.7 467.3,88.7 468.4,88.7 469.5,88.7 470.6,88.7 471.7,88.7 472.8,88.7 473.8,88.7 474.9,88.7 476.0,88.7 477.1,88.7 478.2,88.7 479.2,88.7 480.3,88.7 481.4,88.7 482.5,88.7 483.6,88.7 484.7,88.7 485.8,89.2 486.8,89.7 487.9,90.2 489.0,90.7 490.1,91.2 491.2,91.8 492.2,92.3 493.3,92.8 494.4,93.3 495.5,93.8 496.6,94.3 497.7,94.8 498.8,95.3 499.8,95.8 500.9,96.3 502.0,96.8 503.1,97.3 504.2,97.8 505.2,98.4 506.3,98.9 507.4,99.4 508.5,99.9 509.6,100.4 510.7,100.9 511.8,101.4 512.8,101.9 513.9,102.4 515.0,102.9 516.1,103.4 517.2,103.9 518.2,104.4 519.3,104.9 520.4,105.5 521.5,106.0 522.6,106.5 523.7,107.0 524.8,107.5 525.8,108.0 526.9,108.5 528.0,109.0 529.1,109.5 530.2,110.0 531.2,110.5 532.3,111.0 533.4,111.5 534.5,112.0 535.6,112.6 536.7,113.1 537.8,113.6 538.8,114.1 539.9,114.6 541.0,115.1 542.1,115.6 543.2,116.1 544.2,116.6 545.3,117.1 546.4,117.6 547.5,118.1 548.6,118.6 549.7,119.1 550.8,119.7 551.8,120.2 552.9,120.7 554.0,121.2 555.1,121.7 556.2,122.2 557.2,122.7 558.3,123.2 559.4,123.7 560.5,124.2 561.6,124.7 562.7,125.2 563.8,125.7 564.8,126.2 565.9,126.8 567.0,127.3 568.1,127.8 569.2,128.3 570.2,128.8 571.3,129.3 572.4,129.8 573.5,130.3 574.6,130.8 575.7,131.3 576.8,131.8 577.8,132.3 578.9,132.8 580.0,133.3 581.1,133.9 582.2,134.4 583.2,134.9 584.3,135.4 585.4,135.9 586.5,136.4 587.6,136.9 588.7,137.4 589.8,137.9 590.8,138.4 591.9,138.9 593.0,139.4 594.1,139.9 595.2,140.4 596.2,141.0 597.3,141.5 598.4,142.0 599.5,142.5 600.6,143.0 601.7,143.5 602.8,144.0 603.8,144.5 604.9,145.0 606.0,145.5 607.1,146.0 608.2,146.5 609.2,147.0 610.3,147.5 611.4,148.1 612.5,148.6 613.6,149.1 614.7,149.6 615.8,150.1 616.8,150.6 617.9,151.1 619.0,151.6 620.1,152.1 621.2,152.6 622.2,153.1 623.3,153.6 624.4,154.1 625.5,154.6 626.6,155.2 627.7,155.7 628.8,156.2 629.8,156.7 630.9,157.2 632.0,157.7 633.1,158.2 634.2,158.7 635.2,159.2 636.3,159.7 637.4,160.2 638.5,160.7 639.6,161.2 640.7,161.7 641.8,162.3 642.8,162.8 643.9,163.3 645.0,163.8 646.1,164.3 647.2,164.8 648.2,165.3 649.3,165.8 650.4,166.3 651.5,166.8 652.6,167.3 653.7,167.8 654.8,168.3 655.8,168.8 656.9,169.4 658.0,169.9" fill="none" stroke="#b04a4a" stroke-width="2.6"/>
+<circle cx="506.3" cy="98.9" r="4.5" fill="#fff" stroke="#b04a4a" stroke-width="1.8"/>
+<text x="514.3" y="89.9" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="start">a1 at 0.30: &#8722;0.90, pushing</text>
+<circle cx="441.3" cy="88.7" r="4.5" fill="#b04a4a" stroke="#b04a4a" stroke-width="1.8"/>
+<text x="404.5" y="108.7" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="start">a1 at 0.20:</text>
+<text x="404.5" y="121.7" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="start">&#8722;0.80, flat</text>
+<circle cx="441.3" cy="68.4" r="3.5" fill="#fff" stroke="#888" stroke-width="1.4"/>
+<text x="582.2" y="156.7" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="end">no floor:</text>
+<text x="582.2" y="169.7" font-family="Noto Sans" font-size="10" fill="#b04a4a" text-anchor="end">losses count in full</text>
+</svg>
+<figcaption><strong>Figure 3.1</strong> — One sample&rsquo;s clipped objective as its ratio moves; dashed is the unclipped ratio × Â, shaded the clip range. Dots carry the action&rsquo;s probability (ratio = probability ÷ the old 1/3). Left, a3 (Â = +2) gets Card 2&rsquo;s push until a ratio of 1.2, then flat at 2.40. Right, a1 (Â = −1) is pushed down until 0.8, then flat, but raising a1 costs in full.</figcaption>
+</figure>
+
+<p class="takeaway">Reuse the batch, weight by the ratio, and stop a good action&rsquo;s push at a ratio of 1.2 and a bad one&rsquo;s at 0.8; the penalty for moving the wrong way is never capped.</p>
+
+<h2 id="r03-clip">The first equation: the clip</h2>
+
+<div class="key-eq">\[ L^{\mathrm{CLIP}}(\theta) \;=\; \mathbb{E}_t\Big[ \min\Big( \underbrace{\rho_t(\theta)\,\hat{A}_t}_{\text{honest estimate}},\;\; \underbrace{\mathrm{clip}\big(\rho_t(\theta),\, 1-\epsilon,\, 1+\epsilon\big)\,\hat{A}_t}_{\text{capped estimate}} \Big) \Big], \qquad \underbrace{\rho_t(\theta) = \frac{\pi_\theta(a_t \mid s_t)}{\pi_{\theta_{old}}(a_t \mid s_t)}}_{\text{how much more likely now}} \]</div>
+
+<p>Read it as: for each sample, take the ratio times the advantage and the same with the ratio clipped to between 0.8 and 1.2, keep the worse, and average. It is an incentive, not a constraint: a large learning rate or many epochs can still carry a ratio far past 1.2 or 0.8, so watch the KL.</p>
+
+<p>On the threads: PPO still pushes good actions up, but only so far. Its data is still on-policy, reused for a few passes and then thrown away; from Card 4 on, the data is kept. And the ratio, computed as exp(log π<sub>new</sub> − log π<sub>old</sub>), needs the exact log π that a flow-matching policy cannot supply cheaply (Card 10).</p>
+
+<p class="takeaway">Take the worse of the honest and the capped estimate: the gain from a move is capped, the loss from a wrong move never is.</p>
+
+<h2 id="r03-gae">The second equation: GAE&rsquo;s dial</h2>
+
+<p>The clip consumes the advantage and never checks it. Card 2 left two estimators. The return minus V is unbiased but noisy: the same first rover action can score +180 in a clear lane and −20 on a detour. The TD error is quiet, but wrong wherever the critic is wrong.</p>
+
+<p>Generalized Advantage Estimation blends every horizon between them:</p>
+
+<div class="key-eq">\[ \underbrace{\hat{A}_t^{\mathrm{GAE}(\gamma,\lambda)}}_{\text{the advantage PPO uses}} \;=\; \sum_{l=0}^{\infty} \underbrace{(\gamma\lambda)^l}_{\text{fades with distance}}\; \underbrace{\delta_{t+l}}_{\text{TD error } l \text{ steps ahead}}, \qquad \delta_t = r_t + \gamma V(s_{t+1}) - V(s_t) \]</div>
+
+<p>At \(\lambda\) = 0 only the first TD error is left: pure TD, low variance, biased by the critic. At \(\lambda\) = 1 the sum adds up to the return minus V, which is Monte Carlo. At 0.95 it trusts the real rewards for roughly the next twenty steps, then hands off to the critic. In code it is one backward pass over the rollout.</p>
+
+<pre class="calc">the book's three-step toy:  γ = 0.9,  rewards (0, 0, 1),  V = (0.5, 0.6, 0.7), then 0
+TD errors 0.04, 0.03, 0.30;   backward:  Â_t = δ_t + γλ × Â_(t+1)
+  λ = 0      Â0 = 0.04                                         pure TD
+  λ = 0.95   γλ = 0.855:   Â1 = 0.03 + 0.855 × 0.30   = 0.2865
+                           Â0 = 0.04 + 0.855 × 0.2865 = 0.285
+  λ = 1      Â0 = 0.31  =  G0 − V0 = 0.81 − 0.5                 Monte Carlo</pre>
+
+<figure><!--FIG:r03-f2-->
+<svg viewBox="0 0 680 214" width="680" xmlns="http://www.w3.org/2000/svg">
+<text x="191.0" y="18.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="600">the first action&#8217;s advantage, as &#955; turns</text>
+<line x1="64" y1="150" x2="318" y2="150" stroke="#666" stroke-width="1"/>
+<line x1="64" y1="150" x2="64" y2="32" stroke="#666" stroke-width="1"/>
+<line x1="60" y1="150.0" x2="64" y2="150.0" stroke="#666" stroke-width="1"/>
+<text x="57.0" y="153.5" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">0.0</text>
+<line x1="60" y1="117.4" x2="64" y2="117.4" stroke="#666" stroke-width="1"/>
+<text x="57.0" y="120.9" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">0.1</text>
+<line x1="60" y1="84.9" x2="64" y2="84.9" stroke="#666" stroke-width="1"/>
+<text x="57.0" y="88.4" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">0.2</text>
+<line x1="60" y1="52.3" x2="64" y2="52.3" stroke="#666" stroke-width="1"/>
+<text x="57.0" y="55.8" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">0.3</text>
+<line x1="64.0" y1="150" x2="64.0" y2="154" stroke="#666" stroke-width="1"/>
+<text x="64.0" y="166.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">0.0</text>
+<line x1="191.0" y1="150" x2="191.0" y2="154" stroke="#666" stroke-width="1"/>
+<text x="191.0" y="166.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">0.5</text>
+<line x1="318.0" y1="150" x2="318.0" y2="154" stroke="#666" stroke-width="1"/>
+<text x="318.0" y="166.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">1.0</text>
+<polyline points="64.0,137.0 65.3,136.9 66.5,136.9 67.8,136.8 69.1,136.8 70.3,136.7 71.6,136.6 72.9,136.6 74.2,136.5 75.4,136.4 76.7,136.3 78.0,136.2 79.2,136.2 80.5,136.1 81.8,136.0 83.0,135.9 84.3,135.8 85.6,135.7 86.9,135.5 88.1,135.4 89.4,135.3 90.7,135.2 91.9,135.0 93.2,134.9 94.5,134.8 95.8,134.6 97.0,134.5 98.3,134.3 99.6,134.2 100.8,134.0 102.1,133.9 103.4,133.7 104.6,133.5 105.9,133.4 107.2,133.2 108.4,133.0 109.7,132.8 111.0,132.6 112.3,132.4 113.5,132.2 114.8,132.0 116.1,131.8 117.3,131.6 118.6,131.4 119.9,131.2 121.2,131.0 122.4,130.8 123.7,130.5 125.0,130.3 126.2,130.1 127.5,129.8 128.8,129.6 130.0,129.3 131.3,129.1 132.6,128.8 133.9,128.6 135.1,128.3 136.4,128.0 137.7,127.8 138.9,127.5 140.2,127.2 141.5,126.9 142.7,126.6 144.0,126.3 145.3,126.1 146.6,125.8 147.8,125.5 149.1,125.1 150.4,124.8 151.6,124.5 152.9,124.2 154.2,123.9 155.4,123.5 156.7,123.2 158.0,122.9 159.2,122.5 160.5,122.2 161.8,121.9 163.1,121.5 164.3,121.1 165.6,120.8 166.9,120.4 168.1,120.1 169.4,119.7 170.7,119.3 171.9,118.9 173.2,118.6 174.5,118.2 175.8,117.8 177.0,117.4 178.3,117.0 179.6,116.6 180.8,116.2 182.1,115.8 183.4,115.4 184.6,114.9 185.9,114.5 187.2,114.1 188.5,113.7 189.7,113.2 191.0,112.8 192.3,112.3 193.5,111.9 194.8,111.5 196.1,111.0 197.3,110.5 198.6,110.1 199.9,109.6 201.2,109.1 202.4,108.7 203.7,108.2 205.0,107.7 206.2,107.2 207.5,106.7 208.8,106.2 210.0,105.7 211.3,105.2 212.6,104.7 213.9,104.2 215.1,103.7 216.4,103.2 217.7,102.7 218.9,102.2 220.2,101.6 221.5,101.1 222.8,100.6 224.0,100.0 225.3,99.5 226.6,98.9 227.8,98.4 229.1,97.8 230.4,97.3 231.6,96.7 232.9,96.1 234.2,95.5 235.5,95.0 236.7,94.4 238.0,93.8 239.3,93.2 240.5,92.6 241.8,92.0 243.1,91.4 244.3,90.8 245.6,90.2 246.9,89.6 248.2,89.0 249.4,88.4 250.7,87.7 252.0,87.1 253.2,86.5 254.5,85.9 255.8,85.2 257.0,84.6 258.3,83.9 259.6,83.3 260.9,82.6 262.1,82.0 263.4,81.3 264.7,80.6 265.9,80.0 267.2,79.3 268.5,78.6 269.7,77.9 271.0,77.2 272.3,76.5 273.5,75.8 274.8,75.1 276.1,74.4 277.4,73.7 278.6,73.0 279.9,72.3 281.2,71.6 282.4,70.9 283.7,70.1 285.0,69.4 286.2,68.7 287.5,67.9 288.8,67.2 290.1,66.5 291.3,65.7 292.6,64.9 293.9,64.2 295.1,63.4 296.4,62.7 297.7,61.9 299.0,61.1 300.2,60.3 301.5,59.6 302.8,58.8 304.0,58.0 305.3,57.2 306.6,56.4 307.8,55.6 309.1,54.8 310.4,54.0 311.6,53.2 312.9,52.3 314.2,51.5 315.5,50.7 316.7,49.9 318.0,49.0" fill="none" stroke="#4878a8" stroke-width="2.4"/>
+<circle cx="64.0" cy="137.0" r="4.5" fill="#4878a8"/>
+<text x="72.0" y="127.0" font-family="Noto Sans" font-size="11" fill="#4878a8" text-anchor="start" font-weight="600">0.04  TD</text>
+<circle cx="305.3" cy="57.2" r="4.5" fill="#4878a8"/>
+<text x="297.3" y="58.2" font-family="Noto Sans" font-size="11" fill="#4878a8" text-anchor="end" font-weight="600">0.285</text>
+<circle cx="318.0" cy="49.0" r="4.5" fill="#4878a8"/>
+<text x="325.0" y="53.0" font-family="Noto Sans" font-size="11" fill="#4878a8" text-anchor="start" font-weight="600">0.31  Monte Carlo</text>
+<text x="64.0" y="184.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="start">&#8592; trust the critic</text>
+<text x="318.0" y="184.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="end">trust the real rewards &#8594;</text>
+<text x="191.0" y="198.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle">&#955;</text>
+<text x="540.0" y="18.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="600">where the 0.285 comes from</text>
+<line x1="408" y1="150" x2="640" y2="150" stroke="#666" stroke-width="1"/>
+<rect x="420" y="137.0" width="46" height="13.0" fill="#b9c2cc" stroke="#fff" stroke-width="0.8"/>
+<text x="443.0" y="131.0" font-family="Noto Sans" font-size="11" fill="#4878a8" text-anchor="middle" font-weight="600">0.04</text>
+<text x="443.0" y="166.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">&#955; = 0</text>
+<rect x="494" y="137.0" width="46" height="13.0" fill="#b9c2cc" stroke="#fff" stroke-width="0.8"/>
+<rect x="494" y="128.6" width="46" height="8.4" fill="#9db8d2" stroke="#fff" stroke-width="0.8"/>
+<rect x="494" y="57.2" width="46" height="71.4" fill="#4878a8" stroke="#fff" stroke-width="0.8"/>
+<text x="517.0" y="51.2" font-family="Noto Sans" font-size="11" fill="#4878a8" text-anchor="middle" font-weight="600">0.285</text>
+<text x="517.0" y="166.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">&#955; = 0.95</text>
+<rect x="568" y="137.0" width="46" height="13.0" fill="#b9c2cc" stroke="#fff" stroke-width="0.8"/>
+<rect x="568" y="128.2" width="46" height="8.8" fill="#9db8d2" stroke="#fff" stroke-width="0.8"/>
+<rect x="568" y="49.0" width="46" height="79.1" fill="#4878a8" stroke="#fff" stroke-width="0.8"/>
+<text x="591.0" y="43.0" font-family="Noto Sans" font-size="11" fill="#4878a8" text-anchor="middle" font-weight="600">0.31</text>
+<text x="591.0" y="166.0" font-family="Noto Sans" font-size="10" fill="#666" text-anchor="middle">&#955; = 1</text>
+<rect x="408" y="173" width="10" height="10" fill="#b9c2cc"/>
+<text x="424.0" y="182.0" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="start">from &#948;&#8320;: this step</text>
+<rect x="408" y="187" width="10" height="10" fill="#9db8d2"/>
+<text x="424.0" y="196.0" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="start">from &#948;&#8321;, faded by &#947;&#955;</text>
+<rect x="408" y="201" width="10" height="10" fill="#4878a8"/>
+<text x="424.0" y="210.0" font-family="Noto Sans" font-size="10" fill="#555" text-anchor="start">from &#948;&#8322; (the success), faded twice</text>
+</svg>
+<figcaption><strong>Figure 3.2</strong> — The same toy, with the dial turning. Left: the first action&rsquo;s advantage rises from 0.04 to 0.31 as λ goes from TD to Monte Carlo. Right: about three quarters of the 0.285 is the success two steps later, faded twice by γλ.</figcaption>
+</figure>
+
+<p>γ belongs to the problem, λ only to the estimator: with a young critic or a sparse reward, push λ up.</p>
+
+<p class="takeaway">λ slides the advantage from the critic&rsquo;s guess to the real returns; at 0.95 it trusts about twenty real steps, then the critic.</p>
+
+<h2 id="r03-knobs">Knobs and failure modes</h2>
+
+<table class="tbl">
+<thead><tr><th>knob (SB3 name)</th><th>what it trades</th><th>your runs (SB3 defaults, 8 envs)</th><th>Field Guide §3.4.5 / §3.6.1</th></tr></thead>
+<tbody>
+<tr><td><code>clip_range</code> (ε)</td><td>step size per batch, against speed</td><td>0.2</td><td>0.2</td></tr>
+<tr><td><code>n_epochs</code></td><td>reuse of a batch, against drift</td><td>10</td><td>4</td></tr>
+<tr><td><code>batch_size</code> (minibatch)</td><td>gradient noise, against updates per epoch</td><td>64</td><td>512</td></tr>
+<tr><td><code>n_steps</code> × envs</td><td>samples per rollout</td><td>2,048 × 8 = 16,384</td><td>same</td></tr>
+<tr><td><code>gae_lambda</code> (λ)</td><td>noise, against the critic&rsquo;s bias</td><td>0.95</td><td>0.95</td></tr>
+<tr><td><code>ent_coef</code></td><td>exploration, against committing</td><td>0.0</td><td>0.01</td></tr>
+</tbody>
+</table>
+
+<p>By the book, a healthy approximate KL sits between 0.01 and 0.03. A healthy clip fraction sits between 0.1 and 0.3, and a KL spike with clip fraction above 0.4 means: lower the learning rate or cut the epochs. Sitting below the bands is not a fault in itself: your SB3-default baselines ran at a median approximate KL of about 0.006 and still learned; the reward curve tells you whether the step is timid or training has converged.</p>
+
+<div class="box pitfall"><div class="box-title">Pitfalls from your Lab 1</div>
+<p><strong>Trusting clip fraction alone.</strong> With <code>clip_range=10</code> your runs learned faster early, then went chaotic. Clip fraction stayed near 0.003 the whole run, because a clip that wide almost never binds (only ratios above 11 count): the alarm is blind. The approximate KL showed it, at 0.5–2, about 100× the baseline.</p>
+<p><strong>Reading the critic as the policy.</strong> With <code>gae_lambda=0</code> the critic <em>looked</em> better: value loss about 100 against 400. It was graded against its own bootstrap; the policy kept pace for about 0.4M steps, then plateaued lower.</p>
+</div>
+
+<p class="takeaway">Know which defaults you ran (SB3&rsquo;s 10 epochs, not the book&rsquo;s 4), and read the KL next to the clip fraction, never the clip fraction alone.</p>
+
+<div class="box rover"><div class="box-title">What you saw on your rover</div>
+<pre class="calc">Lab 1 (SB3 defaults, 8 envs), deterministic success at 1M steps:
+  seeds 70 / 64 / 62&nbsp;%   →   pooled 65.3&nbsp;% [57.4, 72.5]
+your deployed 5M-step run:   76&nbsp;% [67, 83]</pre>
+<p>In Lab 1&rsquo;s 1M-step runs, PPO plateaued around 60–70&nbsp;% success, with crash rates of 20–40&nbsp;%. Mean-action success jumped early, then hovered, while sampled-action success kept climbing: much of the late gain was action noise shrinking.</p>
+<p>In your healthy 5M run, value loss <em>rose</em> early, from about 100 to 500, while returns grew: on this env that is fine.</p>
+</div>
+
+<div class="box train"><div class="box-title">Train it</div>
+<p>SB3&rsquo;s <code>PPO</code> is what you already run. A 2k-step smoke test in your rover venv; it only checks the call path (RL Zoo&rsquo;s tuned Pendulum run is 1e5 steps):</p>
+<pre><code>import gymnasium as gym
+from stable_baselines3 import PPO
+from stable_baselines3.common.evaluation import evaluate_policy
+env = gym.make("Pendulum-v1")
+model = PPO("MlpPolicy", env, n_steps=1024,   # 1024, not 2048: 2 updates in 2k steps
+            seed=0, device="cpu", verbose=0)
+model.learn(total_timesteps=2_000)
+print(evaluate_policy(model, env, n_eval_episodes=5))</code></pre>
+<p>For thousands of GPU environments in Isaac Lab, use rsl_rl&rsquo;s PPO (Isaac Lab&rsquo;s docs say to start there). More in Card 9.</p>
+</div>
+
+<div class="box recall"><div class="box-title">Recall check</div>
+<ol>
+<li>a3 (Â = +2) rises from a third to 0.45. What does it add to the objective? <span class="ans">The ratio is 1.35, clipped to 1.2, so it adds 2.40 and is flat: no more push.</span></li>
+<li>Why the min, and not just the clip? <span class="ans">Without the min, a bad action pushed past a ratio of 1.2 would sit on the flat clipped value and get no gradient, so nothing would pull it back. The min keeps the full penalty: gains are capped, losses are not.</span></li>
+<li>Your λ = 0 runs had the lower value loss. Why was the policy worse? <span class="ans">Pure TD grades the critic against its own bootstrap, so its loss looks good while its advantages stay biased; the policy plateaued lower.</span></li>
+</ol>
+</div>
+
+<p class="fieldguide">Field Guide: §3.1 why step size is the whole game · §3.2 importance sampling · §3.3 TRPO · §3.4 the clipped objective · §3.5 Monte Carlo, TD and GAE · §3.6 PPO on the rover · Paper: Schulman et al., 2017.</p>
+</section>

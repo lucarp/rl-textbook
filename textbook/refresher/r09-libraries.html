@@ -1,0 +1,263 @@
+<section class="chapter" id="r09">
+<h1>9 · What to train them with</h1>
+<p class="breath">For a few envs on a CPU, like your rover’s 8, Stable-Baselines3 still trains PPO, SAC and TD3 in a few lines. Switch library only when the situation changes: a human on a real arm, logs before any online step, thousands of GPU envs, or code to read.</p>
+
+<p>This card is a lookup page, checked in December 2026. SB3, sb3-contrib, SBX and d3rlpy were run for it; the other commands come from each project’s docs and code, so “check before relying on it”.</p>
+
+<!-- ============================================================ 1 -->
+<h2 id="r09-short">The short answer</h2>
+
+<figure>
+<svg viewBox="0 0 680 326" width="680" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="r09f1arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#666"/></marker></defs>
+<rect x="87.1" y="6" width="145.8" height="24" rx="12" fill="#fff" stroke="#666" stroke-width="1.2"/>
+<text x="160.0" y="22.5" font-family="Noto Sans" font-size="11.5" fill="#333" text-anchor="middle" font-weight="700">What are you doing?</text>
+<line x1="160.0" y1="30.0" x2="160.0" y2="44.0" stroke="#666" stroke-width="1.5" marker-end="url(#r09f1arr)"/>
+<rect x="14" y="46" width="292" height="42" rx="6" fill="#ffffff" stroke="#888" stroke-width="1.5"/>
+<text x="160.0" y="71.0" font-family="Noto Sans" font-size="11.5" fill="#333" text-anchor="middle">Reading an algorithm’s code, line by line?</text>
+<line x1="306.0" y1="67.0" x2="382.0" y2="67.0" stroke="#666" stroke-width="1.5" marker-end="url(#r09f1arr)"/>
+<text x="345.0" y="61.0" font-family="Noto Sans" font-size="10.5" fill="#666" text-anchor="middle">yes</text>
+<rect x="384" y="46" width="282" height="42" rx="6" fill="#e9ecf0" stroke="#888" stroke-width="1.5"/>
+<text x="396.0" y="63.0" font-family="Noto Sans" font-size="12" fill="#222" text-anchor="start" font-weight="700">CleanRL · CORL · your lab files</text>
+<text x="396.0" y="79.0" font-family="Noto Sans" font-size="10.5" fill="#555" text-anchor="start">one algorithm per file: read it, don’t build on it</text>
+<line x1="160.0" y1="88.0" x2="160.0" y2="102.0" stroke="#666" stroke-width="1.5" marker-end="url(#r09f1arr)"/>
+<text x="168.0" y="99.0" font-family="Noto Sans" font-size="10.5" fill="#666" text-anchor="start">no</text>
+<rect x="14" y="104" width="292" height="42" rx="6" fill="#ffffff" stroke="#888" stroke-width="1.5"/>
+<text x="160.0" y="129.0" font-family="Noto Sans" font-size="11.5" fill="#333" text-anchor="middle">A real arm, with a human stepping in?</text>
+<line x1="306.0" y1="125.0" x2="382.0" y2="125.0" stroke="#666" stroke-width="1.5" marker-end="url(#r09f1arr)"/>
+<text x="345.0" y="119.0" font-family="Noto Sans" font-size="10.5" fill="#666" text-anchor="middle">yes</text>
+<rect x="384" y="104" width="282" height="42" rx="6" fill="#eef6f0" stroke="#4a8a5c" stroke-width="1.5"/>
+<text x="396.0" y="121.0" font-family="Noto Sans" font-size="12" fill="#222" text-anchor="start" font-weight="700">LeRobot: learner + actor</text>
+<text x="396.0" y="137.0" font-family="Noto Sans" font-size="10.5" fill="#555" text-anchor="start">SAC, half of each batch from prior data</text>
+<line x1="160.0" y1="146.0" x2="160.0" y2="160.0" stroke="#666" stroke-width="1.5" marker-end="url(#r09f1arr)"/>
+<text x="168.0" y="157.0" font-family="Noto Sans" font-size="10.5" fill="#666" text-anchor="start">no</text>
+<rect x="14" y="162" width="292" height="42" rx="6" fill="#ffffff" stroke="#888" stroke-width="1.5"/>
+<text x="160.0" y="187.0" font-family="Noto Sans" font-size="11.5" fill="#333" text-anchor="middle">Logs first, then going online?</text>
+<line x1="306.0" y1="183.0" x2="382.0" y2="183.0" stroke="#666" stroke-width="1.5" marker-end="url(#r09f1arr)"/>
+<text x="345.0" y="177.0" font-family="Noto Sans" font-size="10.5" fill="#666" text-anchor="middle">yes</text>
+<rect x="384" y="162" width="282" height="42" rx="6" fill="#eef6f0" stroke="#4a8a5c" stroke-width="1.5"/>
+<text x="396.0" y="179.0" font-family="Noto Sans" font-size="12" fill="#222" text-anchor="start" font-weight="700">d3rlpy, in its own venv</text>
+<text x="396.0" y="195.0" font-family="Noto Sans" font-size="10.5" fill="#555" text-anchor="start">AWAC or IQL offline, then fit_online</text>
+<line x1="160.0" y1="204.0" x2="160.0" y2="218.0" stroke="#666" stroke-width="1.5" marker-end="url(#r09f1arr)"/>
+<text x="168.0" y="215.0" font-family="Noto Sans" font-size="10.5" fill="#666" text-anchor="start">no</text>
+<rect x="14" y="220" width="292" height="42" rx="6" fill="#ffffff" stroke="#888" stroke-width="1.5"/>
+<text x="160.0" y="245.0" font-family="Noto Sans" font-size="11.5" fill="#333" text-anchor="middle">Thousands of GPU envs in Isaac Lab?</text>
+<line x1="306.0" y1="241.0" x2="382.0" y2="241.0" stroke="#666" stroke-width="1.5" marker-end="url(#r09f1arr)"/>
+<text x="345.0" y="235.0" font-family="Noto Sans" font-size="10.5" fill="#666" text-anchor="middle">yes</text>
+<rect x="384" y="220" width="282" height="42" rx="6" fill="#eaf1f8" stroke="#4878a8" stroke-width="1.5"/>
+<text x="396.0" y="237.0" font-family="Noto Sans" font-size="12" fill="#222" text-anchor="start" font-weight="700">rsl_rl, through Isaac Lab</text>
+<text x="396.0" y="253.0" font-family="Noto Sans" font-size="10.5" fill="#555" text-anchor="start">PPO; rl_games when you want SAC</text>
+<line x1="160.0" y1="262.0" x2="160.0" y2="276.0" stroke="#666" stroke-width="1.5" marker-end="url(#r09f1arr)"/>
+<text x="168.0" y="273.0" font-family="Noto Sans" font-size="10.5" fill="#666" text-anchor="start">no</text>
+<rect x="14" y="278" width="292" height="42" rx="6" fill="#eaf1f8" stroke="#4878a8" stroke-width="1.5"/>
+<text x="26.0" y="295.0" font-family="Noto Sans" font-size="12" fill="#222" text-anchor="start" font-weight="700">SB3: PPO, SAC, TD3</text>
+<text x="26.0" y="311.0" font-family="Noto Sans" font-size="10.5" fill="#555" text-anchor="start">a few CPU envs, like your rover’s 8</text>
+<line x1="306.0" y1="299.0" x2="382.0" y2="299.0" stroke="#666" stroke-width="1.5" marker-end="url(#r09f1arr)"/>
+<text x="345.0" y="293.0" font-family="Noto Sans" font-size="10.5" fill="#666" text-anchor="middle">faster?</text>
+<rect x="384" y="278" width="282" height="42" rx="6" fill="#eaf1f8" stroke="#4878a8" stroke-width="1.5"/>
+<text x="396.0" y="295.0" font-family="Noto Sans" font-size="12" fill="#222" text-anchor="start" font-weight="700">SBX</text>
+<text x="396.0" y="311.0" font-family="Noto Sans" font-size="10.5" fill="#555" text-anchor="start">the same SB3 code on JAX, for SAC or TD3</text>
+</svg>
+<figcaption><strong>Figure 9.1</strong> — Which library, as questions asked in order. Grey: code to read. Green: data you already have. Blue: fresh interaction. A diffusion or flow policy, Figure 8.1’s first answer, is Part III’s business: no library here trains one with RL.</figcaption>
+</figure>
+
+<table class="tbl compare keep">
+<thead><tr><th>Your situation</th><th>Pick</th><th>Why, and the one thing to watch</th></tr></thead>
+<tbody>
+<tr><td>Re-reading an algorithm, line by line</td><td>CleanRL’s single files; CORL for AWAC and IQL; your own lab files</td><td>One algorithm per file: read them, don’t depend on them (no current PyPI release).</td></tr>
+<tr><td>Real SO-101 with interventions</td><td>LeRobot: a learner and an actor</td><td>The only maintained PyTorch version of the HIL-SERL loop we found; your rig already runs it.</td></tr>
+<tr><td>Logs first, then online</td><td>d3rlpy: AWAC or IQL offline, then <code>fit_online</code>; Cal-QL if the handoff collapses</td><td>IQL and Cal-QL: see the d3rlpy note.</td></tr>
+<tr><td>Isaac Lab, thousands of GPU envs, PPO</td><td>rsl_rl, Isaac Lab’s default</td><td>Isaac Lab’s docs say “start with RSL-RL”. LeIsaac pins 2.3.0; 3.0 changed the command.</td></tr>
+<tr><td>A few envs on a CPU, like the rover’s 8</td><td>SB3: PPO as now; SAC or TD3 for a replay buffer; RL Zoo for tuned values</td><td>Already in your rover venv. Keep <code>device="cpu"</code> for small networks, as Lab 1 did.</td></tr>
+<tr><td>JAX speed</td><td>SBX, for one env and an off-policy method</td><td>The same code as SB3. Not Brax, which says it is no longer maintained, and not Playground’s old JAX envs.</td></tr>
+</tbody>
+</table>
+
+<p class="takeaway">SB3 by default; LeRobot on the arm, d3rlpy for logs, rsl_rl on GPUs, CleanRL to read.</p>
+
+<!-- ============================================================ 2 -->
+<h2 id="r09-matrix">Algorithm × library</h2>
+
+<p>A dash means the library does not ship the algorithm; the library notes below give class and file names.</p>
+
+<table class="tbl compare">
+<thead><tr><th>Algorithm</th><th>SB3 family</th><th>CleanRL</th><th>LeRobot</th><th>Isaac Lab wrappers</th><th>d3rlpy / CORL</th><th>TorchRL</th><th>Reference code</th></tr></thead>
+<tbody>
+<tr><td>REINFORCE, A2C (Card 2)</td><td>A2C</td><td>–</td><td>–</td><td>–</td><td>–</td><td>REINFORCE and A2C losses</td><td>–</td></tr>
+<tr><td>PPO + GAE (Card 3)</td><td>PPO (SB3, SBX)</td><td>one file</td><td>–</td><td>rsl_rl (default), skrl, rl_games, SB3, TorchRL</td><td>–</td><td>PPO loss, GAE</td><td>–</td></tr>
+<tr><td>AWR (Card 4)</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>your Lab 2</td></tr>
+<tr><td>AWAC (Card 4), IQL</td><td>–</td><td>–</td><td>–</td><td>–</td><td>both, in each</td><td>IQL loss only</td><td>your Lab 3</td></tr>
+<tr><td>DDPG, TD3 (Card 5)</td><td>DDPG, TD3 (SB3, SBX)</td><td>one file each</td><td>–</td><td>–</td><td>d3rlpy, online</td><td>DDPG and TD3 losses</td><td>FastTD3 (beyond the book)</td></tr>
+<tr><td>SAC (Card 6)</td><td>SAC; TQC, CrossQ</td><td>one file</td><td>its only RL algorithm</td><td>rl_games</td><td>d3rlpy, online</td><td>SAC loss</td><td>–</td></tr>
+<tr><td>RLPD, HIL-SERL (Card 7)</td><td>–</td><td>–</td><td>RLPD-style learner</td><td>–</td><td>–</td><td>offline-to-online SAC script</td><td>your Lab 5; official (JAX)</td></tr>
+</tbody>
+</table>
+
+<p>AWR has no maintained home: the authors’ code needs TensorFlow 1 and last changed in 2020.</p>
+
+<p>RLPD is not a class anywhere either. SB3 has no half-and-half batches, and TorchRL’s offline-to-online script shrinks the logged share to zero instead of holding it at half. LeRobot’s learner is the closest: half of each batch from the offline buffer and LayerNorm critics, but two critics instead of an ensemble (Field Guide §7.4.1). The official RLPD (frozen since 2023) and HIL-SERL (built for a Franka) are JAX: read them beside Field Guide §7.3 and §7.4.3, but don’t port your rig to them.</p>
+
+<p class="takeaway">PPO, SAC and TD3 are in SB3, CleanRL and TorchRL; AWR lives in your Lab 2, AWAC and IQL in the offline libraries, RLPD in your Lab 5, with LeRobot’s learner its closest relative.</p>
+
+<!-- ============================================================ 3 -->
+<h2 id="r09-cards">The libraries, one note each</h2>
+
+<h3 id="r09-sb3">Stable-Baselines3 and its family</h3>
+
+<p>SB3 is the one you know: reliable PyTorch implementations, each one model and one <code>learn</code> call (it also has DQN). Its maintainers now focus on bug fixes; new algorithms go to sb3-contrib, faster versions to SBX.</p>
+
+<p>The sb3-contrib package adds the Field Guide’s TRPO (§3.3) and two drop-in SAC upgrades beyond the book, TQC and CrossQ. SBX runs the same API on JAX, and RL Zoo holds tuned starting values.</p>
+
+<pre class="code"><code>pip install stable-baselines3    # 2.9.2; your rover venv has 2.9.0, same defaults
+pip install sb3-contrib          # 2.9.2: TRPO, TQC, CrossQ, one import away
+pip install sbx-rl               # 0.28.0: from sbx import SAC, CrossQ
+pip install rl_zoo3              # 2.9.2
+python -m rl_zoo3.train --algo ppo --env CartPole-v1 --eval-freq 10000 --save-freq 50000</code></pre>
+
+<h3 id="r09-read">CleanRL and CORL: code to read</h3>
+
+<p>CleanRL puts one algorithm variant in one file; Field Guide §6.7.3 already sets its SAC defaults beside SB3’s.</p>
+
+<p>CORL does the same for offline and offline-to-online RL: AWAC and IQL each get an offline file and a fine-tuning file, Cal-QL a fine-tuning file. It has not changed since February 2024: read it next to Card 4, but don’t build on it.</p>
+
+<pre class="code"><code># PyPI's cleanrl 1.2.0 dates from 2023: install from the repository
+git clone https://github.com/vwxyzjn/cleanrl.git &amp;&amp; cd cleanrl &amp;&amp; uv pip install .
+uv run python cleanrl/ppo.py      # the README's example
+# continuous control: cleanrl/{ppo,sac,td3,ddpg}_continuous_action.py
+# CORL (corl-team/CORL), from a clone of its repository:
+#   pip install -r requirements/requirements_dev.txt</code></pre>
+
+<h3 id="r09-lerobot">LeRobot: your arm</h3>
+
+<p>LeRobot’s RL stack is the HIL-SERL loop you already run: an actor on the robot, a learner that trains the networks, gRPC between them, and gamepad interventions. Its only RL algorithm is SAC, set up as policy type <code>gaussian_actor</code> plus algorithm type <code>sac</code>. Start the learner first, then the actor, with the same config file.</p>
+
+<pre class="code"><code>pip install -e ".[hilserl]"            # inside a LeRobot clone (PyPI: 0.7.1)
+python -m lerobot.rl.learner --config_path rl/train_config.json
+python -m lerobot.rl.actor --config_path rl/train_config.json
+# the docs' example file; on your rig, pass your own from hil-serl/configs/real/</code></pre>
+
+<p>The docs advise <code>temperature_init</code> 1e-2 (one “too high can make human interventions ineffective”) and weight pushes every 1–2 s instead of 4 s; your lift config does both. They also suggest <code>policy.storage_device</code> <code>"cuda"</code> if GPU memory allows.</p>
+
+<p>Your rig vendors LeRobot 0.6.1, and PyPI has 0.7.1. SAC’s defaults are unchanged on the main branch, but the learner, actor and buffer code was not compared: check before relying on an upgrade.</p>
+
+<h3 id="r09-isaac">Isaac Lab’s wrappers: rsl_rl, skrl, rl_games</h3>
+
+<p>Isaac Lab’s default, rsl_rl, is PPO built for thousands of envs. In the rl_games wrapper, the agents named <code>a2c_continuous</code> and <code>a2c_discrete</code> are in fact its PPO; SB3 is there too, PPO only, “best suited to smaller experiments”. Isaac Lab 2.x, which LeIsaac pins, has one script per library, and 3.0 a single <code>train</code> command; both forms below come from the docs and were not run here.</p>
+
+<pre class="code"><code># Isaac Lab 2.x: one script per library
+./isaaclab.sh -p scripts/reinforcement_learning/rsl_rl/train.py \
+    --task Isaac-Cartpole-v0 --headless
+# Isaac Lab 3.0: one train command
+./isaaclab.sh train --rl_library rsl_rl --task Isaac-Cartpole-v0
+# smoke test: add --num_envs 64 --max_iterations 10</code></pre>
+
+<p>SAC inside Isaac Lab means rl_games for now. The new rsl_rl SAC reached Isaac Lab’s main branch in December 2026, after the 3.0 release: check before relying on it.</p>
+
+<h3 id="r09-playground">MuJoCo Playground 1.x, and Brax</h3>
+
+<p>Playground changed stack in its 1.x line: MuJoCo Warp for the physics and rsl_rl in PyTorch for training (its old JAX envs are frozen, and Brax is unmaintained). What makes Playground worth a look is an SO-101 pick-cube task; the README’s real-arm deploy needs its camera version, SO101PickCubeVision.</p>
+
+<pre class="code"><code>uvx --default-index https://pypi.org/simple --python 3.14 "playground[rl]&gt;=1.1" \
+    train rsl_rl --env=SO101PickCube --logdir=/tmp/rslrl_logs/so101_pick_cube \
+    --overrides='{"nworld": 64}'
+# the README's CPU form; on a CUDA 13 driver, drop --overrides for 8,192 envs</code></pre>
+
+<h3 id="r09-d3rlpy">d3rlpy: logs first, then online</h3>
+
+<p>The d3rlpy library has one API for everything, and BC, CQL and TD3+BC besides the matrix’s methods. You build a config, call <code>fit(dataset)</code> offline, then <code>fit_online(env, ...)</code> to keep going online. It pins gymnasium 1.0.0 and pulls in the old <code>gym</code>, so never install it into your rover venv.</p>
+
+<p>Two names there are beyond the book; Field Guide §7.5 names both. IQL never asks its critic about actions outside the data (§4.2.3) and fits its policy with Card 4’s exp(Â/β) weights. Its online fine-tuning starts strong, then struggles to improve (§7.3.1). Cal-QL pre-trains a calibrated, conservative critic.</p>
+
+<p>Its AWAC default <code>lam</code> 1.0 is Card 4’s β, but d3rlpy softmaxes the weights over each batch without standardizing Â. On advantages that spread wider than 1, that is sharper than Card 4’s “about 1 on standardized Â”.</p>
+
+<pre class="code"><code># 2.8.1, the latest release (March 2025)
+uv pip install d3rlpy    # in a fresh venv, never the rover's</code></pre>
+
+<h3 id="r09-torchrl">TorchRL: parts to build your own</h3>
+
+<p>TorchRL is PyTorch’s own RL toolkit: data containers, collectors and loss modules that you assemble (it also has CQL and TD3+BC losses; none for AWAC). Reach for it when you write a new method and want maintained parts; it can also export buffers to LeRobot datasets.</p>
+
+<pre class="code"><code>pip install torchrl      # 0.15.0</code></pre>
+
+<p class="takeaway">SB3 and LeRobot are the two you run today, rsl_rl is next if you move to Isaac Lab, and the rest are for logs-first experiments or for reading.</p>
+
+<!-- ============================================================ 4 -->
+<h2 id="r09-defaults">The defaults that matter</h2>
+
+<p>When a run misbehaves, ask first what the library did that you never asked for. For PPO, Card 3’s knob table sets the Field Guide’s worked settings (4 epochs, minibatch 512, entropy 0.01) beside SB3’s defaults, which your <code>train_rover.py</code> and Lab 1 ran. Neither is wrong; know which one a result came from.</p>
+
+<p>PPO in Isaac Lab differs again, because Isaac Lab’s rsl_rl config leaves the values to each task. A typical one, ANYmal-D on rough terrain, collects only 24 steps per env from thousands of envs, then runs 5 epochs over 4 minibatches. Its networks are bigger, and its learning rate adapts to keep the KL near 0.01.</p>
+
+<p>The table sets the defaults of SB3’s PPO, SAC and TD3 beside LeRobot’s SAC, with your lift config in brackets where it differs.</p>
+
+<table class="tbl compare keep">
+<thead><tr><th>Knob</th><th>SB3 <code>PPO</code></th><th>SB3 <code>SAC</code></th><th>SB3 <code>TD3</code></th><th>LeRobot SAC (your lift config)</th></tr></thead>
+<tbody>
+<tr><td>learning rate</td><td>3e-4</td><td>3e-4 for actor, critics and α</td><td>1e-3</td><td>3e-4 for each</td></tr>
+<tr><td>batch</td><td>64 per minibatch</td><td>256</td><td>256</td><td>8 in the base config (256)</td></tr>
+<tr><td>data</td><td>rollout of 2,048 steps per env</td><td>buffer of 1,000,000</td><td>buffer of 1,000,000</td><td>online and offline buffers, 100,000 each (15,000 each; the lift run kept 3,000 offline, §7.4.4)</td></tr>
+<tr><td>reuse</td><td>10 epochs</td><td>1 gradient step per env step</td><td>1 per env step; actor every 2nd (<code>policy_delay</code>)</td><td><code>utd_ratio</code> 1 critic step per learner call (2)</td></tr>
+<tr><td>γ; λ and clip, or <code>tau</code></td><td>0.99; GAE λ 0.95, clip 0.2</td><td>0.99; <code>tau</code> 0.005</td><td>0.99; <code>tau</code> 0.005</td><td>0.99 (0.97); <code>tau</code> 0.005</td></tr>
+<tr><td>entropy, exploration</td><td><code>ent_coef</code> 0.0</td><td><code>ent_coef="auto"</code>: α starts at 1.0, target −dim(A)</td><td>none unless you pass <code>action_noise</code> (its target smoothing noise, 0.2 clipped at 0.5, is not exploration)</td><td><code>temperature_init</code> 1.0 (0.01); target −dim(A)/2, the gripper counted as one dimension</td></tr>
+<tr><td>warm-up</td><td>–</td><td>100 random steps</td><td>100 random steps</td><td>100 steps</td></tr>
+<tr><td>networks</td><td>[64, 64] tanh, separate actor and critic</td><td>[256, 256] ReLU, 2 critics</td><td>[400, 300] ReLU, 2 critics</td><td>[256, 256], LayerNorm in every layer, SiLU; 2 critics, min</td></tr>
+<tr><td>other</td><td><code>vf_coef</code> 0.5, <code>max_grad_norm</code> 0.5, advantages normalized</td><td>log σ clamped to [−20, 2]</td><td>–</td><td>gradient clip 40 (10); weights pushed every 4 s (2 s); online share 0.5</td></tr>
+</tbody>
+</table>
+
+<div class="box pitfall"><div class="box-title">One trap the table cannot show</div>
+<p><strong>A timeout is not an ending:</strong> SB3’s replay buffer keeps bootstrapping through time limits for you, and CleanRL stores only terminations as dones (Field Guide §5.2.5).</p>
+</div>
+
+<p class="takeaway">SB3’s PPO is not the Field Guide’s worked PPO, SB3’s TD3 does not explore by default, and LeRobot’s defaults are not your lift config.</p>
+
+<!-- ============================================================ 5 -->
+<h2 id="r09-snippets">Snippets that ran</h2>
+
+<p>The PPO, SAC and TD3 smoke tests are the Train it boxes of Cards 3, 6 and 5, run on CPU with SB3 2.9.0 from your rover venv. Each trains for 2,000 Pendulum steps; RL Zoo’s tuned budgets are 20,000 steps for SAC and TD3, and 100,000 for PPO with 4 envs.</p>
+
+<p>Three more ran the same day; they sit in <code>textbook/refresher/notes/snippets/</code>:</p>
+<ul>
+<li><code>sb3contrib_tqc_crossq_pendulum.py</code>: Card 6’s SAC box, class swapped for TQC or CrossQ.</li>
+<li><code>sbx_sac_crossq_pendulum.py</code>: <code>from sbx import SAC, CrossQ</code>, and nothing else changes.</li>
+<li><code>d3rlpy_iql_awac_tiny.py</code>: IQL and AWAC offline on a tiny dataset, <code>fit</code> to <code>predict</code>.</li>
+</ul>
+
+<p class="takeaway">A smoke test proves the call path, not the settings.</p>
+
+<!-- ============================================================ 6 -->
+<h2 id="r09-labs">Your own code is a library too</h2>
+
+<p>In Labs 2 to 5 you wrote AWR, AWAC, SAC and RLPD in plain PyTorch. All of them sit in the rover’s <code>labs/ppo-awr-awac/</code> folder and share <code>common.py</code>: the env and the evaluation.</p>
+
+<table class="tbl compare keep">
+<thead><tr><th>Card</th><th>File</th><th>Built with</th><th>The switch worth remembering</th></tr></thead>
+<tbody>
+<tr><td>3&nbsp;·&nbsp;PPO</td><td><code>lab1_train_ppo.py</code>, <code>lab1_run_all.py</code></td><td>SB3 <code>PPO</code>, 8 envs</td><td><code>--clip-range 10</code> replays the blow-up</td></tr>
+<tr><td>4&nbsp;·&nbsp;BC, AWR</td><td><code>lab2_awr.py</code> (data: <code>lab2_collect.py</code>)</td><td>your&nbsp;PyTorch</td><td><code>--beta 1.0</code>; <code>--beta inf</code> is BC</td></tr>
+<tr><td>4&nbsp;·&nbsp;AWAC</td><td><code>lab3_awac.py</code></td><td>your&nbsp;PyTorch</td><td>offline updates, then online steps, in one run</td></tr>
+<tr><td>6&nbsp;·&nbsp;SAC</td><td><code>lab4_sac.py</code></td><td>your&nbsp;PyTorch</td><td><nobr><code>--n-critics 1</code>,</nobr> <nobr><code>--alpha 0</code>,</nobr> <nobr><code>--no-tanh-correction</code></nobr></td></tr>
+<tr><td>7&nbsp;·&nbsp;RLPD</td><td><code>lab5_rlpd.py</code> (imports <code>lab4_sac</code> and <code>lab3_awac</code>’s replay buffer)</td><td>your&nbsp;PyTorch</td><td><nobr><code>--offline-ratio 0</code>,</nobr> <nobr><code>--utd 1</code>,</nobr> <nobr><code>--no-layer-norm</code></nobr></td></tr>
+<tr><td>7&nbsp;·&nbsp;RLPD</td><td><code>lab5_rlpd.py</code></td><td>your&nbsp;PyTorch</td><td><nobr><code>--n-critics 2</code></nobr> <nobr><code>--subset 2</code></nobr> <nobr><code>--actor-q min</code></nobr> <nobr><code>--utd 2</code>:</nobr> your rig’s critic, ensemble and UTD settings</td></tr>
+</tbody>
+</table>
+
+<p>One gap is worth naming: your rover has no SB3 SAC result. Lab 4’s numbers belong to the SAC you wrote, so don’t carry them over to SB3’s <code>SAC</code> until you have run it. To fill it, swap these two lines in for the <code>gym.make</code> line of Card 6’s SAC box, and run it from the rover folder with the rover venv’s Python. Expect one difference: your SAC took 5,000 random steps before learning, and SB3’s takes 100.</p>
+
+<pre class="code"><code>import rover_env                          # registers the env, as in Card 1
+env = gym.make("rover_env/RoverEnv-v0")   # in place of Pendulum-v1</code></pre>
+
+<div class="box rover"><div class="box-title">Rerunning a lab</div>
+<p>Run from the lab folder with the rover venv’s Python, and add <code>-u</code>, or the log stays empty until the end. Labs 4 and 5 refuse to overwrite a result: give each experiment its own <code>--tag</code>, or pass <code>--overwrite</code>. A test tag must not start like a main tag, because <code>sac_smoke</code> would be read as one more seed of <code>sac</code>.</p>
+</div>
+
+<p class="takeaway">Your lab files are the AWR and RLPD reference; PPO, SAC and TD3 are one import away.</p>
+
+<div class="box recall"><div class="box-title">Recall check</div><ol>
+<li>Your SB3 TD3 run on the rover never improves. What do you check first? <span class="ans">That you passed <code>action_noise</code>: SB3’s TD3 adds none by default.</span></li>
+<li>You want AWR on a new log file. Which library? <span class="ans">No maintained one ships it: use your <code>lab2_awr.py</code> (<code>--beta inf</code> is BC).</span></li>
+<li>You raised the offline buffer and resumed a LeRobot run. What do you check? <span class="ans">The logged offline buffer size: a resumed run keeps its checkpoint’s config, which is how the lift run stayed at 3,000.</span></li>
+</ol></div>
+
+<p class="fieldguide">Field Guide: §5.2.5 timeouts in the buffer · §5.7.3 TD3, paper vs SB3 · §6.7.3 SAC, paper vs SB3 vs CleanRL · §7.4.1–7.4.4 your LeRobot config.</p>
+</section>

@@ -1,0 +1,17 @@
+<svg viewBox="0 0 680 178" width="680" xmlns="http://www.w3.org/2000/svg">
+<text x="340.0" y="18.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="600">each sampled action&#8217;s log-probability is pushed in proportion to its advantage</text>
+<line x1="40" y1="104" x2="640" y2="104" stroke="#888" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="44.0" y="98.0" font-family="Noto Sans" font-size="10" fill="#888" text-anchor="start">no push</text>
+<line x1="150" y1="104.0" x2="150" y2="118.0" stroke="#b04a4a" stroke-width="7"/><polygon points="140,118.0 160,118.0 150,132.0" fill="#b04a4a"/>
+<text x="166.0" y="122.0" font-family="Noto Sans" font-size="12" fill="#b04a4a" text-anchor="start" font-weight="600">&#194; = &#8722;1: down by 1</text>
+<text x="150.0" y="154.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="600">a1</text>
+<text x="150.0" y="170.0" font-family="Noto Sans" font-size="11" fill="#555" text-anchor="middle">close now (misses)</text>
+<circle cx="340" cy="104" r="6" fill="#888"/>
+<text x="356.0" y="94.0" font-family="Noto Sans" font-size="12" fill="#666" text-anchor="start" font-weight="600">&#194; = 0: no push of its own</text>
+<text x="340.0" y="154.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="600">a2</text>
+<text x="340.0" y="170.0" font-family="Noto Sans" font-size="11" fill="#555" text-anchor="middle">descend 1 cm</text>
+<line x1="530" y1="104.0" x2="530" y2="62.0" stroke="#4878a8" stroke-width="7"/><polygon points="520,62.0 540,62.0 530,48.0" fill="#4878a8"/>
+<text x="546.0" y="80.0" font-family="Noto Sans" font-size="12" fill="#4878a8" text-anchor="start" font-weight="600">&#194; = +2: up by 2</text>
+<text x="530.0" y="154.0" font-family="Noto Sans" font-size="12" fill="#333" text-anchor="middle" font-weight="600">a3</text>
+<text x="530.0" y="170.0" font-family="Noto Sans" font-size="11" fill="#555" text-anchor="middle">shift right, then descend</text>
+</svg>

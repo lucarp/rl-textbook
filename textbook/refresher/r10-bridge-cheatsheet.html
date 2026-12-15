@@ -1,0 +1,65 @@
+<section class="chapter" id="r10">
+<h1>10 · Into Part III, and the one-page cheat sheet</h1>
+<p class="breath">Part III swaps the Gaussian for a diffusion or flow policy, which can sample an action but cannot cheaply say how likely an action was. Whatever needed log π breaks there; the advantage, the Q critic and AWR&rsquo;s weighting carry over.</p>
+
+<p>This card has three parts: what the gentle Part III edition assumes you remember, the roadmap&rsquo;s gate questions, and every method on one page. Each item names the card to reread and, after the arrow, the Gentle sections that lean on it.</p>
+
+<h2 id="r10-assumes">What Part III assumes you remember</h2>
+
+<ol>
+<li><strong>log π, and who needs it.</strong> PG and PPO need the log-probability of a given action. SAC and RLPD need it at the actor&rsquo;s own fresh samples: SAC three times per update (in the target, the actor&rsquo;s loss and the thermostat), RLPD twice when its entropy backup is off. A Gaussian answers with one formula; a flow policy needs about 3,600 backward passes for one LeHome chunk of 360 numbers, one per number at each of its ten sampling steps. None of the four can train one cheaply.<br>Cards 2, 3, 6 and 7 &rarr; Gentle §8.1, §8.6, §10.5, §12.5.</li>
+<li><strong>The ratio.</strong> PPO divides how likely a logged action is now by how likely it was when collected. On the three grasps, a3&rsquo;s push stopped once its probability reached 0.40, 1.2 times its old 1/3. Part III replays the ratio on its running toy, an arm and a mug, then shows why a flow policy cannot supply it and why a chunk has no per-step ratio at all.<br>Card 3 &rarr; Gentle §12.1, §12.2.</li>
+<li><strong>AWR&rsquo;s weights on recorded actions.</strong> The weight exp(Â/β) multiplies the supervised loss on each recorded action, so it can multiply a flow-matching loss unchanged; for flow matching that swap is a well-tested heuristic, not a theorem (Field Guide §4.6.1). An action nobody recorded never gets any weight. This is Part III&rsquo;s first way around the missing log π; conditioning on a tag (RECAP) is the second.<br>Card 4 &rarr; Gentle §10.6, §12.3, §13.1.</li>
+<li><strong>Q critics and advantages.</strong> The advantage is Q &minus; V: how much better an action did than the state&rsquo;s usual. PPO&rsquo;s critic was V and SAC&rsquo;s were Qs. In Part III, LeHome&rsquo;s policy carries its own value head, and RECAP turns each advantage into a &ldquo;good&rdquo; or &ldquo;bad&rdquo; tag.<br>Cards 1, 4 and 5 &rarr; Gentle §11.5, §13.4.</li>
+<li><strong>The gradient through the action.</strong> TD3&rsquo;s actor climbs the critic through the action itself and needs no log π. Through a flow sampler that gradient still exists, but it must run back through all ten sampling steps, one network call each.<br>Card 5 &rarr; Gentle §8.6.</li>
+<li><strong>Fresh data or a pool.</strong> PPO learns in lockstep from fresh batches; AWR, AWAC, SAC and RLPD learn from a pool of older data. Part III&rsquo;s VLA-RL loop keeps a pool too and never waits for fresh rollouts: one more reason PPO is left behind there.<br>Cards 3, 4 and 7 &rarr; Gentle §12.4.</li>
+<li><strong>Three temperatures and a dial.</strong> AWR&rsquo;s β sets how sharply the weights favour good frames: about 1 on standardized Â in Card 4, 0.5 in Gentle Chapter 12. SAC&rsquo;s α is the price of one nat of entropy, set by a thermostat (Card 6). Part III adds a third temperature and a dial: the flow&rsquo;s noise temperature sets how wide its starting draw is (tuned to 0.7–0.9), and RECAP&rsquo;s dial sets how hard to ask for &ldquo;good&rdquo;. That dial is β in the π*0.6 paper, α in LeHome&rsquo;s and g in Gentle §13.5, so read each letter by its source.<br>Cards 4 and 6 &rarr; Gentle §8.1, §10.4, §12.3, §13.5.</li>
+</ol>
+
+<p class="takeaway">Part III keeps the advantage, the critic and the weighted supervised loss, and drops every quantity built from log π.</p>
+
+<h2 id="r10-gates">The roadmap&rsquo;s gate questions</h2>
+
+<p>Your roadmap closes Phase 0 and Phase 1 with questions to answer unprompted. Each answer below is short; the cards hold the rest.</p>
+
+<table class="tbl compare keep">
+<thead><tr><th>Gate question</th><th>The answer, short</th><th>Read</th></tr></thead>
+<tbody>
+<tr><td>Phase 0: derive REINFORCE from the log-derivative trick.</td><td>The trick: \(\nabla p = p\,\nabla \log p\), for \(p\) the probability of a whole episode. The gradient of the expected return becomes an average, over your own episodes, of the return times \(\nabla \log \pi\) of the actions taken; the dynamics drop out. The reward never needs a gradient, and a baseline cuts the noise without bias.</td><td>Card 2</td></tr>
+<tr><td>Phase 0: why does PPO clip the ratio?</td><td>To reuse a batch for several epochs without one big step wrecking the policy. A good action stops being pushed up once it is 20&nbsp;% more likely than when collected, a bad one stops being pushed down once it is 20&nbsp;% less likely, and the penalty for moving the wrong way is never capped.</td><td>Card 3</td></tr>
+<tr><td>Phase 0: what does λ in GAE trade off?</td><td>Bias against variance: λ = 0 trusts the critic after one real step, λ = 1 the real returns; 0.95 trusts about twenty real steps, then the critic.</td><td>Card 3</td></tr>
+<tr><td>Phase 1 (a): why can&rsquo;t PPO train a flow-matching VLA?</td><td>Its ratio needs the exact log π of each logged action under both the current and the old policy; a flow policy cannot afford that number, and a chunk has no per-step ratio.</td><td>Cards 2, 3; Gentle §12.1–12.2</td></tr>
+<tr><td>Phase 1 (b): two ways around it.</td><td>Weighting: scale the flow loss by exp(Â/β) (AWR). Conditioning: feed the advantage in as a tag and ask for &ldquo;good&rdquo; at deployment (RECAP).</td><td>Card 4; Gentle §12.3, Chapter 13</td></tr>
+<tr><td>Phase 1 (c), first part: why does SAC need log π at its own samples and a reparameterized action?</td><td>SAC pays for entropy and estimates it from &minus;log π of a fresh sample, so its target, actor loss and thermostat all need log π at the actor&rsquo;s own samples. Its actor climbs the critics through the sampled action, so that action must be built from noise by the network itself. A flow policy cannot supply that log π cheaply.</td><td>Cards 5, 6</td></tr>
+<tr><td>Phase 1 (c), second part: what do symmetric sampling and LayerNorm each fix in RLPD?</td><td>Symmetric sampling keeps prior data at half of every batch, where one shared buffer would shrink your demos from 128 of 256 (at 1,913 online frames) to 8.5 by the end of your lift run; it assumes the prior data stays in the offline buffer (Field Guide §7.4.4). LayerNorm bounds the critic, so many updates per step do not make Q run away.</td><td>Card 7</td></tr>
+</tbody>
+</table>
+
+<p class="takeaway">Every gate question lands on one card or two; if an answer will not come out unprompted, reread that card&rsquo;s one equation and its Recall check.</p>
+
+<h2 id="r10-cheat">The one-page cheat sheet</h2>
+
+<div class="cheat">
+<table class="tbl">
+<colgroup><col width="9%"><col width="15%"><col width="32%"><col width="8%"><col width="14%"><col width="13%"><col width="9%"></colgroup>
+<thead><tr><th>Method</th><th>One-line idea</th><th>The equation</th><th>Data</th><th>Main knob (typical)</th><th>Train with</th><th>Flow policy?</th></tr></thead>
+<tbody>
+<tr><td><strong>REINFORCE</strong><br>Card 2</td><td>push up log π of each action by how well it went</td><td>\(\nabla_\theta J \approx \mathbb{E}\big[\sum_t \nabla_\theta \log \pi_\theta(a_t \mid s_t)\, G_t\big]\)</td><td>fresh episodes</td><td>a baseline: subtract V</td><td>your own few lines; TorchRL (untested)</td><td>no: log π</td></tr>
+<tr><td><strong>A2C</strong><br>Card 2</td><td>learn V; grade a short return against it</td><td>\(\hat A_t = \sum_l \gamma^l \delta_{t+l}\), up to 5 terms, with \(\delta_t = r_t + \gamma V(s_{t+1}) - V(s_t)\)</td><td>fresh short rollouts</td><td>5 steps per env (SB3)</td><td>SB3 <code>A2C</code></td><td>no</td></tr>
+<tr><td><strong>PPO + GAE</strong><br>Card 3</td><td>reuse a batch; cap the gain, never the penalty</td><td>\(\min\big(\rho_t \hat A_t,\ \mathrm{clip}(\rho_t, 1-\epsilon, 1+\epsilon)\,\hat A_t\big)\); \(\hat A_t = \sum_l (\gamma\lambda)^l \delta_{t+l}\)</td><td>fresh batch, a few epochs</td><td>ε 0.2, λ 0.95; epochs 10 (SB3), 4 (book)</td><td>SB3 <code>PPO</code>; rsl_rl in Isaac Lab (docs only)</td><td>no: the ratio</td></tr>
+<tr><td><strong>BC</strong><br>Card 4</td><td>copy the log</td><td>\(\max_\theta \sum_i \log \pi_\theta(a_i \mid o_i)\)</td><td>fixed log</td><td>the log&rsquo;s quality</td><td>your Lab 2, <nobr><code>--beta inf</code></nobr></td><td>yes</td></tr>
+<tr><td><strong>AWR</strong><br>Card 4</td><td>BC, louder for better frames</td><td>\(\max_\theta \sum_i \exp(\hat A_i/\beta)\, \log \pi_\theta(a_i \mid o_i)\)</td><td>fixed log</td><td>β about 1 on standardized Â; weights capped at 20</td><td>your <code>lab2_awr.py</code>; no library</td><td>yes</td></tr>
+<tr><td><strong>AWAC</strong><br>Card 4</td><td>AWR&rsquo;s update with a Q critic&rsquo;s Â; can go online</td><td>\(\hat A(s,a) = Q(s,a) - \mathbb{E}_{a' \sim \pi_\theta}[Q(s,a')]\)</td><td>log, then its own replay</td><td>β (d3rlpy <code>lam</code> 1.0)</td><td>d3rlpy, own venv; your Lab 3</td><td>partly</td></tr>
+<tr><td><strong>TD3</strong><br>Card 5</td><td>actor climbs critic 1; the target believes the lower of two</td><td>\(y = r + \gamma(1-d)\min_{j=1,2} Q_{\bar\phi_j}(s', a')\), \(a' = \mu_{\bar\theta}(s') + \mathrm{clip}(\sigma_{\text{sm}} z, -\kappa, \kappa)\)</td><td>replay buffer</td><td>action noise 0.1 (pass it); actor every 2nd step</td><td>SB3 <code>TD3</code></td><td>weakened</td></tr>
+<tr><td><strong>SAC</strong><br>Card 6</td><td>pay α per nat to stay random; tilt toward exp(Q/α)</td><td>\(y = r + \gamma(1-d)\big(\min_j Q_{\bar\phi_j}(s',a')\) \(-\, \alpha \log \pi_\theta(a' \mid s')\big)\), \(a' \sim \pi_\theta\)</td><td>replay buffer</td><td>α learned, from 1.0; target entropy &minus;dim(A)</td><td>SB3 <code>SAC</code>; LeRobot on the arm</td><td>no: log π at its samples</td></tr>
+<tr><td><strong>RLPD</strong><br>Card 7</td><td>SAC with prior data in every batch and a hardened critic</td><td>\(\mathcal{B} = \text{half } \mathcal{D}_{\text{on}} + \text{half } \mathcal{D}_{\text{off}}\); \(\min_{j \in \mathcal{M}} Q_{\bar\phi_j}\)</td><td>half prior, half its own</td><td>UTD 20 (paper), 10 (Lab 5); 10 LayerNorm critics, min of 2</td><td>LeRobot (closest); your <code>lab5_rlpd.py</code></td><td>no, as SAC</td></tr>
+</tbody>
+</table>
+</div>
+
+<p class="symbols">Symbols in the table: \(G_t\) the return from that step on · \(\rho_t\) new ÷ old probability of the logged action · \(\delta_t\) the one-step TD error · \(d\) = 1 only if the episode truly ended · \(\bar\phi, \bar\theta\) slow target copies of the critics and the actor · \(\mu\) TD3&rsquo;s deterministic actor · \(z\) a standard normal draw · \(\sigma_{\text{sm}}, \kappa\) the target noise&rsquo;s spread and clip (0.2 and 0.5) · \(\mathcal{B}\) one batch · \(\mathcal{D}_{\text{on}}, \mathcal{D}_{\text{off}}\) your own and the prior data · \(\mathcal{M}\) a random pair of the critics · \(o_i\) a logged frame&rsquo;s observation.</p>
+
+<p class="takeaway">Nine methods, one problem: the first three learn from fresh tries, the next three from a log, the last three from everything they stored; only the supervised-loss ones walk into Part III.</p>
+
+<p class="fieldguide">Field Guide: §2.6 the hidden requirement · §4.6 the property that matters · §6.4 projection onto exp(Q/α) · §7.5 the bill, and the road to Part III.</p>
+</section>

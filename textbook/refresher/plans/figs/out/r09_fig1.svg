@@ -1,0 +1,50 @@
+<svg viewBox="0 0 680 372" width="680" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="r09f1arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#666"/></marker></defs>
+<rect x="87.1" y="8" width="145.8" height="24" rx="12" fill="#fff" stroke="#666" stroke-width="1.2"/>
+<text x="160.0" y="24.5" font-family="Noto Sans" font-size="11.5" fill="#333" text-anchor="middle" font-weight="700">What are you doing?</text>
+<line x1="160.0" y1="32.0" x2="160.0" y2="50.0" stroke="#666" stroke-width="1.5" marker-end="url(#r09f1arr)"/>
+<rect x="14" y="52" width="292" height="46" rx="6" fill="#ffffff" stroke="#888" stroke-width="1.5"/>
+<text x="160.0" y="79.0" font-family="Noto Sans" font-size="11.5" fill="#333" text-anchor="middle">Reading to remember how a method works?</text>
+<line x1="306.0" y1="75.0" x2="382.0" y2="75.0" stroke="#666" stroke-width="1.5" marker-end="url(#r09f1arr)"/>
+<text x="345.0" y="69.0" font-family="Noto Sans" font-size="10.5" fill="#666" text-anchor="middle">yes</text>
+<rect x="384" y="52" width="282" height="46" rx="6" fill="#f4f5f7" stroke="#888" stroke-width="1.5"/>
+<text x="396.0" y="71.0" font-family="Noto Sans" font-size="12" fill="#222" text-anchor="start" font-weight="700">CleanRL · CORL · your lab files</text>
+<text x="396.0" y="88.0" font-family="Noto Sans" font-size="10.5" fill="#555" text-anchor="start">one algorithm per file: read, don’t depend</text>
+<line x1="160.0" y1="98.0" x2="160.0" y2="116.0" stroke="#666" stroke-width="1.5" marker-end="url(#r09f1arr)"/>
+<text x="168.0" y="112.0" font-family="Noto Sans" font-size="10.5" fill="#666" text-anchor="start">no</text>
+<rect x="14" y="118" width="292" height="46" rx="6" fill="#ffffff" stroke="#888" stroke-width="1.5"/>
+<text x="160.0" y="145.0" font-family="Noto Sans" font-size="11.5" fill="#333" text-anchor="middle">A real arm, with a human stepping in?</text>
+<line x1="306.0" y1="141.0" x2="382.0" y2="141.0" stroke="#666" stroke-width="1.5" marker-end="url(#r09f1arr)"/>
+<text x="345.0" y="135.0" font-family="Noto Sans" font-size="10.5" fill="#666" text-anchor="middle">yes</text>
+<rect x="384" y="118" width="282" height="46" rx="6" fill="#eef6f0" stroke="#4a8a5c" stroke-width="1.5"/>
+<text x="396.0" y="137.0" font-family="Noto Sans" font-size="12" fill="#222" text-anchor="start" font-weight="700">LeRobot: learner + actor</text>
+<text x="396.0" y="154.0" font-family="Noto Sans" font-size="10.5" fill="#555" text-anchor="start">SAC, half of each batch from prior data</text>
+<line x1="160.0" y1="164.0" x2="160.0" y2="182.0" stroke="#666" stroke-width="1.5" marker-end="url(#r09f1arr)"/>
+<text x="168.0" y="178.0" font-family="Noto Sans" font-size="10.5" fill="#666" text-anchor="start">no</text>
+<rect x="14" y="184" width="292" height="46" rx="6" fill="#ffffff" stroke="#888" stroke-width="1.5"/>
+<text x="160.0" y="211.0" font-family="Noto Sans" font-size="11.5" fill="#333" text-anchor="middle">Logs first, then going online?</text>
+<line x1="306.0" y1="207.0" x2="382.0" y2="207.0" stroke="#666" stroke-width="1.5" marker-end="url(#r09f1arr)"/>
+<text x="345.0" y="201.0" font-family="Noto Sans" font-size="10.5" fill="#666" text-anchor="middle">yes</text>
+<rect x="384" y="184" width="282" height="46" rx="6" fill="#eef6f0" stroke="#4a8a5c" stroke-width="1.5"/>
+<text x="396.0" y="203.0" font-family="Noto Sans" font-size="12" fill="#222" text-anchor="start" font-weight="700">d3rlpy, in its own venv</text>
+<text x="396.0" y="220.0" font-family="Noto Sans" font-size="10.5" fill="#555" text-anchor="start">IQL or AWAC offline, then fit_online</text>
+<line x1="160.0" y1="230.0" x2="160.0" y2="248.0" stroke="#666" stroke-width="1.5" marker-end="url(#r09f1arr)"/>
+<text x="168.0" y="244.0" font-family="Noto Sans" font-size="10.5" fill="#666" text-anchor="start">no</text>
+<rect x="14" y="250" width="292" height="46" rx="6" fill="#ffffff" stroke="#888" stroke-width="1.5"/>
+<text x="160.0" y="277.0" font-family="Noto Sans" font-size="11.5" fill="#333" text-anchor="middle">Thousands of GPU envs in Isaac Lab?</text>
+<line x1="306.0" y1="273.0" x2="382.0" y2="273.0" stroke="#666" stroke-width="1.5" marker-end="url(#r09f1arr)"/>
+<text x="345.0" y="267.0" font-family="Noto Sans" font-size="10.5" fill="#666" text-anchor="middle">yes</text>
+<rect x="384" y="250" width="282" height="46" rx="6" fill="#eaf1f8" stroke="#4878a8" stroke-width="1.5"/>
+<text x="396.0" y="269.0" font-family="Noto Sans" font-size="12" fill="#222" text-anchor="start" font-weight="700">rsl_rl, through Isaac Lab</text>
+<text x="396.0" y="286.0" font-family="Noto Sans" font-size="10.5" fill="#555" text-anchor="start">PPO; rl_games when you want SAC</text>
+<line x1="160.0" y1="296.0" x2="160.0" y2="314.0" stroke="#666" stroke-width="1.5" marker-end="url(#r09f1arr)"/>
+<text x="168.0" y="310.0" font-family="Noto Sans" font-size="10.5" fill="#666" text-anchor="start">no</text>
+<rect x="14" y="316" width="292" height="46" rx="6" fill="#eaf1f8" stroke="#4878a8" stroke-width="1.5"/>
+<text x="26.0" y="335.0" font-family="Noto Sans" font-size="12" fill="#222" text-anchor="start" font-weight="700">SB3: PPO, SAC, TD3</text>
+<text x="26.0" y="352.0" font-family="Noto Sans" font-size="10.5" fill="#555" text-anchor="start">one env on a CPU, like your rover</text>
+<line x1="306.0" y1="339.0" x2="382.0" y2="339.0" stroke="#666" stroke-width="1.5" marker-end="url(#r09f1arr)"/>
+<text x="345.0" y="333.0" font-family="Noto Sans" font-size="10.5" fill="#666" text-anchor="middle">faster?</text>
+<rect x="384" y="316" width="282" height="46" rx="6" fill="#eaf1f8" stroke="#4878a8" stroke-width="1.5"/>
+<text x="396.0" y="335.0" font-family="Noto Sans" font-size="12" fill="#222" text-anchor="start" font-weight="700">SBX</text>
+<text x="396.0" y="352.0" font-family="Noto Sans" font-size="10.5" fill="#555" text-anchor="start">the same SB3 code, on JAX</text>
+</svg>
